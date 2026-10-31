@@ -68,7 +68,8 @@
               "phone",
               "code",
               "password",
-              "cancel"
+              "cancel",
+              "channel"
             ]
           },
           "value": {

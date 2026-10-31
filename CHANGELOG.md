@@ -2,6 +2,10 @@
 
 ## 0.2.8 (unreleased)
 
+- `/telegram` in Claude Code: a pane with the logged-in account (Log in, Log out) and the settings as a form: access level, allowed chats, download folder, send limit and message text length. Save checks the values by the same rules as at startup, writes `settings.json` (keeping its other keys) and applies it at once, with no new session; a changed access level adds or removes Claude's tools. Settings are saved only over the mod's local channel: there is no tool for Claude to change them.
+- At a glance in Claude Code: a band above the prompt reads "Telegram · @you · 12 unread in 3 chats", with Catch up and, when logged out, Log in. Hide turns it off; `/telegram` turns it on again or moves it to the status line. "Unread" counts unread messages in the 100 most recent chats, without archived or muted ones. The server asks Telegram at most about once a minute.
+- The mod's local channel to the server now runs in the terminal too; there the mod asks the server where its file is.
+- `max_text_length` is documented in the README.
 - Three task skills next to the general `telegram` skill: `catch-up` summarises unread chats by importance without marking them read, `find` searches messages across chats or in one chat, and `draft-reply` saves a reply as a draft and never sends. In Claude Code they also run as `/unofficial-telegram-client:<name>`.
 - Eval suite for the skills (`claude plugin eval .`), with mocked Telegram tools and canned chats.
 - New `view_images` tool (read-only): Claude can look at the photos, static images and static stickers of up to 10 messages per call, returned as image content at a reduced size (small 320 px, medium 800 px by default, large 1280 px), at most 1 MB each and 5 MB per call. Videos, GIFs, animated stickers and self-destructing photos are not shown. The chat cards draw the images on the desktop and in VS Code; the terminal draws PNG images and a line per photo (JPEG) otherwise. PRIVACY.md and the README say that viewed images go to Claude.

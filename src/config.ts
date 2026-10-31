@@ -6,7 +6,7 @@
 // servers that reference user configuration, so the server must start with
 // none. TG_* environment variables override the file (development, tests).
 
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -73,7 +73,15 @@ function parseBoolean(value: string): boolean {
   return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase())
 }
 
-function parseIntOr(value: string, fallback: number, min: number, max: number): number {
+/** The numeric settings: their range and default. A value out of range in the file is clamped to it. */
+export const LIMITS = {
+  sends_per_minute: { min: 1, max: 120, default: 20 },
+  max_text_length: { min: 100, max: 100_000, default: 2000 },
+  log_level: { min: 0, max: 5, default: 1 },
+} as const
+
+function parseIntOr(value: string, key: keyof typeof LIMITS): number {
+  const { min, max, default: fallback } = LIMITS[key]
   const n = Number.parseInt(value, 10)
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
 }
@@ -84,7 +92,11 @@ export function loadConfig(): Config {
   // Desktop's bridge doesn't set it at all.) TG_DATA_DIR overrides it for development and tests.
   const dataDir = env('TG_DATA_DIR') || join(homedir(), '.unofficial-telegram-client')
   const settingsFile = join(dataDir, 'settings.json')
-  const file = readSettingsFile(settingsFile)
+  return buildConfig(readSettingsFile(settingsFile), dataDir, settingsFile)
+}
+
+/** The configuration from the settings file's contents, the environment overriding it. Throws a ConfigError. */
+function buildConfig(file: Record<string, unknown>, dataDir: string, settingsFile: string): Config {
   const setting = (key: keyof typeof SETTINGS): string => {
     const fromEnv = env(SETTINGS[key])
     if (fromEnv) return fromEnv
@@ -134,12 +146,95 @@ export function loadConfig(): Config {
     // Test-server sessions are kept apart so switching modes never mixes accounts.
     sessionFile: join(dataDir, testServers ? 'session-test.sqlite' : 'session.sqlite'),
     downloadDir: setting('download_dir') || join(homedir(), 'Downloads', 'Telegram (Claude)'),
-    maxTextLength: parseIntOr(setting('max_text_length'), 2000, 100, 100_000),
-    sendsPerMinute: parseIntOr(setting('sends_per_minute'), 20, 1, 120),
-    logLevel: parseIntOr(setting('log_level'), 1, 0, 5),
+    maxTextLength: parseIntOr(setting('max_text_length'), 'max_text_length'),
+    sendsPerMinute: parseIntOr(setting('sends_per_minute'), 'sends_per_minute'),
+    logLevel: parseIntOr(setting('log_level'), 'log_level'),
   }
 }
 
 export function tierAllows(level: AccessLevel, tier: AccessLevel): boolean {
   return ACCESS_LEVELS.indexOf(level) >= ACCESS_LEVELS.indexOf(tier)
+}
+
+/** The settings the /telegram pane edits. The rest (app id, test servers, log level) stay in the file. */
+export const EDITABLE = ['access_level', 'allowed_chats', 'download_dir', 'sends_per_minute', 'max_text_length'] as const
+export type EditableKey = (typeof EDITABLE)[number]
+export type SettingsChange = Partial<Record<EditableKey, unknown>>
+
+/** The fields of a running server's Config that a saved settings.json changes at once. */
+export const LIVE_FIELDS = ['accessLevel', 'allowedChats', 'downloadDir', 'sendsPerMinute', 'maxTextLength'] as const
+
+/** The fields that only a restart changes, by their name in settings.json. */
+const RESTART_FIELDS = { apiId: 'api_id', apiHash: 'api_hash', testServers: 'use_test_servers', logLevel: 'log_level' } as const
+
+/** Editable settings that an environment variable overrides, so the file's value has no effect. */
+export function overriddenSettings(): Partial<Record<EditableKey, string>> {
+  const out: Partial<Record<EditableKey, string>> = {}
+  for (const key of EDITABLE) if (env(SETTINGS[key])) out[key] = SETTINGS[key]
+  return out
+}
+
+/**
+ * Checks a change to settings.json from the /telegram pane: known keys, the right types, numbers in
+ * range. A null value removes the key, so its default applies. Returns the change as it will be written.
+ */
+export function checkSettingsChange(change: unknown): SettingsChange {
+  if (!change || typeof change !== 'object' || Array.isArray(change)) throw new ConfigError('Expected an object of settings.')
+  const out: SettingsChange = {}
+  const fromEnv = overriddenSettings()
+  for (const [key, value] of Object.entries(change)) {
+    if (!(EDITABLE as readonly string[]).includes(key)) throw new ConfigError(`${key} can't be changed here.`)
+    const k = key as EditableKey
+    if (fromEnv[k]) throw new ConfigError(`${k} is set by the ${fromEnv[k]} environment variable, so the file's value would have no effect.`)
+    if (value === null) {
+      out[k] = null
+    } else if (k === 'access_level') {
+      if (!ACCESS_LEVELS.includes(value as AccessLevel)) throw new ConfigError(`access_level must be one of: ${ACCESS_LEVELS.join(', ')}.`)
+      out[k] = value
+    } else if (k === 'allowed_chats') {
+      const list: unknown = typeof value === 'string' ? value.split(/[\s,]+/) : value
+      if (!Array.isArray(list) || list.length > 500 || list.some((c) => typeof c !== 'string' || c.length > 256)) {
+        throw new ConfigError('allowed_chats must be a list of up to 500 chats (@username, t.me link or numeric id).')
+      }
+      out[k] = [...new Set((list as string[]).map((c) => c.trim()).filter(Boolean))]
+    } else if (k === 'download_dir') {
+      if (typeof value !== 'string' || value.length > 1024) throw new ConfigError('download_dir must be a folder path.')
+      out[k] = value.trim() || null
+    } else {
+      const { min, max } = LIMITS[k]
+      const n = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : Number.NaN
+      if (!Number.isInteger(n) || n < min || n > max) throw new ConfigError(`${k} must be a whole number from ${min} to ${max}.`)
+      out[k] = n
+    }
+  }
+  return out
+}
+
+export interface SavedSettings {
+  /** The configuration settings.json now gives, read as loadConfig reads it. */
+  config: Config
+  /** Settings whose value in the file differs from the running server's and applies only after a restart. */
+  restartNeeded: string[]
+}
+
+/**
+ * Writes a checked change into settings.json, keeping every other key the file holds. The merged
+ * file must load as loadConfig would load it, or nothing is written (the ConfigError says why).
+ */
+export function saveSettings(running: Config, change: SettingsChange): SavedSettings {
+  const file = readSettingsFile(running.settingsFile)
+  for (const [key, value] of Object.entries(change)) {
+    if (value === null) delete file[key]
+    else file[key] = value
+  }
+  const config = buildConfig(file, running.dataDir, running.settingsFile)
+  mkdirSync(running.dataDir, { recursive: true, mode: 0o700 })
+  // Written whole, then renamed over the old file, so a reader never sees half of it.
+  const tmp = `${running.settingsFile}.${process.pid}.tmp`
+  writeFileSync(tmp, `${JSON.stringify(file, null, 2)}\n`)
+  renameSync(tmp, running.settingsFile)
+  const restartNeeded = Object.entries(RESTART_FIELDS)
+    .filter(([field]) => config[field as keyof typeof RESTART_FIELDS] !== running[field as keyof typeof RESTART_FIELDS])
+    .map(([, name]) => name)
+  return { config, restartNeeded }
 }

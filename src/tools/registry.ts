@@ -11,11 +11,14 @@ import { describeError } from '../auth/login-server.ts'
 import { tierAllows } from '../config.ts'
 import type { AccessLevel, Config } from '../config.ts'
 import type { TelegramService } from '../telegram/client.ts'
+import { unreadSummary } from '../telegram/summary.ts'
 
 export interface ToolContext {
   tg: TelegramService
   config: Config
   server: McpServer
+  /** The pane channel's file (auth/pane-channel.ts), once the channel listens. */
+  channelFile?: string
 }
 
 type Tier = 'always' | AccessLevel
@@ -50,33 +53,73 @@ function textBlock(result: unknown): CallToolResult['content'][number] {
   return { type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result) }
 }
 
+interface Registration {
+  defs: ToolDef<any>[]
+  /** The tools registered now, by name; `remove` takes one off the server's list. */
+  handles: Map<string, { remove: () => void } | undefined>
+}
+
+const registrations = new WeakMap<McpServer, Registration>()
+
+const allowedNow = (ctx: ToolContext, def: ToolDef<any>) => def.tier === 'always' || tierAllows(ctx.config.accessLevel, def.tier)
+
 export function registerTools(ctx: ToolContext, defs: ToolDef<any>[]): string[] {
-  const registered: string[] = []
+  const registration: Registration = { defs, handles: new Map() }
+  registrations.set(ctx.server, registration)
   for (const def of defs) {
     // Tools above the configured access level are not registered at all, so Claude never sees them.
-    if (def.tier !== 'always' && !tierAllows(ctx.config.accessLevel, def.tier)) continue
-    ctx.server.registerTool(
-      def.name,
-      {
-        title: def.title,
-        description: def.description,
-        inputSchema: def.input,
-        annotations: { title: def.title, ...def.annotations },
-      },
-      async (args: Record<string, unknown>): Promise<CallToolResult> => {
-        try {
-          if (def.targets) await checkAllowed(ctx, def.targets(args))
-          const result = await def.run(ctx, args)
-          if (result instanceof WithContent) return { content: [textBlock(result.data), ...result.blocks] }
-          return { content: [textBlock(result)] }
-        } catch (e) {
-          return { isError: true, content: [{ type: 'text', text: explainError(e) }] }
-        }
-      },
-    )
-    registered.push(def.name)
+    if (allowedNow(ctx, def)) registration.handles.set(def.name, registerTool(ctx, def))
   }
-  return registered
+  return [...registration.handles.keys()]
+}
+
+/**
+ * Brings the registered tools in line with the access level after settings.json changed: adds the
+ * tools it now allows and removes the ones it no longer does. The MCP SDK tells the connected app
+ * that the list changed. Returns the names added and removed.
+ */
+export function applyAccessLevel(ctx: ToolContext): { added: string[]; removed: string[] } {
+  const registration = registrations.get(ctx.server)
+  const added: string[] = []
+  const removed: string[] = []
+  if (!registration) return { added, removed }
+  for (const def of registration.defs) {
+    const has = registration.handles.has(def.name)
+    if (allowedNow(ctx, def) && !has) {
+      registration.handles.set(def.name, registerTool(ctx, def))
+      added.push(def.name)
+    } else if (!allowedNow(ctx, def) && has) {
+      registration.handles.get(def.name)?.remove()
+      registration.handles.delete(def.name)
+      removed.push(def.name)
+    }
+  }
+  return { added, removed }
+}
+
+function registerTool(ctx: ToolContext, def: ToolDef<any>): { remove: () => void } | undefined {
+  return ctx.server.registerTool(
+    def.name,
+    {
+      title: def.title,
+      description: def.description,
+      inputSchema: def.input,
+      annotations: { title: def.title, ...def.annotations },
+    },
+    async (args: Record<string, unknown>): Promise<CallToolResult> => {
+      try {
+        if (def.targets) await checkAllowed(ctx, def.targets(args))
+        const result = await def.run(ctx, args)
+        if (result instanceof WithContent) return { content: [textBlock(result.data), ...result.blocks] }
+        return { content: [textBlock(result)] }
+      } catch (e) {
+        return { isError: true, content: [{ type: 'text', text: explainError(e) }] }
+      } finally {
+        // A call may have read or changed chats: the unread count is worth asking for sooner.
+        unreadSummary(ctx.tg).markStale()
+      }
+    },
+  )
 }
 
 /** Turns a user-facing chat reference into something mtcute resolves. */

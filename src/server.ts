@@ -49,7 +49,7 @@ async function main(): Promise<void> {
   }
 
   const tg = new TelegramService(config)
-  const ctx = { tg, config, server }
+  const ctx: ToolContext = { tg, config, server }
   registerTools(ctx, [...authTools, ...readTools, ...writeTools, ...fullTools])
   const pane = await startPaneChannel(ctx)
 
@@ -64,13 +64,16 @@ async function main(): Promise<void> {
   await server.connect(new StdioServerTransport())
 }
 
-/** The login pane's channel beside MCP (see pane-channel.ts); none where the host gives no session id. */
+/**
+ * The mod's channel beside MCP (see pane-channel.ts). Its file is named after the host's session id
+ * where the host gives one (the desktop app), else after this process; the mod then asks where it is.
+ */
 async function startPaneChannel(ctx: ToolContext): Promise<PaneChannel | null> {
-  const id = hostSessionId()
-  if (!id) return null
+  const id = hostSessionId() ?? `pid-${process.pid}`
   const channel = new PaneChannel(ctx.config.dataDir, id, (path, body) => paneRequest(ctx, path, body))
   try {
     await channel.start()
+    ctx.channelFile = channel.file
     return channel
   } catch (e) {
     console.error('The login pane channel did not start; the pane falls back to MCP calls:', e)

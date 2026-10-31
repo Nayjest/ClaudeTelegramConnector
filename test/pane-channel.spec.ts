@@ -67,6 +67,20 @@ describe('pane channel', () => {
     assert.equal(existsSync(channel.file), false)
   })
 
+  it('removes the files of pid-named channels whose server is gone, and only those', async () => {
+    const pane = join(dir, 'pane')
+    // Far above any pid the OS hands out, so no process has it.
+    writeFileSync(join(pane, 'pid-999999999.json'), '{}')
+    writeFileSync(join(pane, `pid-${process.ppid}.json`), '{}')
+    const channel = new PaneChannel(dir, `pid-${process.pid}`, async () => null)
+    await channel.start()
+    assert.equal(existsSync(join(pane, 'pid-999999999.json')), false)
+    assert.equal(existsSync(join(pane, `pid-${process.ppid}.json`)), true)
+    assert.equal(existsSync(channel.file), true)
+    channel.stop()
+    rmSync(join(pane, `pid-${process.ppid}.json`))
+  })
+
   it("leaves a newer server's file in place", async () => {
     const channel = new PaneChannel(dir, 'local_replaced', async () => null)
     await channel.start()

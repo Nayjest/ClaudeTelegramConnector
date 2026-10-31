@@ -116,6 +116,11 @@ export class TelegramService {
     setTimeout(() => void client?.destroy().catch(() => {}), 10_000).unref()
   }
 
+  /** False when no account can be logged in: no client is open and there is no session file. No network call. */
+  hasSession(): boolean {
+    return Boolean(this.#client || this.#starting) || existsSync(this.config.sessionFile)
+  }
+
   /** Current account, or null when not logged in. Uses cached state, no network call. */
   async self(): Promise<{ userId: number } | null> {
     const client = await this.client()
