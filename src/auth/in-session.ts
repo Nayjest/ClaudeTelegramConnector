@@ -29,33 +29,39 @@ export type InSessionResult =
 
 const MAX_ATTEMPTS = 3
 
-export async function loginInSession(client: TelegramClient, form: FormDialog): Promise<InSessionResult> {
+export interface InSessionOptions {
+  /** Offer QR login (which needs the local page) as an alternative to the phone number. */
+  allowQr?: boolean
+}
+
+export async function loginInSession(client: TelegramClient, form: FormDialog, opts: InSessionOptions = {}): Promise<InSessionResult> {
+  const allowQr = opts.allowQr ?? true
   let note = ''
   let phone = ''
   let sent: { phoneCodeHash: string; type: string } | null = null
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS && !sent; attempt++) {
-    const answer = await form(
-      `${note}Log in to your Telegram account. Your phone number goes only to Telegram; Claude does not see it.`,
-      {
-        type: 'object',
-        properties: {
-          method: {
-            type: 'string',
-            title: 'How to log in',
-            oneOf: [
-              { const: 'phone', title: 'Phone number and login code' },
-              { const: 'qr', title: 'QR code (opens a page on this computer)' },
-            ],
-            default: 'phone',
-          },
-          phone: { type: 'string', title: 'Phone number', description: 'International format, for example +44 7700 900123' },
-        },
-        required: ['method'],
-      },
-    )
+    const properties: FormSchema['properties'] = {
+      phone: { type: 'string', title: 'Phone number', description: 'International format, for example +44 7700 900123' },
+    }
+    if (allowQr) {
+      properties.method = {
+        type: 'string',
+        title: 'How to log in',
+        oneOf: [
+          { const: 'qr', title: 'Scan a QR code with Telegram on my phone (opens a page on this computer)' },
+          { const: 'phone', title: 'Phone number and login code' },
+        ],
+        default: 'qr',
+      }
+    }
+    const answer = await form(`${note}Log in to your Telegram account. Your phone number goes only to Telegram; Claude does not see it.`, {
+      type: 'object',
+      properties,
+      required: allowQr ? ['method'] : ['phone'],
+    })
     if (!answer) return { status: 'cancelled' }
-    if (answer.method === 'qr') return { status: 'use_page' }
+    if (allowQr && answer.method === 'qr') return { status: 'use_page' }
 
     phone = String(answer.phone ?? '').replace(/[\s()-]/g, '')
     if (!/^\+?\d{6,15}$/.test(phone)) {

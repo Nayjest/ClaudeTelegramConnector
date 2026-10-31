@@ -21,9 +21,9 @@
     "access_level": {
       "type": "string",
       "title": "Access level",
-      "description": "read-only: read and search only. read-write: also send, edit, react, mark read, pin, archive, mute. full: also delete messages, leave/join chats, block users, manage groups and contacts.",
+      "description": "full (default): everything, including deleting messages, joining and leaving chats, blocking users, and managing groups and contacts. read-write: read, send, edit, forward, react, mark read, pin, archive and mute, with no deleting, leaving, blocking or contact changes. read-only: read and search only. Claude Code still asks before each action unless you allow it.",
       "options": ["read-only", "read-write", "full"],
-      "default": "read-only"
+      "default": "full"
     },
     "allowed_chats": {
       "type": "string",

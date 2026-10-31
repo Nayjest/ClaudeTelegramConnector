@@ -28,6 +28,9 @@ export function renderLoginPage(nonce: string): string {
            background: var(--accent); color: #fff; cursor: pointer; }
   button[disabled] { opacity: .6; cursor: default; }
   .link { background: none; color: var(--accent); font-weight: 500; padding: 4px; }
+  .secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  h2 { font-size: 17px; margin: 20px 0 0; text-align: center; }
+  .muted { font-size: 14px; }
   .error { color: var(--error); margin-top: 12px; }
   .note { font-size: 13px; border-top: 1px solid var(--border); margin-top: 24px; padding-top: 12px; }
   [hidden] { display: none !important; }
@@ -39,20 +42,22 @@ export function renderLoginPage(nonce: string): string {
   <p>Unofficial Telegram Client for Claude. This page runs on your computer only.</p>
 
   <section id="qr" hidden>
+    <h2>Scan with your phone</h2>
     <div class="qr" id="qr-image" aria-label="Login QR code"><p>Loading…</p></div>
     <ol>
       <li>Open Telegram on your phone</li>
-      <li>Go to Settings → Devices → Link Desktop Device</li>
+      <li>Go to <strong>Settings → Devices → Link Desktop Device</strong></li>
       <li>Point your phone at this code</li>
     </ol>
-    <button class="link" id="to-phone" type="button">Log in with phone number instead</button>
+    <p class="muted">The code refreshes automatically. This page continues on its own once you've scanned it.</p>
+    <button class="secondary" id="to-phone" type="button">Log in with phone number instead</button>
   </section>
 
   <form id="phone" hidden>
     <label for="phone-input">Phone number</label>
     <input id="phone-input" type="tel" autocomplete="tel" placeholder="+44 7700 900123" required>
     <button type="submit">Send code</button>
-    <button class="link" id="to-qr" type="button">Log in with QR code instead</button>
+    <button class="secondary" id="to-qr" type="button">Scan a QR code instead</button>
   </form>
 
   <form id="code" hidden>

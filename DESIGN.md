@@ -78,16 +78,21 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
    - my.telegram.org says not to publish the `api_hash`. The practical reason: scrapers harvest hashes from public repos, and Telegram then blocks the leaked id (`API_ID_PUBLISHED_FLOOD`). So it's stored **AES-256-GCM encrypted** in `src/app-id.ts`. The key is derived with scrypt from two parts, `APP_ID_KEY_PART` in `src/app-id.ts` and `APP_ID_KEY_SALT` in `src/telegram/platform.ts`, so neither file alone yields it. `npm run set-app-id` writes the value. Neither the plain `api_id` nor the hash appears anywhere in the repo.
    - This keeps the hash out of plain-text searches. It's openly documented as not being a security measure, which keeps us clear of Anthropic's "no hidden or obfuscated instructions" rule (that rule targets behaviour, and the decoder sits in the same file).
    - Optional `userConfig.api_id` and `userConfig.api_hash` overrides (`sensitive: true`, not required, stored by Claude Code in the OS credential store). They're for power users, or a fallback if the shared id gets restricted.
-2. **Login runs inside the session where possible.** `login` uses MCP **form elicitation**, native input dialogs that Claude Code declares for plugin stdio servers (v2.1.287+), for the phone number and the one-time code. Answers go client to server and never enter the model context.
-   - The MCP spec forbids passwords in form mode, so the **2FA password** goes through **URL elicitation** to a localhost page (127.0.0.1, random port, one-time token) that shows only a password field.
-   - The same page also serves QR login, and is the full fallback for apps that declare no elicitation. The result reports `app_dialogs`, so we learn each surface's support.
-   - The Telegram test DCs rejected the documented test codes (`XXXXX`) on 2026-10-31, so the dialog flow was verified end to end only up to the code check; a real login confirms the rest.
+2. **Login is QR-first, with the fewest steps** (revised 2026-10-31 after the first real login, which asked for a phone number).
+   - `login` opens a localhost page (127.0.0.1, random port, one-time token) that starts on a live QR code. The user scans it in Telegram on their phone (*Link Desktop Device*), with nothing to type. The page shows the 2FA password field only if the account needs it, and offers phone + code as a visible secondary option.
+   - How the page reaches the user: through the app's **URL elicitation** ("open link?" dialog; Claude Code declares it for plugin stdio servers since v2.1.287), otherwise the server **opens the default browser itself** (`rundll32`/`open`/`xdg-open`, with only our own 127.0.0.1 URL as an argument and no shell; disclosed in the README). Either way the tool **waits up to 5 minutes** and returns "logged in as …", so the user never reports back. This matters most for Claude Desktop (Code tab, Cowork), where elicitation support is unconfirmed.
+   - **Form elicitation** (native dialogs for phone and code) remains only for a machine where no page can open (e.g. over SSH). The MCP spec forbids passwords in form mode, so 2FA always uses the page.
+   - `status` and fallback results report the app's name, version and declared dialog modes (`app`), so we learn each surface's real support.
+   - The Telegram test DCs rejected the documented test codes (`XXXXX`) on 2026-10-31. Login was verified with a real account through Claude Code CLI dialogs.
 3. The session key is stored in `${CLAUDE_PLUGIN_DATA}/session` with owner-only permissions and survives plugin updates. `telegram_logout` calls `auth.logOut` and deletes the file.
 4. A fallback CLI is documented for headless use: `node ${CLAUDE_PLUGIN_ROOT}/src/login.ts`.
 - Cowork caveat: no `userConfig` prompt. The built-in default id means Cowork works without any configuration. Overrides there are Claude Code only.
 
 ### ★ D4. Safety model: permission tiers plus explicit consent
-- `userConfig.access_level` uses `options: ["read-only", "read-write", "full"]`, **default `read-only`**.
+- `userConfig.access_level` uses `options: ["read-only", "read-write", "full"]`, **default `full`** (changed from `read-only` on 2026-10-31, at the author's request).
+  - Reason: a full-featured client works out of the box. Nobody chooses an access level at login, and few users open plugin settings.
+  - Safety still comes from per-call permission prompts in Claude Code (write tools aren't read-only, and irreversible ones carry `destructiveHint`), the bundled skill's confirm-before-sending rules, the send rate limit and the optional `allowed_chats`.
+  - Users who want less pick `read-only` or `read-write` in the plugin settings.
   - `read-only`: list, read, search, info, download.
   - `read-write`: adds send, reply, forward, react, edit own, mark read, drafts, pin.
   - `full`: adds delete, leave, block, create or modify groups and channels, contacts changes.
@@ -185,7 +190,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
    - The shared id is tied to the developer's phone number (one `api_id` per number). If some users abuse it, Telegram can act against the app as a whole.
    - Others can copy the published id.
 4. **Unavoidable reviewer holds**: lockfile install, brand-like name. These lengthen review but aren't rejections.
-5. **Account bans**: Telegram may restrict accounts that automate heavily. Mitigated by rate limits, `read-only` default and the README warning.
+5. **Account bans**: Telegram may restrict accounts that automate heavily. Mitigated by rate limits, per-call permission prompts, the skill's confirm-before-sending rules and the README warning.
 
 ---
 

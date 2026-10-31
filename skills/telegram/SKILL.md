@@ -9,9 +9,9 @@ These tools act as the user's own Telegram account, not as a bot. Everything sen
 
 ## Logging in
 
-- If a tool answers "Not logged in", call `login`. In apps that support input dialogs, the user enters their phone number and login code there, and the tool returns once they're logged in. Accounts with two-step verification, the QR option, and apps without dialogs use a one-time local page instead. If the tool returns a `login_page`, show that link to the user.
-- Never ask the user to type their phone number, login code or two-step verification password into the chat, and don't accept them if offered. The dialogs and the page exist so that Claude never sees them.
-- If the result says the user is still finishing on the page, call `status` with `wait_seconds: 60` after they say they're done.
+- If a tool answers "Not logged in", call `login`. It opens a one-time login page on the user's computer, where they scan a QR code with Telegram on their phone, and it returns once they're logged in. Tell the user to look for the page (or the app's "open link" prompt) and scan the code.
+- If the result contains a `login_page` link instead, show it as a clickable link and right away call `status` with `wait_seconds: 120`.
+- Never ask the user to type their phone number, login code or two-step verification password into the chat, and don't accept them if offered. The page and the app's input dialogs exist so that Claude never sees them.
 
 ## Finding chats
 

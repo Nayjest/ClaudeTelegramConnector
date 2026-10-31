@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { loginInSession } from '../auth/in-session.ts'
 import type { FormSchema } from '../auth/in-session.ts'
 import { LoginServer } from '../auth/login-server.ts'
+import { openInBrowser } from '../auth/open-browser.ts'
 import { formatUser } from '../format.ts'
 import { defineTool } from './registry.ts'
 import type { ToolContext } from './registry.ts'
@@ -47,43 +48,70 @@ async function formDialog(ctx: ToolContext, message: string, schema: FormSchema)
   return res.action === 'accept' ? (res.content ?? {}) : null
 }
 
-/**
- * The browser page: for the QR code, for the two-step password (kept out of
- * form dialogs, as the MCP spec requires), and for apps without dialogs.
- */
-async function loginWithPage(ctx: ToolContext, client: TelegramClient, mode: 'qr' | 'password', dialogs: Dialogs) {
+/** The connected app and the dialogs it supports, reported to help diagnose login on each surface. */
+function appInfo(ctx: ToolContext): string {
+  const client = ctx.server.server.getClientVersion()
+  const d = supportedDialogs(ctx)
+  const dialogs = d.form && d.url ? 'form+url' : d.form ? 'form' : d.url ? 'url' : 'none'
+  return `${client?.name ?? 'unknown'} ${client?.version ?? ''} (dialogs: ${dialogs})`.replace('  ', ' ')
+}
+
+const PAGE_WAIT_MS = 5 * 60_000
+
+async function startPage(client: TelegramClient, mode: 'qr' | 'password'): Promise<LoginServer> {
   loginServer?.stop()
   loginServer = new LoginServer(client)
   await loginServer.start(mode)
-  const page = loginServer
+  return loginServer
+}
+
+/**
+ * Puts the login page in front of the user: through the app's own "open
+ * link?" dialog where supported, otherwise by opening the default browser.
+ */
+async function showPage(ctx: ToolContext, page: LoginServer, mode: 'qr' | 'password', dialogs: Dialogs) {
   const message =
     mode === 'password'
-      ? 'Your Telegram account has two-step verification. Enter its password on this page; it runs only on this computer and Claude does not see it.'
-      : 'Log in to Telegram on this page (QR code or phone number). It runs only on this computer; Claude does not see what you enter.'
-
+      ? 'Your Telegram account has two-step verification. Enter its password on the page that opens. It runs only on this computer, and Claude does not see it.'
+      : 'Scan the QR code on the page that opens with Telegram on your phone (Settings → Devices → Link Desktop Device). It runs only on this computer.'
   if (dialogs.url) {
     const elicitationId = randomUUID()
     const res = await ctx.server.server
       .elicitInput({ mode: 'url', message, url: page.url, elicitationId }, { timeout: DIALOG_TIMEOUT_MS })
       .catch(() => null)
-    if (res?.action === 'accept') {
-      const finished = await Promise.race([page.done.then(() => true), sleep(5 * 60_000).then(() => false)])
-      if (finished) {
-        await ctx.server.server.notification({ method: 'notifications/elicitation/complete', params: { elicitationId } }).catch(() => {})
-        return accountSummary(ctx)
-      }
-      return { logged_in: false, login_page: page.url, next_step: 'Still waiting for the user. Call `status` with wait_seconds: 60 when they say they are done.' }
-    }
-    if (res) return { logged_in: false, cancelled: true, note: 'The user declined to open the login page.' }
+    if (res?.action === 'accept') return { shown: true as const, elicitationId }
+    if (res) return { shown: false as const, declined: true }
   }
+  if (await openInBrowser(page.url)) return { shown: true as const }
+  return { shown: false as const, declined: false }
+}
 
+/** Waits for the user to finish on the page, so the login tool itself returns the result. */
+async function waitForPage(ctx: ToolContext, page: LoginServer, elicitationId?: string) {
+  const finished = await Promise.race([page.done.then(() => true), sleep(PAGE_WAIT_MS).then(() => false)])
+  if (!finished) {
+    return {
+      logged_in: false,
+      login_page: page.url,
+      next_step: 'The user has not finished yet. Show them the link in case the page was closed, then call `status` with wait_seconds: 120.',
+    }
+  }
+  if (elicitationId) {
+    await ctx.server.server.notification({ method: 'notifications/elicitation/complete', params: { elicitationId } }).catch(() => {})
+  }
+  return accountSummary(ctx)
+}
+
+function linkResult(ctx: ToolContext, page: LoginServer, mode: 'qr' | 'password') {
   return {
     logged_in: false,
     login_page: page.url,
-    instructions: `${message} The link works for 15 minutes.`,
-    next_step: 'Show the link to the user. When they say they are done, call `status` with wait_seconds: 60.',
-    // Helps diagnose which login path this app supports.
-    app_dialogs: dialogs.form ? (dialogs.url ? 'form+url' : 'form') : 'none',
+    instructions:
+      mode === 'password'
+        ? 'Ask the user to open this link and enter their two-step verification password there. The link works for 15 minutes.'
+        : 'Ask the user to open this link and scan the QR code with Telegram on their phone (or log in with their phone number on the same page). The link works for 15 minutes.',
+    next_step: 'Show the link as a clickable link, then immediately call `status` with wait_seconds: 120.',
+    app: appInfo(ctx),
   }
 }
 
@@ -104,9 +132,10 @@ export const authTools = [
       if (wait_seconds > 0 && loginServer?.active) {
         await Promise.race([loginServer.done, new Promise((r) => setTimeout(r, wait_seconds * 1000))])
       }
-      if (await ctx.tg.self()) return accountSummary(ctx)
+      if (await ctx.tg.self()) return { ...(await accountSummary(ctx)), app: appInfo(ctx) }
       return {
         logged_in: false,
+        app: appInfo(ctx),
         login_in_progress: loginServer?.active ? { url: loginServer.url, step: loginServer.stage } : undefined,
         next_step: 'Call the `login` tool.',
       }
@@ -117,7 +146,7 @@ export const authTools = [
     name: 'login',
     title: 'Log in to Telegram',
     description:
-      'Log in to the user\'s Telegram account. Where the app supports it, shows the user input dialogs for their phone number and login code (their answers go to Telegram, not to Claude); otherwise, or for the QR code and two-step password, opens a one-time page on this computer. Never ask the user to type a phone number, code or password into the chat.',
+      'Log in to the user\'s Telegram account. Opens a one-time login page on this computer, through the app\'s "open link" dialog or the default browser. The user scans a QR code with Telegram on their phone, or uses their phone number there. Waits for the login and returns the account. Never ask the user to type a phone number, code or password into the chat.',
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     input: {},
@@ -126,25 +155,32 @@ export const authTools = [
 
       const dialogs = supportedDialogs(ctx)
       const client = await ctx.tg.client()
-      let pageMode: 'qr' | 'password' = 'qr'
+      console.error(`login: app ${appInfo(ctx)}`)
 
-      if (dialogs.form) {
-        const result = await loginInSession(client, (message, schema) => formDialog(ctx, message, schema))
-        switch (result.status) {
-          case 'done':
-            return accountSummary(ctx)
-          case 'cancelled':
-            return { logged_in: false, cancelled: true, note: 'The user closed the login dialog. Only try again if they ask.' }
-          case 'failed':
-            throw new Error(`Login failed: ${result.error}`)
-          case 'need_password':
-            pageMode = 'password'
-            break
-          case 'use_page':
-            break
+      // QR login first: the user only scans, with nothing to type.
+      const page = await startPage(client, 'qr')
+      const shown = await showPage(ctx, page, 'qr', dialogs)
+      if (shown.shown) return waitForPage(ctx, page, shown.elicitationId)
+      if (shown.declined) return { logged_in: false, cancelled: true, note: 'The user declined to open the login page. Only try again if they ask.' }
+
+      // No way to open the page here (e.g. a remote machine). Apps with form dialogs can still log in by phone number.
+      if (!dialogs.form) return linkResult(ctx, page, 'qr')
+      page.stop()
+      const result = await loginInSession(client, (message, schema) => formDialog(ctx, message, schema), { allowQr: false })
+      switch (result.status) {
+        case 'done':
+          return accountSummary(ctx)
+        case 'cancelled':
+          return { logged_in: false, cancelled: true, note: 'The user closed the login dialog. Only try again if they ask.' }
+        case 'failed':
+          throw new Error(`Login failed: ${result.error}`)
+        case 'use_page':
+          return linkResult(ctx, await startPage(client, 'qr'), 'qr')
+        case 'need_password': {
+          const passwordPage = await startPage(client, 'password')
+          return linkResult(ctx, passwordPage, 'password')
         }
       }
-      return loginWithPage(ctx, client, pageMode, dialogs)
     },
   }),
 

@@ -26,12 +26,14 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 ## Install and log in
 
 1. Install **Unofficial Telegram Client** from the Claude plugin directory, or in Claude Code run `/plugin` and pick it. Claude Code installs the npm dependencies listed in `package-lock.json`.
-2. Optionally adjust the settings (see below). The default access level is **read-only**.
-3. Ask Claude: "Log me in to Telegram". Claude Code shows two input dialogs, one for your phone number and one for the login code Telegram sends you. That's it for most accounts.
-4. If your account has two-step verification, Claude Code then offers to open a small page on your computer (`http://127.0.0.1:…`) to enter that password. The [MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation) requires passwords to go through a page rather than a dialog. The same page offers QR-code login (*Settings → Devices → Link Desktop Device* in Telegram on your phone), and it's used in apps that can't show input dialogs.
-5. The session now appears in Telegram under *Settings → Devices* as "Unofficial Telegram Client for Claude".
+2. Optionally adjust the settings (see below). The default access level is **full**: Claude can do everything a Telegram app can. Choose `read-only` or `read-write` if you want less.
+3. Ask Claude: "Log me in to Telegram". A login page opens on your computer (`http://127.0.0.1:…`). Claude Code first asks whether to open it; other apps open it in your default browser directly.
+4. Scan the QR code with Telegram on your phone: *Settings → Devices → Link Desktop Device*. There's nothing to type. If your account has two-step verification, the same page then asks for that password.
+5. Claude confirms "Logged in as …" by itself. The session appears in Telegram under *Settings → Devices* as "Unofficial Telegram Client for Claude".
 
-**Claude never sees your phone number, login code or password.** Dialog answers go from Claude Code straight to the plugin's local process, and page input goes from your browser straight to it. Neither enters the conversation.
+Prefer not to scan? Choose **Log in with phone number instead** on the page. On a remote machine where no page can open, Claude Code instead asks for your phone number and login code in its own input dialogs.
+
+**Claude never sees your phone number, login code or password.** Page input goes from your browser straight to the plugin's local process, and dialog answers go from Claude Code straight to it. Neither enters the conversation.
 
 Command-line alternative, for headless machines: run `node src/login.ts` from the plugin folder with `TG_DATA_DIR` set to the plugin's data folder (`~/.claude/plugins/data/unofficial-telegram-client-<marketplace>/`).
 
@@ -41,7 +43,7 @@ In Claude Code: `/plugin` → *Installed* → *Unofficial Telegram Client* → *
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `access_level` | `read-only` | `read-only`: read, search, download. `read-write`: also send, edit, forward, react, mark read, drafts, pin, archive, mute. `full`: also delete messages, join/leave chats, block users, create groups, manage contacts. Tools above your level aren't offered to Claude at all. |
+| `access_level` | `full` | `full`: everything below, plus delete messages, join/leave chats, block users, create groups, manage contacts. `read-write`: read, plus send, edit, forward, react, mark read, drafts, pin, archive, mute. `read-only`: read, search, download. Tools above your level aren't offered to Claude at all. |
 | `allowed_chats` | empty | Comma-separated @usernames or ids. When set, sending and other changes work only in these chats. Reading is never limited. |
 | `download_dir` | `~/Downloads/Telegram (Claude)` | Where `download_media` saves files. |
 | `sends_per_minute` | `20` | Upper limit on messages Claude can send per minute. |
@@ -68,8 +70,8 @@ Everything happens in one local process started by Claude: `node <plugin>/src/se
 | What | Where it goes |
 |---|---|
 | Telegram API requests (MTProto over TCP, encrypted) | **Telegram's servers only**. No other network destination is contacted. |
-| Login dialogs | Phone number and login code typed into Claude Code's input dialogs (MCP elicitation) go straight to the plugin process and on to Telegram. They are not part of the conversation. |
-| Login page | Only for two-step verification, QR login, or apps without dialogs: local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
+| Login page | Local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
+| Opening the login page | If the app can't offer to open it, the plugin opens your default browser with the page's 127.0.0.1 address, nothing else. On machines without a page (SSH), Claude Code asks for phone and code in its input dialogs, which go straight to the plugin. |
 | Results of the tools you call | Returned to Claude in your conversation, like any other tool result. |
 | Session (Telegram authorization key, account id, cached chat ids) | `session.sqlite` in the plugin's data folder (`~/.claude/plugins/data/…`), owner-only permissions. Kept until you log out or uninstall. |
 | Downloaded media | Your `download_dir`, only when you ask for a download. |

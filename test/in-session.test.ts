@@ -80,6 +80,17 @@ describe('in-session login', () => {
     assert.deepEqual(calls, [])
   })
 
+  it('asks only for the phone number when QR is not available', async () => {
+    const { client } = fakeClient()
+    const fields: string[][] = []
+    const form: FormDialog = async (_message, schema) => {
+      fields.push(Object.keys(schema.properties))
+      return fields.length === 1 ? { phone: '+99966012345' } : { code: '11111' }
+    }
+    assert.equal((await loginInSession(client, form, { allowQr: false })).status, 'done')
+    assert.deepEqual(fields[0], ['phone'])
+  })
+
   it('stops when the user closes a dialog', async () => {
     const { client } = fakeClient()
     assert.deepEqual(await loginInSession(client, scripted([null]).form), { status: 'cancelled' })

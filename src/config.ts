@@ -62,7 +62,7 @@ export function loadConfig(): Config {
     )
   }
 
-  const rawLevel = env('TG_ACCESS_LEVEL') || 'read-only'
+  const rawLevel = env('TG_ACCESS_LEVEL') || 'full'
   if (!ACCESS_LEVELS.includes(rawLevel as AccessLevel)) {
     throw new ConfigError(`access_level must be one of: ${ACCESS_LEVELS.join(', ')}.`)
   }

@@ -91,9 +91,9 @@ describe('format helpers', () => {
 })
 
 describe('config', () => {
-  it('defaults to read-only and the plugin data dir', () => {
+  it('defaults to full access and the plugin data dir', () => {
     const c = withEnv({ ...VALID, TG_DATA_DIR: '/data' }, loadConfig)
-    assert.equal(c.accessLevel, 'read-only')
+    assert.equal(c.accessLevel, 'full')
     assert.equal(c.usingPublicApiId, false)
     assert.match(c.sessionFile, /session\.sqlite$/)
     assert.equal(c.sendsPerMinute, 20)
@@ -104,7 +104,7 @@ describe('config', () => {
       { ...VALID, TG_ACCESS_LEVEL: '${user_config.access_level}', TG_TEST_SERVERS: 'true', TG_ALLOWED_CHATS: '@a, -100123 ,' },
       loadConfig,
     )
-    assert.equal(c.accessLevel, 'read-only')
+    assert.equal(c.accessLevel, 'full')
     assert.match(c.sessionFile, /session-test\.sqlite$/)
     assert.deepEqual(c.allowedChats, ['@a', '-100123'])
   })
