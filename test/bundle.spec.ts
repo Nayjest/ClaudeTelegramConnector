@@ -9,7 +9,8 @@ import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
 
 const dir = mkdtempSync(join(tmpdir(), 'tg-bundle-'))
-after(() => rmSync(dir, { recursive: true, force: true }))
+// maxRetries: on Windows a just-killed server can briefly keep its SQLite files open.
+after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 
 describe('bundled server', { timeout: 30_000 }, () => {
   it('starts from a folder without node_modules and lists its tools', async () => {

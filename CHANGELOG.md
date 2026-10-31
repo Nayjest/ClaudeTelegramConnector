@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.6 (unreleased)
+## 0.2.7 (unreleased)
+
+- Session and settings.json live in one fixed folder, ~/.unofficial-telegram-client, shared by every Claude app (Claude Desktop's plugin bridge has no plugin data folder).
 
 - Settings moved from plugin settings (`userConfig`) to `settings.json` in the plugin data folder: Claude Desktop drops plugin MCP servers that use plugin settings, which made the server fail to connect there.
 - The MCP server is declared in `plugin.json`; the repo no longer has a `.mcp.json`.

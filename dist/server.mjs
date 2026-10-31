@@ -96355,7 +96355,7 @@ function parseIntOr(value, fallback, min3, max3) {
 }
 __name(parseIntOr, "parseIntOr");
 function loadConfig() {
-  const dataDir = env("TG_DATA_DIR") || env("CLAUDE_PLUGIN_DATA") || join(homedir(), ".unofficial-telegram-client");
+  const dataDir = env("TG_DATA_DIR") || join(homedir(), ".unofficial-telegram-client");
   const settingsFile = join(dataDir, "settings.json");
   const file2 = readSettingsFile(settingsFile);
   const setting = /* @__PURE__ */ __name((key2) => {
@@ -105985,7 +105985,7 @@ TelegramClient.prototype.recreateDc = function(...args) {
 };
 
 // src/version.ts
-var VERSION = "0.2.6";
+var VERSION = "0.2.7";
 
 // src/telegram/storage.ts
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, rmSync } from "node:fs";

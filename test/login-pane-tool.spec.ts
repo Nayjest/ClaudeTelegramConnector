@@ -9,7 +9,8 @@ import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
 
 const dirs: string[] = []
-after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
+// maxRetries: on Windows a just-killed server can briefly keep its SQLite files open.
+after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })))
 
 type Result = { result?: { content: { text: string }[]; isError?: boolean } }
 

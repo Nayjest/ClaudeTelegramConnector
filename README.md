@@ -35,11 +35,11 @@ Prefer not to scan? Choose **Log in with phone number instead** on the page. On 
 
 **Claude never sees your phone number, login code or password.** Page input goes from your browser straight to the plugin's local process, and dialog answers go from Claude Code straight to it. Neither enters the conversation.
 
-Command-line alternative, for headless machines: run `node src/login.ts` from the plugin folder with `TG_DATA_DIR` set to the plugin's data folder (`~/.claude/plugins/data/unofficial-telegram-client-<marketplace>/`).
+Command-line alternative, for headless machines: run `node src/login.ts` from the plugin folder.
 
 ## Settings
 
-Everything works without configuration. To change a setting, create `settings.json` in the plugin's data folder (ask Claude for the Telegram `status`: it shows the exact path, normally `~/.claude/plugins/data/unofficial-telegram-client-<marketplace>/settings.json`), then start a new session. For example:
+Everything works without configuration. To change a setting, create `~/.unofficial-telegram-client/settings.json` (`%USERPROFILE%\.unofficial-telegram-client\settings.json` on Windows; the Telegram `status` tool shows the exact path), then start a new session. For example:
 
 ```json
 { "access_level": "read-write", "allowed_chats": ["@family", "me"] }
@@ -80,7 +80,7 @@ Everything happens in one local process started by Claude: `node <plugin>/dist/s
 | Login page | Fallback where no pane can be shown: local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
 | Opening the login page | If the app can't offer to open it, the plugin opens your default browser with the page's 127.0.0.1 address, nothing else. On machines without a page (SSH), Claude Code asks for phone and code in its input dialogs, which go straight to the plugin. |
 | Results of the tools you call | Returned to Claude in your conversation, like any other tool result. |
-| Session (Telegram authorization key, account id, cached chat ids) | `session.sqlite` in the plugin's data folder (`~/.claude/plugins/data/…`), owner-only permissions. Kept until you log out or uninstall. |
+| Session (Telegram authorization key, account id, cached chat ids) | `~/.unofficial-telegram-client/session.sqlite`, owner-only permissions, shared by every Claude app on this computer. Kept until you log out; uninstalling the plugin leaves the folder, so delete it yourself if you want it gone. |
 | Downloaded media | Your `download_dir`, only when you ask for a download. |
 | Files you ask Claude to send | Read from the path you gave and uploaded to Telegram. |
 
@@ -97,7 +97,7 @@ The full policy is in [PRIVACY.md](PRIVACY.md) and at <https://nayjest.github.io
 - **Data collection:** the plugin's author collects nothing. The plugin accesses your Telegram data (chats, messages, contacts, media) only when Claude calls a tool you allowed, and only to answer that call.
 - **Use and storage:** results go to your Claude conversation. Locally the plugin stores only the Telegram session file and files you choose to download. Claude's handling of conversation content is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
 - **Third-party sharing:** data is exchanged only with Telegram, as needed to run the requests you make. Nothing is sold or shared with anyone else.
-- **Retention:** the session file stays until you call `logout` (which also ends the session on Telegram's side) or uninstall the plugin. Downloads stay until you delete them.
+- **Retention:** the session file stays until you call `logout`, which deletes it and also ends the session on Telegram's side. Uninstalling the plugin doesn't delete `~/.unofficial-telegram-client`; remove that folder yourself if you uninstall without logging out. Downloads stay until you delete them.
 - **Contact:** <mail@vitaliy.in> or [GitHub issues](https://github.com/Nayjest/ClaudeTelegramConnector/issues).
 
 Not intended for users under 18.

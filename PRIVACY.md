@@ -22,7 +22,7 @@ The author collects no data. The plugin contains no analytics, telemetry, crash 
 ## Use and storage
 
 - **Tool results** go back to Claude in your conversation. How Anthropic processes conversation content is described in [Anthropic's Privacy Policy](https://www.anthropic.com/legal/privacy).
-- **Session data:** to stay logged in, the plugin stores a Telegram authorization key, your account id and a cache of chat identifiers in a SQLite file in the plugin's data folder on your computer (`~/.claude/plugins/data/…`). On macOS and Linux the file is readable only by your user account.
+- **Session data:** to stay logged in, the plugin stores a Telegram authorization key, your account id and a cache of chat identifiers in a SQLite file in `~/.unofficial-telegram-client` on your computer. On macOS and Linux the file is readable only by your user account.
 - **Login details:** your phone number, login code and two-step verification password are typed into a page served by the plugin on `127.0.0.1` and sent directly to Telegram. They aren't stored, logged, or shown to Claude.
 - **Downloads:** files you ask Claude to download are saved to the download folder you configured.
 - The plugin doesn't store message content, build profiles, or keep any record of your conversations with Claude.
@@ -35,7 +35,7 @@ When reading public broadcast channels, the plugin requests Telegram's official 
 
 ## Data retention
 
-- The session file is kept until you log out (the `logout` tool, which also ends the session on Telegram's side) or uninstall the plugin. You can also end the session at any time in Telegram under *Settings → Devices*.
+- The session file is kept until you log out (the `logout` tool deletes it and also ends the session on Telegram's side). Uninstalling the plugin does not delete the `~/.unofficial-telegram-client` folder; delete it yourself if you uninstall without logging out. You can also end the session at any time in Telegram under *Settings → Devices*.
 - Downloaded files stay until you delete them.
 - Nothing else is retained.
 

@@ -79,7 +79,10 @@ function parseIntOr(value: string, fallback: number, min: number, max: number): 
 }
 
 export function loadConfig(): Config {
-  const dataDir = env('TG_DATA_DIR') || env('CLAUDE_PLUGIN_DATA') || join(homedir(), '.unofficial-telegram-client')
+  // One fixed folder for every surface, so one login and one settings.json serve the CLI, the desktop
+  // Code tab, Cowork and Desktop's plugin bridge alike. (CLAUDE_PLUGIN_DATA differs per surface, and
+  // Desktop's bridge doesn't set it at all.) TG_DATA_DIR overrides it for development and tests.
+  const dataDir = env('TG_DATA_DIR') || join(homedir(), '.unofficial-telegram-client')
   const settingsFile = join(dataDir, 'settings.json')
   const file = readSettingsFile(settingsFile)
   const setting = (key: keyof typeof SETTINGS): string => {
