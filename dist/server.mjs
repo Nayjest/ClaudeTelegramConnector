@@ -106094,19 +106094,21 @@ var NotLoggedInError = class extends Error {
     super("Not logged in to Telegram. Call the `login` tool; the user logs in by scanning a QR code with Telegram on their phone.");
   }
 };
-var LOGOUT_TIMEOUT_MS = 15e3;
 var TelegramService = class {
   static {
     __name(this, "TelegramService");
   }
   config;
+  /** How long logout waits for Telegram before removing the local session anyway. */
+  logoutTimeoutMs;
   #client = null;
   #connecting = null;
   #starting = null;
   #loggingOut = null;
   #sendTimes = [];
-  constructor(config2) {
+  constructor(config2, { logoutTimeoutMs = 15e3 } = {}) {
     this.config = config2;
+    this.logoutTimeoutMs = logoutTimeoutMs;
   }
   /** Returns a connected client, creating it on first use. Does not require login. */
   async client() {
@@ -106186,7 +106188,8 @@ var TelegramService = class {
     if (!this.#client && !this.#starting && !existsSync2(this.config.sessionFile)) return { telegram: "not_logged_in" };
     let timer;
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${LOGOUT_TIMEOUT_MS / 1e3}s.`)), LOGOUT_TIMEOUT_MS);
+      const ms = this.logoutTimeoutMs;
+      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${ms / 1e3}s.`)), ms);
     });
     try {
       return await Promise.race([

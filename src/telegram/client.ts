@@ -28,19 +28,20 @@ export interface LogoutResult {
   localError?: string
 }
 
-/** How long logout waits for Telegram before removing the local session anyway. */
-const LOGOUT_TIMEOUT_MS = 15_000
 
 export class TelegramService {
   readonly config: Config
+  /** How long logout waits for Telegram before removing the local session anyway. */
+  readonly logoutTimeoutMs: number
   #client: TelegramClient | null = null
   #connecting: TelegramClient | null = null
   #starting: Promise<TelegramClient> | null = null
   #loggingOut: Promise<LogoutResult> | null = null
   #sendTimes: number[] = []
 
-  constructor(config: Config) {
+  constructor(config: Config, { logoutTimeoutMs = 15_000 } = {}) {
     this.config = config
+    this.logoutTimeoutMs = logoutTimeoutMs
   }
 
   /** Returns a connected client, creating it on first use. Does not require login. */
@@ -130,7 +131,8 @@ export class TelegramService {
     if (!this.#client && !this.#starting && !existsSync(this.config.sessionFile)) return { telegram: 'not_logged_in' }
     let timer: NodeJS.Timeout | undefined
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${LOGOUT_TIMEOUT_MS / 1000}s.`)), LOGOUT_TIMEOUT_MS)
+      const ms = this.logoutTimeoutMs
+      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${ms / 1000}s.`)), ms)
     })
     try {
       return await Promise.race([
