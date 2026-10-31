@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "unofficial-telegram-client",
+  "displayName": "Unofficial Telegram Client",
+  "version": "0.1.0",
+  "description": "Use your personal Telegram account from Claude: read, search and summarise chats, send and organise messages. A local MCP server that talks to the Telegram API directly from your computer. Not affiliated with Telegram.",
+  "author": {
+    "name": "Vitalii Stepanenko",
+    "email": "mail@vitaliy.in",
+    "url": "https://github.com/Nayjest"
+  },
+  "homepage": "https://github.com/Nayjest/ClaudeTelegramConnector#readme",
+  "repository": "https://github.com/Nayjest/ClaudeTelegramConnector",
+  "license": "MIT",
+  "keywords": ["telegram", "messaging", "chat", "mtproto", "productivity"],
+  "icon": "./assets/icon.svg",
+  "documentationUrl": "https://github.com/Nayjest/ClaudeTelegramConnector#readme",
+  "supportUrl": "https://github.com/Nayjest/ClaudeTelegramConnector/issues",
+  "privacyPolicyUrl": "https://nayjest.github.io/ClaudeTelegramConnector/privacy.html",
+  "userConfig": {
+    "access_level": {
+      "type": "string",
+      "title": "Access level",
+      "description": "read-only: read and search only. read-write: also send, edit, react, mark read, pin, archive, mute. full: also delete messages, leave/join chats, block users, manage groups and contacts.",
+      "options": ["read-only", "read-write", "full"],
+      "default": "read-only"
+    },
+    "allowed_chats": {
+      "type": "string",
+      "title": "Allowed chats for changes",
+      "description": "Optional. Comma-separated @usernames or chat ids that sending and other changes are limited to. Leave empty to allow any chat. Reading is never limited.",
+      "default": ""
+    },
+    "download_dir": {
+      "type": "string",
+      "title": "Download folder",
+      "description": "Optional. Folder where downloaded media is saved. Default: Downloads/Telegram (Claude) in your home folder.",
+      "default": ""
+    },
+    "sends_per_minute": {
+      "type": "number",
+      "title": "Send limit per minute",
+      "description": "Maximum messages Claude may send per minute. Protects your account from Telegram's anti-spam limits.",
+      "default": 20,
+      "min": 1,
+      "max": 120
+    },
+    "api_id": {
+      "type": "string",
+      "title": "Custom api_id (optional)",
+      "description": "Leave empty to use this plugin's built-in Telegram app id. To use your own app instead, create one at https://my.telegram.org and enter its api_id and api_hash.",
+      "default": ""
+    },
+    "api_hash": {
+      "type": "string",
+      "title": "Custom api_hash (optional)",
+      "description": "The api_hash of your own Telegram app from https://my.telegram.org. Leave empty to use the built-in app id.",
+      "sensitive": true,
+      "default": ""
+    },
+    "use_test_servers": {
+      "type": "boolean",
+      "title": "Use Telegram test servers",
+      "description": "For development and review only: connect to Telegram's separate test environment instead of your real account.",
+      "default": false
+    }
+  }
+}

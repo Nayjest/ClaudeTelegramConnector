@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Unofficial Telegram Client">
+  <rect width="128" height="128" rx="28" fill="#3b4a5a"/>
+  <path d="M28 44c0-8.8 7.2-16 16-16h40c8.8 0 16 7.2 16 16v28c0 8.8-7.2 16-16 16H62L44 102V88c-8.8 0-16-7.2-16-16z" fill="#f2f4f7"/>
+  <circle cx="50" cy="58" r="6" fill="#3b4a5a"/>
+  <circle cx="64" cy="58" r="6" fill="#3b4a5a"/>
+  <circle cx="78" cy="58" r="6" fill="#3b4a5a"/>
+</svg>
