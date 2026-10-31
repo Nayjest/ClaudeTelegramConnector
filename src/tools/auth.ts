@@ -128,10 +128,17 @@ async function showPage(ctx: ToolContext, page: LoginServer, mode: 'qr' | 'passw
 }
 
 /** Waits for the user to finish on the page, so the login tool itself returns the result. */
-async function waitForPage(ctx: ToolContext, page: LoginServer, elicitationId?: string) {
+async function waitForPage(ctx: ToolContext, page: LoginServer, elicitationId?: string, inPane = false) {
   const outcome = await Promise.race([page.ended, sleep(PAGE_WAIT_MS).then(() => 'waiting' as const)])
   if (outcome === 'expired') {
     return { logged_in: false, cancelled: true, note: 'The user closed the login without finishing. Only try again if they ask.' }
+  }
+  if (outcome === 'waiting' && inPane) {
+    return {
+      logged_in: false,
+      login_pane_open: true,
+      next_step: 'The QR code is still in the "Telegram login" pane. Ask the user to scan it with Telegram on their phone, then call `status` with wait_seconds: 120.',
+    }
   }
   if (outcome === 'waiting') {
     return {
@@ -202,7 +209,7 @@ export const authTools = [
       // The plugin's mod shows the login inside Claude Code's own window and set `pane`.
       if (pane) {
         const page = await paneFlow(await ctx.tg.client())
-        return waitForPage(ctx, page)
+        return waitForPage(ctx, page, undefined, true)
       }
 
       const dialogs = supportedDialogs(ctx)
