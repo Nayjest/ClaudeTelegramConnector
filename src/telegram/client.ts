@@ -38,6 +38,8 @@ export class TelegramService {
   #starting: Promise<TelegramClient> | null = null
   #loggingOut: Promise<LogoutResult> | null = null
   #sendTimes: number[] = []
+  /** The open client takes the account's update stream, for a QR login (see loginClient). */
+  #updatesForLogin = false
 
   constructor(config: Config, { logoutTimeoutMs = 15_000 } = {}) {
     this.config = config
@@ -70,8 +72,10 @@ export class TelegramService {
       transport: tcpTransport,
       platform: new NodePlatform(config.logLevel),
       testMode: config.testServers,
-      // We only answer requests; we never listen to the account's live update stream.
-      disableUpdates: true,
+      // We only answer requests; we never listen to the account's live update stream, except during a
+      // QR login, and then the updates are dropped unread (`updates: false`: no update handling).
+      disableUpdates: !this.#updatesForLogin,
+      updates: false,
       initConnectionOptions: { appVersion: VERSION },
     })
     this.#connecting = client
@@ -84,6 +88,32 @@ export class TelegramService {
     }
     this.#client = client
     return client
+  }
+
+  /**
+   * A client for logging in. Telegram tells the app that its QR code was scanned through an update;
+   * with the update stream off, the login only went through when the code expired, up to 30 s later.
+   * So until someone is logged in, the client takes the stream. loginDone() turns it off again.
+   */
+  async loginClient(): Promise<TelegramClient> {
+    const client = await this.client()
+    if (this.#updatesForLogin || (await client.storage.self.fetch())) return client
+    await this.close()
+    this.#updatesForLogin = true
+    return this.#open()
+  }
+
+  /**
+   * After a login: the next request opens a client without the update stream. The login client
+   * is closed a little later, so requests already running on it can finish.
+   */
+  loginDone(): void {
+    if (!this.#updatesForLogin) return
+    this.#updatesForLogin = false
+    const client = this.#client
+    this.#client = null
+    this.#starting = null
+    setTimeout(() => void client?.destroy().catch(() => {}), 10_000).unref()
   }
 
   /** Current account, or null when not logged in. Uses cached state, no network call. */
@@ -172,6 +202,7 @@ export class TelegramService {
     this.#client = null
     this.#connecting = null
     this.#starting = null
+    this.#updatesForLogin = false
     await Promise.all(clients.map((client) => client?.destroy()))
   }
 }

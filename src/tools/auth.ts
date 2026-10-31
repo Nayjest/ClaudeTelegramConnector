@@ -70,19 +70,25 @@ function appInfo(ctx: ToolContext): string {
 
 const PAGE_WAIT_MS = 5 * 60_000
 
-async function startPage(client: TelegramClient, mode: 'qr' | 'password'): Promise<LoginServer> {
+async function startPage(ctx: ToolContext, client: TelegramClient, mode: 'qr' | 'password'): Promise<LoginServer> {
   loginServer?.stop()
-  loginServer = new LoginServer(client)
+  loginServer = watchLogin(ctx, new LoginServer(client))
   await loginServer.start(mode)
   return loginServer
 }
 
 /** The login flow behind the in-session login pane: no web page, driven through `login_pane`. */
-async function paneFlow(client: TelegramClient): Promise<LoginServer> {
+async function paneFlow(ctx: ToolContext): Promise<LoginServer> {
   if (loginServer?.active) return loginServer
-  loginServer = new LoginServer(client)
+  loginServer = watchLogin(ctx, new LoginServer(await ctx.tg.loginClient()))
   await loginServer.start('qr', { http: false })
   return loginServer
+}
+
+/** Once logged in, the client drops the update stream it took for the login (TelegramService.loginClient). */
+function watchLogin(ctx: ToolContext, page: LoginServer): LoginServer {
+  void page.done.then(() => ctx.tg.loginDone())
+  return page
 }
 
 /** The QR code both as SVG (desktop) and as rows of 0/1 modules (terminal block characters). */
@@ -169,38 +175,45 @@ function linkResult(ctx: ToolContext, page: LoginServer, mode: 'qr' | 'password'
   }
 }
 
-/** Puts a logout result into words for Claude to pass on. Throws while the session file still grants access. */
-export function logoutSummary(r: LogoutResult, sessionFile: string) {
-  const telegram = {
-    ended: "The session has ended on Telegram's side, and this device is gone from Settings → Devices.",
-    already_ended: 'The session had already been ended on Telegram, for example from Settings → Devices on another device.',
-    not_logged_in: 'No Telegram account was logged in.',
-    unreachable: `Telegram could not confirm the logout (${r.telegramError}), so this device may still be listed in Telegram under Settings → Devices.`,
-  }[r.telegram]
+/**
+ * Puts a logout result into words: one short line, more only where the person has something to do.
+ * The details stay in the fields. Throws while the session file still grants access.
+ */
+export function logoutSummary(r: LogoutResult, sessionFile: string, account?: string) {
   if (r.local === 'failed') {
     throw new Error(
-      `${telegram} The session file ${sessionFile} could not be removed (${r.localError}) and still grants access to the account. Ask the user to close other Claude windows or apps that use this plugin, then call \`logout\` again, or to delete the file.`,
+      `The session file ${sessionFile} could not be removed (${r.localError}) and still grants access to the account. Ask the user to close other Claude windows or apps that use this plugin, then call \`logout\` again, or to delete the file.`,
     )
   }
-  const local = {
-    deleted: 'The session file was deleted from this computer.',
-    erased:
-      'Another Claude window or app on this computer still had the session file open, so its contents, including the authorization key, were erased instead. The empty file is harmless and is reused at the next login.',
-    absent: '',
-  }[r.local]
+  const who = account ? `Telegram account ${account}` : 'Telegram'
+  const unconfirmed = r.telegram === 'unreachable'
+  let summary = `Logged out of ${who}.`
+  if (r.telegram === 'not_logged_in' && r.local === 'absent') summary = 'No Telegram account was logged in.'
+  if (unconfirmed) {
+    summary = `Logged out of ${who} on this computer. Telegram didn't confirm it (${r.telegramError}), so this device may still be listed under Settings → Devices.`
+  }
   return {
     logged_in: false,
+    account,
     telegram_session: r.telegram,
     local_session: r.local,
-    summary: `${telegram} ${local}`.trim(),
-    action_needed:
-      r.telegram === 'unreachable'
-        ? 'This computer no longer has access either way. Tell the user they can end the session in Telegram under Settings → Devices.'
-        : undefined,
+    summary,
+    action_needed: unconfirmed ? 'Tell the user they can end the session in Telegram under Settings → Devices.' : undefined,
   }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms).unref())
+
+/** The logged-in account as `@username` (or its name) for the logout line; undefined when Telegram doesn't say within 5 s. */
+async function accountName(ctx: ToolContext): Promise<string | undefined> {
+  try {
+    if (!(await ctx.tg.self())) return undefined
+    const me = await Promise.race([ctx.tg.me(), sleep(5000).then(() => null)])
+    return me ? (me.username ? `@${me.username}` : me.displayName) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export const PANE_ACTIONS = ['start', 'state', 'use_phone', 'use_qr', 'phone', 'code', 'password', 'cancel'] as const
 export type PaneAction = (typeof PANE_ACTIONS)[number]
@@ -215,7 +228,7 @@ export async function paneStep(ctx: ToolContext, action: PaneAction, value?: str
     loginServer?.stop()
     return { stage: 'expired' }
   }
-  const page = action === 'start' || !loginServer?.active ? await paneFlow(await ctx.tg.client()) : loginServer
+  const page = action === 'start' || !loginServer?.active ? await paneFlow(ctx) : loginServer
   if (action !== 'start' && action !== 'state') await page.act(action, value)
   return paneState(page)
 }
@@ -224,7 +237,8 @@ export async function paneStep(ctx: ToolContext, action: PaneAction, value?: str
 export async function logOut(ctx: ToolContext) {
   loginServer?.stop()
   loginServer = null
-  return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile)
+  const account = await accountName(ctx)
+  return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile, account)
 }
 
 /** A request on the pane channel, run as the matching tool would: its result text, or null for an unknown path. */
@@ -288,16 +302,16 @@ export const authTools = [
 
       // The plugin's mod shows the login inside Claude Code's own window and set `pane`.
       if (pane) {
-        const page = await paneFlow(await ctx.tg.client())
+        const page = await paneFlow(ctx)
         return waitForPage(ctx, page, undefined, true)
       }
 
       const dialogs = supportedDialogs(ctx)
-      const client = await ctx.tg.client()
+      const client = await ctx.tg.loginClient()
       console.error(`login: app ${appInfo(ctx)}`)
 
       // QR login first: the user only scans, with nothing to type.
-      const page = await startPage(client, 'qr')
+      const page = await startPage(ctx, client, 'qr')
       const shown = await showPage(ctx, page, 'qr', dialogs)
       if (shown.shown) return waitForPage(ctx, page, shown.elicitationId)
       if (shown.declined) {
@@ -311,20 +325,21 @@ export const authTools = [
       try {
         result = await loginInSession(client, (message, schema) => formDialog(ctx, message, schema), { allowQr: false })
       } catch (e) {
-        if (e instanceof DialogsUnavailable) return linkResult(ctx, await startPage(client, 'qr'), 'qr')
+        if (e instanceof DialogsUnavailable) return linkResult(ctx, await startPage(ctx, client, 'qr'), 'qr')
         throw e
       }
       switch (result.status) {
         case 'done':
+          ctx.tg.loginDone()
           return accountSummary(ctx)
         case 'cancelled':
           return { logged_in: false, cancelled: true, note: 'The user closed the login dialog. Only try again if they ask.' }
         case 'failed':
           throw new Error(`Login failed: ${result.error}`)
         case 'use_page':
-          return linkResult(ctx, await startPage(client, 'qr'), 'qr')
+          return linkResult(ctx, await startPage(ctx, client, 'qr'), 'qr')
         case 'need_password': {
-          const passwordPage = await startPage(client, 'password')
+          const passwordPage = await startPage(ctx, client, 'password')
           return linkResult(ctx, passwordPage, 'password')
         }
       }

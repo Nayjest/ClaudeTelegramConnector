@@ -85,23 +85,28 @@ describe('TelegramService.logout', () => {
 describe('logoutSummary', () => {
   const file = '/data/session.sqlite'
 
-  it('says the session ended on both sides', () => {
-    const r = logoutSummary({ telegram: 'ended', local: 'deleted' }, file)
+  it('says it in one line, naming the account', () => {
+    const r = logoutSummary({ telegram: 'ended', local: 'deleted' }, file, '@nayjest')
     assert.equal(r.logged_in, false)
-    assert.match(r.summary, /ended on Telegram's side/)
-    assert.match(r.summary, /deleted from this computer/)
+    assert.equal(r.summary, 'Logged out of Telegram account @nayjest.')
     assert.equal(r.action_needed, undefined)
   })
 
   it('points to Settings → Devices when Telegram could not confirm', () => {
     const r = logoutSummary({ telegram: 'unreachable', telegramError: 'Telegram did not answer within 15s.', local: 'deleted' }, file)
+    assert.match(r.summary, /^Logged out of Telegram on this computer\./)
     assert.match(r.summary, /did not answer within 15s/)
     assert.match(r.action_needed!, /Settings → Devices/)
   })
 
-  it('explains an erased file without calling it a failure', () => {
+  it('treats an erased file as a plain logout; the field keeps the detail', () => {
     const r = logoutSummary({ telegram: 'ended', local: 'erased' }, file)
-    assert.match(r.summary, /erased/)
+    assert.equal(r.summary, 'Logged out of Telegram.')
+    assert.equal(r.local_session, 'erased')
+  })
+
+  it('says when nobody was logged in', () => {
+    assert.equal(logoutSummary({ telegram: 'not_logged_in', local: 'absent' }, file).summary, 'No Telegram account was logged in.')
   })
 
   it('fails loudly while the session file still grants access', () => {

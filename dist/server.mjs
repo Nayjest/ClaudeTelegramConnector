@@ -106197,6 +106197,8 @@ var TelegramService = class {
   #starting = null;
   #loggingOut = null;
   #sendTimes = [];
+  /** The open client takes the account's update stream, for a QR login (see loginClient). */
+  #updatesForLogin = false;
   constructor(config2, { logoutTimeoutMs = 15e3 } = {}) {
     this.config = config2;
     this.logoutTimeoutMs = logoutTimeoutMs;
@@ -106225,8 +106227,10 @@ var TelegramService = class {
       transport: tcpTransport,
       platform: new NodePlatform(config2.logLevel),
       testMode: config2.testServers,
-      // We only answer requests; we never listen to the account's live update stream.
-      disableUpdates: true,
+      // We only answer requests; we never listen to the account's live update stream, except during a
+      // QR login, and then the updates are dropped unread (`updates: false`: no update handling).
+      disableUpdates: !this.#updatesForLogin,
+      updates: false,
       initConnectionOptions: { appVersion: VERSION }
     });
     this.#connecting = client;
@@ -106238,6 +106242,31 @@ var TelegramService = class {
     }
     this.#client = client;
     return client;
+  }
+  /**
+   * A client for logging in. Telegram tells the app that its QR code was scanned through an update;
+   * with the update stream off, the login only went through when the code expired, up to 30 s later.
+   * So until someone is logged in, the client takes the stream. loginDone() turns it off again.
+   */
+  async loginClient() {
+    const client = await this.client();
+    if (this.#updatesForLogin || await client.storage.self.fetch()) return client;
+    await this.close();
+    this.#updatesForLogin = true;
+    return this.#open();
+  }
+  /**
+   * After a login: the next request opens a client without the update stream. The login client
+   * is closed a little later, so requests already running on it can finish.
+   */
+  loginDone() {
+    if (!this.#updatesForLogin) return;
+    this.#updatesForLogin = false;
+    const client = this.#client;
+    this.#client = null;
+    this.#starting = null;
+    setTimeout(() => void client?.destroy().catch(() => {
+    }), 1e4).unref();
   }
   /** Current account, or null when not logged in. Uses cached state, no network call. */
   async self() {
@@ -106317,6 +106346,7 @@ var TelegramService = class {
     this.#client = null;
     this.#connecting = null;
     this.#starting = null;
+    this.#updatesForLogin = false;
     await Promise.all(clients.map((client) => client?.destroy()));
   }
 };
@@ -108795,20 +108825,25 @@ function appInfo(ctx) {
 }
 __name(appInfo, "appInfo");
 var PAGE_WAIT_MS = 5 * 6e4;
-async function startPage(client, mode) {
+async function startPage(ctx, client, mode) {
   loginServer?.stop();
-  loginServer = new LoginServer(client);
+  loginServer = watchLogin(ctx, new LoginServer(client));
   await loginServer.start(mode);
   return loginServer;
 }
 __name(startPage, "startPage");
-async function paneFlow(client) {
+async function paneFlow(ctx) {
   if (loginServer?.active) return loginServer;
-  loginServer = new LoginServer(client);
+  loginServer = watchLogin(ctx, new LoginServer(await ctx.tg.loginClient()));
   await loginServer.start("qr", { http: false });
   return loginServer;
 }
 __name(paneFlow, "paneFlow");
+function watchLogin(ctx, page) {
+  void page.done.then(() => ctx.tg.loginDone());
+  return page;
+}
+__name(watchLogin, "watchLogin");
 function qrImage(url2) {
   const qr = qrcode_default(0, "M");
   qr.addData(url2);
@@ -108877,33 +108912,40 @@ function linkResult(ctx, page, mode) {
   };
 }
 __name(linkResult, "linkResult");
-function logoutSummary(r, sessionFile) {
-  const telegram = {
-    ended: "The session has ended on Telegram's side, and this device is gone from Settings → Devices.",
-    already_ended: "The session had already been ended on Telegram, for example from Settings → Devices on another device.",
-    not_logged_in: "No Telegram account was logged in.",
-    unreachable: `Telegram could not confirm the logout (${r.telegramError}), so this device may still be listed in Telegram under Settings → Devices.`
-  }[r.telegram];
+function logoutSummary(r, sessionFile, account) {
   if (r.local === "failed") {
     throw new Error(
-      `${telegram} The session file ${sessionFile} could not be removed (${r.localError}) and still grants access to the account. Ask the user to close other Claude windows or apps that use this plugin, then call \`logout\` again, or to delete the file.`
+      `The session file ${sessionFile} could not be removed (${r.localError}) and still grants access to the account. Ask the user to close other Claude windows or apps that use this plugin, then call \`logout\` again, or to delete the file.`
     );
   }
-  const local = {
-    deleted: "The session file was deleted from this computer.",
-    erased: "Another Claude window or app on this computer still had the session file open, so its contents, including the authorization key, were erased instead. The empty file is harmless and is reused at the next login.",
-    absent: ""
-  }[r.local];
+  const who = account ? `Telegram account ${account}` : "Telegram";
+  const unconfirmed = r.telegram === "unreachable";
+  let summary = `Logged out of ${who}.`;
+  if (r.telegram === "not_logged_in" && r.local === "absent") summary = "No Telegram account was logged in.";
+  if (unconfirmed) {
+    summary = `Logged out of ${who} on this computer. Telegram didn't confirm it (${r.telegramError}), so this device may still be listed under Settings → Devices.`;
+  }
   return {
     logged_in: false,
+    account,
     telegram_session: r.telegram,
     local_session: r.local,
-    summary: `${telegram} ${local}`.trim(),
-    action_needed: r.telegram === "unreachable" ? "This computer no longer has access either way. Tell the user they can end the session in Telegram under Settings → Devices." : void 0
+    summary,
+    action_needed: unconfirmed ? "Tell the user they can end the session in Telegram under Settings → Devices." : void 0
   };
 }
 __name(logoutSummary, "logoutSummary");
 var sleep = /* @__PURE__ */ __name((ms) => new Promise((r) => setTimeout(r, ms).unref()), "sleep");
+async function accountName(ctx) {
+  try {
+    if (!await ctx.tg.self()) return void 0;
+    const me = await Promise.race([ctx.tg.me(), sleep(5e3).then(() => null)]);
+    return me ? me.username ? `@${me.username}` : me.displayName : void 0;
+  } catch {
+    return void 0;
+  }
+}
+__name(accountName, "accountName");
 var PANE_ACTIONS = ["start", "state", "use_phone", "use_qr", "phone", "code", "password", "cancel"];
 async function paneStep(ctx, action, value) {
   if (await ctx.tg.self()) {
@@ -108914,7 +108956,7 @@ async function paneStep(ctx, action, value) {
     loginServer?.stop();
     return { stage: "expired" };
   }
-  const page = action === "start" || !loginServer?.active ? await paneFlow(await ctx.tg.client()) : loginServer;
+  const page = action === "start" || !loginServer?.active ? await paneFlow(ctx) : loginServer;
   if (action !== "start" && action !== "state") await page.act(action, value);
   return paneState(page);
 }
@@ -108922,7 +108964,8 @@ __name(paneStep, "paneStep");
 async function logOut2(ctx) {
   loginServer?.stop();
   loginServer = null;
-  return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile);
+  const account = await accountName(ctx);
+  return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile, account);
 }
 __name(logOut2, "logOut");
 async function paneRequest(ctx, path, body) {
@@ -108980,13 +109023,13 @@ var authTools = [
     async run(ctx, { pane }) {
       if (await ctx.tg.self()) return { ...await accountSummary(ctx), note: "Already logged in." };
       if (pane) {
-        const page2 = await paneFlow(await ctx.tg.client());
+        const page2 = await paneFlow(ctx);
         return waitForPage(ctx, page2, void 0, true);
       }
       const dialogs = supportedDialogs(ctx);
-      const client = await ctx.tg.client();
+      const client = await ctx.tg.loginClient();
       console.error(`login: app ${appInfo(ctx)}`);
-      const page = await startPage(client, "qr");
+      const page = await startPage(ctx, client, "qr");
       const shown = await showPage(ctx, page, "qr", dialogs);
       if (shown.shown) return waitForPage(ctx, page, shown.elicitationId);
       if (shown.declined) {
@@ -108998,20 +109041,21 @@ var authTools = [
       try {
         result = await loginInSession(client, (message2, schema) => formDialog(ctx, message2, schema), { allowQr: false });
       } catch (e) {
-        if (e instanceof DialogsUnavailable) return linkResult(ctx, await startPage(client, "qr"), "qr");
+        if (e instanceof DialogsUnavailable) return linkResult(ctx, await startPage(ctx, client, "qr"), "qr");
         throw e;
       }
       switch (result.status) {
         case "done":
+          ctx.tg.loginDone();
           return accountSummary(ctx);
         case "cancelled":
           return { logged_in: false, cancelled: true, note: "The user closed the login dialog. Only try again if they ask." };
         case "failed":
           throw new Error(`Login failed: ${result.error}`);
         case "use_page":
-          return linkResult(ctx, await startPage(client, "qr"), "qr");
+          return linkResult(ctx, await startPage(ctx, client, "qr"), "qr");
         case "need_password": {
-          const passwordPage = await startPage(client, "password");
+          const passwordPage = await startPage(ctx, client, "password");
           return linkResult(ctx, passwordPage, "password");
         }
       }

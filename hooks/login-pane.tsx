@@ -91,6 +91,7 @@ async function callServer($: EngineInterface, tool: 'login_pane' | 'logout', arg
 /** Runs one step on the plugin's server and shows the new state. */
 async function step($: EngineInterface, action: Action, value?: string): Promise<LoginView | null> {
   if (!(await paneChannel($)) && !(await serverName($))) return null
+  const before = await read($, view)
   if (action !== 'state') await update($, view, (v) => (v ? { ...v, isBusy: true, error: undefined } : v))
   let next: LoginView
   try {
@@ -101,6 +102,8 @@ async function step($: EngineInterface, action: Action, value?: string): Promise
     next = { stage: 'expired', error: err instanceof Error ? err.message : String(err) }
   }
   await update($, view, () => next)
+  // A login that finished in the pane gets a line in the transcript; the pane closes by itself.
+  if (next.stage === 'done' && before && before.stage !== 'done') $.ui.log(`Logged in to Telegram as ${next.account ?? 'your account'}.`)
   if (next.stage === 'done' || next.stage === 'expired') stopPolling()
   if (next.stage === 'done') $.clock.after(4000, () => void $.ui.close({ id: PANE }))
   return next
@@ -153,15 +156,32 @@ export const register: Register = (on) => {
       isError = true
     }
     await update($, view, () => null)
-    if (isError) return { text: `Telegram logout failed: ${text}` }
+    if (isError) return { text: `Logout failed: ${text}` }
     return { text: (JSON.parse(text) as { summary?: string }).summary || 'Logged out of Telegram.' }
   })
 
+  // The rows these commands print: the Telegram label and the line, in place of the engine's
+  // plugin-name prefix ("unofficial-telegram-client: …").
+  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+    if (e.props.command !== 'telegram-login' && e.props.command !== 'telegram-logout') return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const text = e.props.text.replace(/^unofficial-telegram-client:\s*/, '')
+    const isFailure = e.props.isErrored || text.startsWith('Logout failed')
+    return (
+      <Box flexDirection="row" gap={1}>
+        <Text color={isFailure ? 'error' : 'claude'} weight="semibold">
+          Telegram
+        </Text>
+        <Text>{text}</Text>
+      </Box>
+    )
+  }).catch(($, e, next) => (next.called ? undefined : next(e)))
+
   on('command.run', { command: 'telegram-login' }, async ($) => {
     const shown = await openLogin($)
-    if (shown) return { text: 'Scan the QR code in the Telegram login pane with Telegram on your phone.' }
+    if (shown) return { text: 'Scan the QR code in the login pane with Telegram on your phone.' }
     const current = await read($, view)
-    if (current?.stage === 'done') return { text: `Already logged in to Telegram as ${current.account ?? 'your account'}.` }
+    if (current?.stage === 'done') return { text: `Already logged in as ${current.account ?? 'your account'}.` }
     return { text: 'The login pane cannot be shown here. Ask Claude to log in to Telegram instead.' }
   })
 

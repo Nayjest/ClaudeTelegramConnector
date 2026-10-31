@@ -185,7 +185,7 @@ test('/telegram-logout reports a failed logout instead of claiming success', asy
 
   const { text } = await $.command.run({ command: 'telegram-logout' })
 
-  expect(text).toContain('Telegram logout failed')
+  expect(text).toContain('Logout failed')
 })
 
 /**
@@ -238,4 +238,45 @@ test('in the desktop app /telegram-logout goes over the channel too', async ($, 
 
   expect(posts.map((p) => p.url)).toEqual(['http://127.0.0.1:4567/logout'])
   expect(text).toContain("ended on Telegram's side")
+})
+
+test("a login finished in the pane leaves a line in the transcript", async ($, on) => {
+  fakeServer(on)
+  const lines: string[] = []
+  on('ui.log', (_, e) => {
+    lines.push(e.text)
+    return { value: undefined } as never
+  })
+  await $.command.run({ command: 'telegram-login' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await $.ui.press({ plugin: 'unofficial-telegram-client', key: 'to-phone' })
+  await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'phone', text: '+999 66 012345' })
+  await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'code', text: '12345' })
+  await ui.unmount()
+
+  expect(lines).toEqual(['Logged in to Telegram as Test User (@tester).'])
+})
+
+test("the commands' rows show the Telegram label instead of the plugin's name", async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  const row = (command: string, text: string) =>
+    ({
+      plugin: 'unofficial-telegram-client',
+      component: 'CommandOutput',
+      requestId: 'c1',
+      surface: 'desktop',
+      props: { command, args: '', text, isErrored: false },
+    }) as never
+
+  const ours = await $.ui.mount(row('telegram-logout', 'unofficial-telegram-client: Logged out of Telegram account @nayjest.'))
+  const texts = (await ours.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(texts).toEqual(['Telegram', 'Logged out of Telegram account @nayjest.'])
+  await ours.unmount()
+
+  const other = await $.ui.mount(row('help', 'Help text'))
+  expect((await other.find({ type: 'Text' }))?.text).toBe('engine')
+  await other.unmount()
 })
