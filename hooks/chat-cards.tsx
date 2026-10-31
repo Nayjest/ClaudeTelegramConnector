@@ -13,7 +13,7 @@
 // --verbose) keep Claude Code's own raw rendering, and anything this module
 // doesn't recognise is passed through unchanged.
 
-import type { BoxProps, ElementConstructor, ImageProps, On, RenderElement, SvgProps, TextProps } from 'claude-code'
+import type { BoxProps, ElementConstructor, EngineInterface, ImageProps, On, RenderElement, SvgProps, TextProps } from 'claude-code'
 
 const PREFIX = 'mcp__plugin_unofficial-telegram-client_telegram__'
 
@@ -100,7 +100,7 @@ export function registerChatCards(on: On): void {
     const isFull = e.props.isExpanded ?? grouped.has(e.props.tool_use_id)
     if (!isFull || e.props.isRunning || e.props.isErrored) return row
     const data = parseResult(e.props.output)
-    const card = data ? resultCard(ui, name, data, (e.props.input ?? {}) as Json, imagesOf(e.props.output)) : null
+    const card = data ? resultCard(ui, name, data, (e.props.input ?? {}) as Json, await picturesOf($, e.props.output)) : null
     return card ? (
       <ui.Box flexDirection="column">
         {row}
@@ -117,7 +117,7 @@ export function registerChatCards(on: On): void {
     const data = parseResult(e.props.output)
     if (!data) return next(e)
     const ui = pictures($.ui.resolve(e), e.surface)
-    const card = resultCard(ui, name, data, {}, imagesOf(e.props.output))
+    const card = resultCard(ui, name, data, {}, await picturesOf($, e.props.output))
     return card ?? next(e)
   }).catch(($, e, next) => (next.called ? undefined : next(e)))
 }
@@ -133,7 +133,7 @@ function toolName(tool: unknown): string | null {
 
 /** The tool's JSON result, from whichever shape the surface hands over. */
 export function parseResult(output: unknown): Json | null {
-  if (typeof output === 'string') return parseObject(output)
+  if (typeof output === 'string') return parseObject(output) ?? parseObject(withoutImageNotes(output))
   let blocks: unknown[] | undefined
   if (Array.isArray(output)) blocks = output
   else if (output && typeof output === 'object') {
@@ -156,6 +156,65 @@ function parseObject(text: string): Json | null {
   } catch {
     return null
   }
+}
+
+/**
+ * Claude Code's note after an image it saved: "[Image: source: <path>]". The desktop app hands a row
+ * its result as one string, the JSON and then these notes, with the images only in those files.
+ */
+const IMAGE_NOTE = /^\[Image: source: (.+)\]$/
+// Only the files Claude Code saved from this plugin's results.
+const SAVED_IMAGE = /[\\/]tool-results[\\/]mcp-plugin_unofficial-telegram-client_telegram-blob-[\w-]+\.(jpe?g|png|webp)$/i
+const MIME: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
+// The images view_images returns are at most 1 MB each; a file over that isn't one of them.
+const SAVED_MAX_BYTES = 1024 * 1024
+
+function withoutImageNotes(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => !IMAGE_NOTE.test(line.trim()))
+    .join('\n')
+}
+
+/** The paths of the images Claude Code saved, from its notes in the result's text. */
+export function savedImagePaths(output: unknown): string[] {
+  const texts = typeof output === 'string' ? [output] : Array.isArray(output) ? textBlocks(output) : []
+  const paths: string[] = []
+  for (const text of texts) {
+    for (const line of text.split('\n')) {
+      const path = IMAGE_NOTE.exec(line.trim())?.[1]
+      if (path && SAVED_IMAGE.test(path)) paths.push(path)
+    }
+  }
+  return paths
+}
+
+// Saved images already read, by path: a row is drawn again on every change around it.
+const savedImages = new Map<string, Picture | null>()
+
+/** The result's pictures: its image blocks, else the files Claude Code saved them to. */
+async function picturesOf($: EngineInterface, output: unknown): Promise<Picture[]> {
+  const inline = imagesOf(output)
+  if (inline.length) return inline
+  const out: Picture[] = []
+  for (const path of savedImagePaths(output)) {
+    if (!savedImages.has(path)) {
+      let pic: Picture | null = null
+      try {
+        const { size } = await $.fs.stat(path)
+        if (size <= SAVED_MAX_BYTES) {
+          const { base64 } = await $.fs.read(path, { as: 'bytes' })
+          pic = { data: base64, mimeType: MIME[path.split('.').pop()!.toLowerCase()]! }
+        }
+      } catch {
+        // Gone or unreadable: the facts line stands for it.
+      }
+      savedImages.set(path, pic)
+    }
+    const pic = savedImages.get(path)
+    if (pic) out.push(pic)
+  }
+  return out
 }
 
 /** A picture of the result: base64 bytes and their type. */

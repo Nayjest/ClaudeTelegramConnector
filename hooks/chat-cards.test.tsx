@@ -290,3 +290,25 @@ test('nothing but an image type and base64 reaches the Svg markup', async ($) =>
   expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
   await ui.unmount()
 })
+
+test('in the desktop app a viewed photo is read from the file Claude Code saved it to', async ($, on) => {
+  // As the desktop app (engine 2.1.309) hands the row its result: one string, the JSON and Claude Code's notes.
+  const saved = 'C:\\Users\\me\\.claude\\projects\\p\\s\\tool-results\\mcp-plugin_unofficial-telegram-client_telegram-blob-1793-abc.jpg'
+  const other = 'C:\\Users\\me\\Documents\\secret.jpg'
+  const one = { images: [viewed.images[0]], note: viewed.note }
+  const reads: string[] = []
+  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: 1000, mtimeMs: 0, isLink: false } }) as never)
+  on('fs.read', (_, e) => {
+    reads.push(e.path)
+    return { value: { base64: JPEG_DATA } } as never
+  })
+  const output = `${JSON.stringify(one)}\n[Image: source: ${saved}]\n[Image: source: ${other}]`
+  const ui = await $.ui.mount({ ...result('view_images', output), surface: 'desktop' } as never)
+  const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(texts.some((t) => /^1 image shown to Claude/.test(t))).toBe(true)
+  const svgs = await ui.findAll({ type: 'Svg' })
+  expect(svgs).toHaveLength(1)
+  expect(String(svgs[0]!.props.source)).toContain(`href="data:image/jpeg;base64,${JPEG_DATA}"`)
+  expect(reads.map((p) => p.replaceAll('/', '\\'))).toEqual([saved])
+  await ui.unmount()
+})
