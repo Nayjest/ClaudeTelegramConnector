@@ -11,3 +11,5 @@ coverage/
 # Mod API types the engine lays when it loads the mod
 .claude-plugin/types/
 evals/results/
+.claude/worktrees/
+.claude/settings.local.json
