@@ -1,0 +1,162 @@
+// Tests for the chat cards (claude plugin test .): each card drawn on every surface that shows tool rows.
+
+import { expect, test } from 'claude-code/testing'
+
+const P = 'mcp__plugin_unofficial-telegram-client_telegram__'
+const SURFACES = ['terminal', 'desktop', 'vscode'] as const
+
+const history = {
+  chat: { id: 42, name: 'Project X', type: 'supergroup' },
+  messages: [
+    { id: 11, date: '2026-10-31T10:05:00Z', from: { id: 2, name: 'Anna' }, text: 'Shipping today?', reply_to: 10 },
+    { id: 10, date: '2026-10-31T10:00:00Z', from: { id: 1, name: 'Me' }, outgoing: true, text: 'Build is green', media: { type: 'photo' } },
+  ],
+  next_cursor: 'abc',
+}
+
+function result(tool: string, output: unknown, extra: Record<string, unknown> = {}) {
+  return {
+    plugin: 'unofficial-telegram-client',
+    component: 'ToolResult',
+    requestId: 't1',
+    props: { tool_use_id: 't1', tool: P + tool, output, isErrored: false, ...extra },
+  } as const
+}
+
+function call(tool: string, input: Record<string, unknown>) {
+  return {
+    plugin: 'unofficial-telegram-client',
+    component: 'ToolUse',
+    requestId: 't1',
+    props: { tool_use_id: 't1', tool: P + tool, input, isRunning: true, isErrored: false, isInterrupted: false },
+  } as const
+}
+
+/** Every shape the MCP result may arrive in: JSON text, content blocks, or a result object. */
+const SHAPES = [
+  (j: unknown) => JSON.stringify(j),
+  (j: unknown) => [{ type: 'text', text: JSON.stringify(j) }],
+  (j: unknown) => ({ content: [{ type: 'text', text: JSON.stringify(j) }], isError: false }),
+]
+
+test('history is drawn as chat messages, oldest first, on every surface and result shape', async ($) => {
+  for (const surface of SURFACES) {
+    for (const shape of SHAPES) {
+      const ui = await $.ui.mount({ ...result('get_history', shape(history)), surface } as never)
+      const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+      expect(texts.some((t) => /Project X · 2 messages · more available/.test(t))).toBe(true)
+      const you = texts.findIndex((t) => t === 'You')
+      const anna = texts.findIndex((t) => t === 'Anna')
+      expect(you).toBeGreaterThan(-1)
+      expect(anna).toBeGreaterThan(you)
+      expect(texts).toContain('Shipping today?')
+      expect(texts.some((t) => /🖼 Photo/.test(t))).toBe(true)
+      expect(texts.some((t) => /↩ #10/.test(t))).toBe(true)
+      await ui.unmount()
+    }
+  }
+})
+
+test('chat list shows names, types, unread counts and the last message', async ($) => {
+  const chats = {
+    chats: [
+      { id: 1, name: 'Family', type: 'group', unread: 3, last_message: { id: 5, date: '2026-10-31T09:00:00Z', from: 'Mom', text: 'Dinner at 7' } },
+      { id: 2, name: 'Saved Messages', type: 'user' },
+    ],
+  }
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...result('list_dialogs', JSON.stringify(chats)), surface } as never)
+    const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+    expect(texts).toContain('Family')
+    expect(texts).toContain('● 3 unread')
+    expect(texts.some((t) => /Mom: Dinner at 7/.test(t))).toBe(true)
+    await ui.unmount()
+  }
+})
+
+test('a message about to be sent is previewed with recipient and text', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...call('send_message', { chat: '@anna', text: 'On my way', silent: true }), surface } as never)
+    const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+    expect(texts).toContain('Send message')
+    expect(texts.some((t) => /@anna/.test(t))).toBe(true)
+    expect(texts).toContain('On my way')
+    expect(texts.some((t) => /silent/.test(t))).toBe(true)
+    await ui.unmount()
+  }
+})
+
+test('read calls get a one-line summary', async ($) => {
+  const ui = await $.ui.mount({ ...call('search_messages', { query: 'invoice', chat: 'me' }), surface: 'desktop' } as never)
+  const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(texts).toContain('Search messages')
+  expect(texts.some((t) => /"invoice" in Saved Messages/.test(t))).toBe(true)
+  await ui.unmount()
+})
+
+test('status shows who is logged in', async ($) => {
+  const status = { logged_in: true, account: { id: 1, name: 'Nayjest', username: 'nayjest' }, access_level: 'full' }
+  const ui = await $.ui.mount({ ...result('status', JSON.stringify(status)), surface: 'terminal' } as never)
+  const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(texts.some((t) => /Logged in as/.test(t) && /@nayjest/.test(t))).toBe(true)
+  await ui.unmount()
+})
+
+test("other tools, errors, expanded views and unknown results keep Claude Code's own drawing", async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  const cases = [
+    { ...result('get_history', JSON.stringify(history)), props: { ...result('get_history', '').props, tool: 'Bash', output: 'x' } },
+    result('get_history', 'Telegram could not find that chat', { isErrored: true }),
+    result('get_history', JSON.stringify(history), { isExpanded: true }),
+    result('list_folders', JSON.stringify({ folders: [] })),
+    result('get_history', 'not json'),
+  ]
+  for (const target of cases) {
+    const ui = await $.ui.mount({ ...target, surface: 'desktop' } as never)
+    expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
+    await ui.unmount()
+  }
+})
+
+test('runs of Telegram calls are unfolded into cards; mixed runs stay folded', async ($, on) => {
+  const seen: boolean[] = []
+  on('ui.render', { component: 'ToolGroup' }, ($, e) => {
+    seen.push(e.props.isExpanded)
+    const { Text } = $.ui.resolve(e)
+    return <Text>group</Text>
+  })
+  const group = (tools: string[]) =>
+    ({
+      plugin: 'unofficial-telegram-client',
+      component: 'ToolGroup',
+      requestId: 'g1',
+      surface: 'desktop',
+      props: {
+        calls: tools.map((tool, i) => ({ tool_use_id: `t${i}`, tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false })),
+        isActive: false,
+        isExpanded: false,
+        isCallsOnly: true,
+      },
+    }) as never
+  await (await $.ui.mount(group([P + 'status', P + 'list_dialogs']))).unmount()
+  await (await $.ui.mount(group([P + 'status', 'Read']))).unmount()
+  await (await $.ui.mount(group(['ToolSearch', P + 'status', P + 'get_history']))).unmount()
+  await (await $.ui.mount(group(['ToolSearch']))).unmount()
+  expect(seen).toEqual([true, false, true, false])
+})
+
+test('an unfolded row shows its result inline under the call', async ($) => {
+  const ui = await $.ui.mount({
+    ...call('get_history', { chat: 'me' }),
+    props: { ...call('get_history', { chat: 'me' }).props, isRunning: false, isExpanded: true, output: JSON.stringify(history) },
+    surface: 'desktop',
+  } as never)
+  const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(texts).toContain('Read history')
+  expect(texts).toContain('Shipping today?')
+  expect(texts.some((t) => /^Saved Messages · 2 messages/.test(t))).toBe(true)
+  await ui.unmount()
+})

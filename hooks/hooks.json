@@ -1,3 +1,3 @@
 {
-  "modules": ["./login-pane.tsx"]
+  "modules": ["./register.tsx"]
 }
