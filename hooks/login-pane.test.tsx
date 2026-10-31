@@ -29,11 +29,17 @@ const PANE = {
 
 type Call = { action: string; value?: string }
 
+/** A host that names no session (the terminal): the pane has no channel and calls the server's tools over MCP. */
+function noHostSession(on: On) {
+  on('env.get', () => ({ value: undefined }) as never)
+}
+
 /** A fake server: answers each login_pane action from a small state machine and records the calls. */
 function fakeServer(on: On, opts: { isPlaced?: boolean; loggedIn?: boolean; onOpen?: () => void } = {}) {
   const calls: Call[] = []
   let stage = opts.loggedIn ? 'done' : 'qr'
   mock.clock(on)
+  noHostSession(on)
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
   on('mcp.call', (_, e) => {
     const args = e.args as Call
@@ -146,6 +152,7 @@ test('Claude cannot call the internal login_pane tool', async ($, on) => {
 
 test('/telegram-logout logs out through the server and shows what happened', async ($, on) => {
   const tools: string[] = []
+  noHostSession(on)
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
   on('mcp.call', (_, e) => {
     tools.push(e.tool)
@@ -171,6 +178,7 @@ test("Claude's logout calls keep the permission mode's verdict", async ($, on) =
 })
 
 test('/telegram-logout reports a failed logout instead of claiming success', async ($, on) => {
+  noHostSession(on)
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
   on('mcp.call', () => ({ value: { content: [{ type: 'text', text: 'The session file could not be removed.' }], isError: true } }) as never)
   on('ui.close', () => ({ value: undefined }) as never)
@@ -178,4 +186,56 @@ test('/telegram-logout reports a failed logout instead of claiming success', asy
   const { text } = await $.command.run({ command: 'telegram-logout' })
 
   expect(text).toContain('Telegram logout failed')
+})
+
+/**
+ * A desktop session: the host names it, and the server left its pane channel in the data folder.
+ * Records what the pane posts there; any MCP call fails the test.
+ */
+function desktopSession(on: On, answer: (path: string, body: Record<string, unknown>) => unknown) {
+  const posts: { url: string; auth?: string; body: Record<string, unknown> }[] = []
+  const env: Record<string, string> = { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc-123', USERPROFILE: 'C:/Users/me' }
+  on('env.get', (_, e) => ({ value: env[e.name] }) as never)
+  on('fs.read', (_, e) => {
+    // The engine hands the path over in the platform's own spelling.
+    if (e.path.replaceAll('\\', '/') !== 'C:/Users/me/.unofficial-telegram-client/pane/local_abc-123.json') throw new Error(`unexpected read: ${e.path}`)
+    return { value: JSON.stringify({ port: 4567, token: 'tok', pid: 1 }) } as never
+  })
+  on('http.fetch', (_, e) => {
+    const body = JSON.parse(e.init?.body ?? '{}') as Record<string, unknown>
+    posts.push({ url: e.url, auth: e.init?.headers?.authorization, body })
+    const reply = { isError: false, text: JSON.stringify(answer(new URL(e.url).pathname, body)) }
+    return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify(reply) } } as never
+  })
+  on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
+  on('mcp.call', () => {
+    throw new Error('the pane went over MCP')
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }) as never)
+  on('ui.close', () => ({ value: undefined }) as never)
+  return posts
+}
+
+test("in the desktop app the pane's steps go over its own channel, not as MCP tool calls", async ($, on) => {
+  mock.clock(on)
+  const posts = desktopSession(on, (_, body) => (body.action === 'phone' ? { stage: 'code', codeSentVia: 'SMS' } : { stage: 'qr', qr: QR }))
+
+  await $.command.run({ command: 'telegram-login' })
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'to-phone' })
+
+  expect(posts.map((p) => [p.url, p.body.action])).toEqual([
+    ['http://127.0.0.1:4567/login_pane', 'start'],
+    ['http://127.0.0.1:4567/login_pane', 'use_phone'],
+  ])
+  expect(posts.every((p) => p.auth === 'Bearer tok')).toBe(true)
+})
+
+test('in the desktop app /telegram-logout goes over the channel too', async ($, on) => {
+  const posts = desktopSession(on, () => ({ logged_in: false, summary: "The session has ended on Telegram's side." }))
+
+  const { text } = await $.command.run({ command: 'telegram-logout' })
+
+  expect(posts.map((p) => p.url)).toEqual(['http://127.0.0.1:4567/logout'])
+  expect(text).toContain("ended on Telegram's side")
 })

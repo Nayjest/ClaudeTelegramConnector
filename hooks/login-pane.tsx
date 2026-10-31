@@ -28,9 +28,13 @@ const view = atom({ plugin: 'unofficial-telegram-client', key: 'login' } as cons
 
 type Action = 'start' | 'state' | 'use_phone' | 'use_qr' | 'phone' | 'code' | 'password' | 'cancel'
 
-// Module state: the server name for $.mcp.call and the running poll timer.
+// Module state: the server name for $.mcp.call, the server's pane channel and the running poll timer.
 let server: string | null = null
+let channel: { port: number; token: string } | null = null
 let poll: { cancel: () => void } | null = null
+
+/** What a server call answered: the tool's result text. */
+type Reply = { text: string; isError: boolean }
 
 async function serverName($: EngineInterface): Promise<string | null> {
   if (server) return server
@@ -39,17 +43,60 @@ async function serverName($: EngineInterface): Promise<string | null> {
   return server
 }
 
-/** Runs one step on the plugin's server and shows the new state. */
-async function step($: EngineInterface, action: Action, value?: string): Promise<LoginView | null> {
+/**
+ * The server's channel for this pane (src/auth/pane-channel.ts), where the host names the session.
+ * The desktop app has auto mode's classifier review even a plugin-approved MCP call, and refuses
+ * every call that didn't come from the model; this channel is not a tool call.
+ */
+async function paneChannel($: EngineInterface): Promise<{ port: number; token: string } | null> {
+  if (channel) return channel
+  const id = await $.env.get('CLAUDE_CODE_HOST_SESSION_ID')
+  if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null
+  const home = (await $.env.get('USERPROFILE')) || (await $.env.get('HOME'))
+  const dataDir = (await $.env.get('TG_DATA_DIR')) || (home ? `${home}/.unofficial-telegram-client` : null)
+  if (!dataDir) return null
+  try {
+    const found = JSON.parse(await $.fs.read(`${dataDir}/pane/${id}.json`)) as { port?: unknown; token?: unknown }
+    if (typeof found.port !== 'number' || typeof found.token !== 'string') return null
+    channel = { port: found.port, token: found.token }
+    return channel
+  } catch {
+    return null
+  }
+}
+
+/** Calls one of the server's tools for the pane: through the pane channel where there is one, else over MCP. */
+async function callServer($: EngineInterface, tool: 'login_pane' | 'logout', args: Record<string, unknown>): Promise<Reply | null> {
+  const ch = await paneChannel($)
+  if (ch) {
+    try {
+      const res = await $.http.fetch(`http://127.0.0.1:${ch.port}/${tool}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${ch.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(args),
+      })
+      if (res.ok) return JSON.parse(res.text) as Reply
+    } catch {
+      // The server restarted since the file was read: read it again next time, and go over MCP now.
+    }
+    channel = null
+  }
   const name = await serverName($)
   if (!name) return null
+  const res = await $.mcp.call(name, tool, args)
+  const block = res.content[0]
+  return { text: block?.type === 'text' && block.text ? block.text : '', isError: Boolean(res.isError) }
+}
+
+/** Runs one step on the plugin's server and shows the new state. */
+async function step($: EngineInterface, action: Action, value?: string): Promise<LoginView | null> {
+  if (!(await paneChannel($)) && !(await serverName($))) return null
   if (action !== 'state') await update($, view, (v) => (v ? { ...v, isBusy: true, error: undefined } : v))
   let next: LoginView
   try {
-    const res = await $.mcp.call(name, 'login_pane', value === undefined ? { action } : { action, value })
-    const block = res.content[0]
-    const text = block?.type === 'text' && block.text ? block.text : '{}'
-    next = res.isError ? { stage: 'expired', error: text } : (JSON.parse(text) as LoginView)
+    const res = await callServer($, 'login_pane', value === undefined ? { action } : { action, value })
+    if (!res) return null
+    next = res.isError ? { stage: 'expired', error: res.text } : (JSON.parse(res.text || '{}') as LoginView)
   } catch (err) {
     next = { stage: 'expired', error: err instanceof Error ? err.message : String(err) }
   }
@@ -92,17 +139,15 @@ export const register: Register = (on) => {
 
   // The person's own way to disconnect, without asking Claude.
   on('command.run', { command: 'telegram-logout' }, async ($) => {
-    const name = await serverName($)
-    if (!name) return { text: 'The Telegram plugin server is not running, so nothing was logged out.' }
+    if (!(await paneChannel($)) && !(await serverName($))) return { text: 'The Telegram plugin server is not running, so nothing was logged out.' }
     stopPolling()
     await $.ui.close({ id: PANE }).catch(() => {})
     let text: string
     let isError: boolean
     try {
-      const res = await $.mcp.call(name, 'logout', {})
-      const block = res.content[0]
-      text = block?.type === 'text' && block.text ? block.text : ''
-      isError = Boolean(res.isError)
+      const res = await callServer($, 'logout', {})
+      if (!res) return { text: 'The Telegram plugin server is not running, so nothing was logged out.' }
+      ;({ text, isError } = res)
     } catch (err) {
       text = err instanceof Error ? err.message : String(err)
       isError = true

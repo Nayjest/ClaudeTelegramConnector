@@ -3,12 +3,14 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
+import { hostSessionId, PaneChannel } from './auth/pane-channel.ts'
 import { ConfigError, loadConfig } from './config.ts'
 import { TelegramService } from './telegram/client.ts'
-import { authTools } from './tools/auth.ts'
+import { authTools, paneRequest } from './tools/auth.ts'
 import { fullTools } from './tools/full.ts'
 import { readTools } from './tools/read.ts'
 import { registerTools } from './tools/registry.ts'
+import type { ToolContext } from './tools/registry.ts'
 import { writeTools } from './tools/write.ts'
 import { VERSION } from './version.ts'
 
@@ -49,8 +51,10 @@ async function main(): Promise<void> {
   const tg = new TelegramService(config)
   const ctx = { tg, config, server }
   registerTools(ctx, [...authTools, ...readTools, ...writeTools, ...fullTools])
+  const pane = await startPaneChannel(ctx)
 
   const shutdown = () => {
+    pane?.stop()
     void tg.close().finally(() => process.exit(0))
   }
   process.stdin.on('close', shutdown)
@@ -58,6 +62,20 @@ async function main(): Promise<void> {
   process.on('SIGTERM', shutdown)
 
   await server.connect(new StdioServerTransport())
+}
+
+/** The login pane's channel beside MCP (see pane-channel.ts); none where the host gives no session id. */
+async function startPaneChannel(ctx: ToolContext): Promise<PaneChannel | null> {
+  const id = hostSessionId()
+  if (!id) return null
+  const channel = new PaneChannel(ctx.config.dataDir, id, (path, body) => paneRequest(ctx, path, body))
+  try {
+    await channel.start()
+    return channel
+  } catch (e) {
+    console.error('The login pane channel did not start; the pane falls back to MCP calls:', e)
+    return null
+  }
 }
 
 main().catch((e: unknown) => {

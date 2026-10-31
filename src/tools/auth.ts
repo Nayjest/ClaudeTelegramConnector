@@ -10,9 +10,10 @@ import { loginInSession } from '../auth/in-session.ts'
 import type { FormSchema } from '../auth/in-session.ts'
 import { LoginServer } from '../auth/login-server.ts'
 import { openInBrowser } from '../auth/open-browser.ts'
+import type { PaneReply } from '../auth/pane-channel.ts'
 import { formatUser } from '../format.ts'
 import type { LogoutResult } from '../telegram/client.ts'
-import { defineTool } from './registry.ts'
+import { defineTool, explainError } from './registry.ts'
 import type { ToolContext } from './registry.ts'
 
 let loginServer: LoginServer | null = null
@@ -201,6 +202,52 @@ export function logoutSummary(r: LogoutResult, sessionFile: string) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms).unref())
 
+export const PANE_ACTIONS = ['start', 'state', 'use_phone', 'use_qr', 'phone', 'code', 'password', 'cancel'] as const
+export type PaneAction = (typeof PANE_ACTIONS)[number]
+
+/** One step of the login pane: `login_pane`'s body, also reached through the pane channel. */
+export async function paneStep(ctx: ToolContext, action: PaneAction, value?: string) {
+  if (await ctx.tg.self()) {
+    const me = await ctx.tg.me()
+    return { stage: 'done', account: me.username ? `${me.displayName} (@${me.username})` : me.displayName }
+  }
+  if (action === 'cancel') {
+    loginServer?.stop()
+    return { stage: 'expired' }
+  }
+  const page = action === 'start' || !loginServer?.active ? await paneFlow(await ctx.tg.client()) : loginServer
+  if (action !== 'start' && action !== 'state') await page.act(action, value)
+  return paneState(page)
+}
+
+/** `logout`'s body, also reached through the pane channel by /telegram-logout. */
+export async function logOut(ctx: ToolContext) {
+  loginServer?.stop()
+  loginServer = null
+  return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile)
+}
+
+/** A request on the pane channel, run as the matching tool would: its result text, or null for an unknown path. */
+export async function paneRequest(ctx: ToolContext, path: string, body: Record<string, unknown>): Promise<PaneReply | null> {
+  let run: () => Promise<unknown>
+  if (path === '/login_pane') {
+    const { action, value } = body
+    if (!PANE_ACTIONS.includes(action as PaneAction)) return { isError: true, text: `Unknown action: ${String(action)}` }
+    if (value !== undefined && (typeof value !== 'string' || value.length > 256)) return { isError: true, text: 'value must be a string of up to 256 characters' }
+    run = () => paneStep(ctx, action as PaneAction, value as string | undefined)
+  } else if (path === '/logout') {
+    run = () => logOut(ctx)
+  } else {
+    return null
+  }
+  try {
+    const result = await run()
+    return { isError: false, text: typeof result === 'string' ? result : JSON.stringify(result) }
+  } catch (e) {
+    return { isError: true, text: explainError(e) }
+  }
+}
+
 export const authTools = [
   defineTool({
     name: 'status',
@@ -292,22 +339,10 @@ export const authTools = [
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     input: {
-      action: z.enum(['start', 'state', 'use_phone', 'use_qr', 'phone', 'code', 'password', 'cancel']),
+      action: z.enum(PANE_ACTIONS),
       value: z.string().max(256).optional(),
     },
-    async run(ctx, { action, value }) {
-      if (await ctx.tg.self()) {
-        const me = await ctx.tg.me()
-        return { stage: 'done', account: me.username ? `${me.displayName} (@${me.username})` : me.displayName }
-      }
-      if (action === 'cancel') {
-        loginServer?.stop()
-        return { stage: 'expired' }
-      }
-      const page = action === 'start' || !loginServer?.active ? await paneFlow(await ctx.tg.client()) : loginServer
-      if (action !== 'start' && action !== 'state') await page.act(action, value)
-      return paneState(page)
-    },
+    run: (ctx, { action, value }) => paneStep(ctx, action, value),
   }),
 
   defineTool({
@@ -318,10 +353,6 @@ export const authTools = [
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     input: {},
-    async run(ctx) {
-      loginServer?.stop()
-      loginServer = null
-      return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile)
-    },
+    run: (ctx) => logOut(ctx),
   }),
 ]

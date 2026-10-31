@@ -18,7 +18,8 @@ describe('bundled server', { timeout: 30_000 }, () => {
     copyFileSync('dist/server.mjs', join(dir, 'dist', 'server.mjs'))
     const proc = spawn(process.execPath, ['dist/server.mjs'], {
       cwd: dir,
-      env: { ...process.env, TG_DATA_DIR: join(dir, 'data'), NODE_NO_WARNINGS: '1' },
+      // No host session id: the pane channel has its own tests (pane-channel.spec.ts).
+      env: { ...process.env, TG_DATA_DIR: join(dir, 'data'), NODE_NO_WARNINGS: '1', CLAUDE_CODE_HOST_SESSION_ID: '' },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     let stderr = ''
@@ -44,7 +45,10 @@ describe('bundled server', { timeout: 30_000 }, () => {
       const list = await rpc(2, 'tools/list', {})
       assert.equal(list.result?.tools?.length, 33, stderr)
     } finally {
+      // Wait for the exit: Windows keeps a live process's folder from being deleted.
+      const exited = new Promise((resolve) => proc.once('exit', resolve))
       proc.kill()
+      await exited
     }
   })
 })
