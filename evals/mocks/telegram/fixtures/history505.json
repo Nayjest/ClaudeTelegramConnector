@@ -1,0 +1,4 @@
+{"chat": {"id": 505, "name": "Alex Kim", "username": "alexkim", "type": "user"}, "messages": [
+  {"id": 4410, "date": "2026-10-20T18:03:00.000Z", "from": {"id": 777, "name": "Sam Keller", "username": "sam_k", "type": "user"}, "outgoing": true, "text": "Thanks, see you there!"},
+  {"id": 4409, "date": "2026-10-20T18:01:00.000Z", "from": {"id": 505, "name": "Alex Kim", "username": "alexkim", "type": "user"}, "text": "The new apartment is at 14 Linden Street, flat 7, third floor. Ring twice."}
+]}

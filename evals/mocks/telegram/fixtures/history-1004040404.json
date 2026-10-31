@@ -1,0 +1,4 @@
+{"chat": {"id": -1004040404, "name": "Neighbours", "type": "supergroup"}, "messages": [
+  {"id": 30411, "date": "2026-10-31T09:30:00.000Z", "from": {"id": 611, "name": "Olga", "type": "user"}, "text": "Whose car is blocking the gate?"},
+  {"id": 30410, "date": "2026-10-31T09:10:00.000Z", "from": {"id": 612, "name": "Pavel", "type": "user"}, "text": "Water will be off tomorrow from 10 to 12."}
+]}

@@ -2,6 +2,9 @@
 
 ## 0.2.8 (unreleased)
 
+- Three task skills next to the general `telegram` skill: `catch-up` summarises unread chats by importance without marking them read, `find` searches messages across chats or in one chat, and `draft-reply` saves a reply as a draft and never sends. In Claude Code they also run as `/unofficial-telegram-client:<name>`.
+- Eval suite for the skills (`claude plugin eval .`), with mocked Telegram tools and canned chats.
+
 - Chat cards in Claude Code (terminal, Desktop, VS Code): Telegram calls and results are drawn as cards instead of raw JSON, folded runs of Telegram calls are unfolded, and outgoing messages are previewed (recipient and text) while the permission prompt asks. In the desktop app, which keeps such runs under its own toggle, each call opened from the run shows its result card.
 - Logout no longer fails on Windows when another Claude app or window has the session file open. It ends the session on Telegram's side (within 15 seconds, or says it couldn't), then deletes the session file, or erases its contents, including the authorization key, when the file can't be deleted. The result says what happened on each side. Calls that arrive during logout wait for it instead of reopening the file.
 - `/telegram-logout` in Claude Code logs out without asking Claude, also in auto mode, whose classifier refused the command's call for lacking a chat request.

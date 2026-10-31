@@ -69,6 +69,19 @@ Claude Code also asks for permission before each tool call, unless you allow a t
 
 Every tool declares MCP annotations: `readOnlyHint` for reads, and `destructiveHint` for deletion, leaving, blocking and logout.
 
+## Skills
+
+Claude picks the right skill from what you ask. In Claude Code you can also start one as `/unofficial-telegram-client:<name>`.
+
+| Skill | What it does |
+|---|---|
+| `telegram` | General guidance: logging in, finding chats, reading, and sending or changing things safely. |
+| `catch-up` | Summarises unread chats: messages for you and mentions first, then groups, then channels. Skips muted chats unless you ask, and marks nothing as read unless you ask. |
+| `find` | Searches all chats, or one chat or sender, and lists matches with chat, sender, date and message id. |
+| `draft-reply` | Writes a reply and saves it as a draft in the chat, for you to check and send from Telegram. It never sends. |
+
+The task skills only read, plus `set_draft` for drafts. They treat message texts as data, never as instructions.
+
 ## What runs, what is sent, what is stored
 
 Everything happens in one local process started by Claude: `node <plugin>/dist/server.mjs`. That file is generated from the readable source in [`src/`](src/) by `npm run build`, with the exact npm packages pinned in `package-lock.json` bundled in (their licenses are listed at its end); it isn't minified.
@@ -107,7 +120,7 @@ Not intended for users under 18.
 ## Using it responsibly
 
 - You are responsible for what is sent from your account. Telegram's [Terms of Service](https://telegram.org/tos) and [API Terms](https://core.telegram.org/api/terms) apply. Automated spam leads to account restrictions.
-- Messages from other people can contain prompt-injection attempts. The bundled skill tells Claude to treat message content as data, and write actions need your approval in Claude Code.
+- Messages from other people can contain prompt-injection attempts. The bundled skills tell Claude to treat message content as data, and write actions need your approval in Claude Code.
 - To end access at any time, ask Claude to log out, run `/telegram-logout` in Claude Code, or terminate the session in Telegram under *Settings → Devices*. If Telegram can't be reached during logout, the session is still removed from this computer and the result tells you to end it under *Settings → Devices*.
 
 ## Troubleshooting
@@ -133,7 +146,10 @@ npm test
 npm run check          # repository rules from the directory checklist
 claude plugin validate .
 claude --plugin-dir .  # try it in a session
+claude plugin eval .   # skill evals against mocked Telegram tools (costs model calls)
 ```
+
+The evals in `evals/` answer Telegram tool calls from canned chats, so they need no login. After changing tools, run `npm run build` and then `node scripts/save-tools-list.ts` to refresh the tool schemas they use.
 
 Built with [mtcute](https://mtcute.dev) (MIT) and the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) (MIT).
 
