@@ -76,7 +76,7 @@ Everything happens in one local process started by Claude: `node <plugin>/dist/s
 | What | Where it goes |
 |---|---|
 | Telegram API requests (MTProto over TCP, encrypted) | **Telegram's servers only**. No other network destination is contacted. |
-| Login pane (Claude Code) | A small mod (`hooks/login-pane.tsx`): code that runs inside Claude Code and only opens the "Telegram login" pane, adds `/telegram-login`, watches calls to this plugin's own `login` tools, and passes what you enter in the pane to this plugin's own MCP server. It reads no files and starts no processes or network requests of its own (`claude plugin validate` lists its calls). |
+| Login pane (Claude Code) | A small mod (`hooks/login-pane.tsx`): code that runs inside Claude Code and only opens the "Telegram login" pane, adds `/telegram-login` and `/telegram-logout`, watches calls to this plugin's own `login` tools, and passes what you enter in the pane to this plugin's own MCP server. It reads no files and starts no processes or network requests of its own (`claude plugin validate` lists its calls). |
 | Login page | Fallback where no pane can be shown: local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
 | Opening the login page | If the app can't offer to open it, the plugin opens your default browser with the page's 127.0.0.1 address, nothing else. On machines without a page (SSH), Claude Code asks for phone and code in its input dialogs, which go straight to the plugin. |
 | Results of the tools you call | Returned to Claude in your conversation, like any other tool result. |
@@ -97,7 +97,7 @@ The full policy is in [PRIVACY.md](PRIVACY.md) and at <https://nayjest.github.io
 - **Data collection:** the plugin's author collects nothing. The plugin accesses your Telegram data (chats, messages, contacts, media) only when Claude calls a tool you allowed, and only to answer that call.
 - **Use and storage:** results go to your Claude conversation. Locally the plugin stores only the Telegram session file and files you choose to download. Claude's handling of conversation content is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
 - **Third-party sharing:** data is exchanged only with Telegram, as needed to run the requests you make. Nothing is sold or shared with anyone else.
-- **Retention:** the session file stays until you call `logout`, which deletes it and also ends the session on Telegram's side. Uninstalling the plugin doesn't delete `~/.unofficial-telegram-client`; remove that folder yourself if you uninstall without logging out. Downloads stay until you delete them.
+- **Retention:** the session file stays until you log out (ask Claude, or run `/telegram-logout` in Claude Code). Logout ends the session on Telegram's side and deletes the file; if another Claude app still has it open, it erases the file's contents, including the authorization key, instead. Uninstalling the plugin doesn't delete `~/.unofficial-telegram-client`; remove that folder yourself if you uninstall without logging out. Downloads stay until you delete them.
 - **Contact:** <mail@vitaliy.in> or [GitHub issues](https://github.com/Nayjest/ClaudeTelegramConnector/issues).
 
 Not intended for users under 18.
@@ -106,7 +106,7 @@ Not intended for users under 18.
 
 - You are responsible for what is sent from your account. Telegram's [Terms of Service](https://telegram.org/tos) and [API Terms](https://core.telegram.org/api/terms) apply. Automated spam leads to account restrictions.
 - Messages from other people can contain prompt-injection attempts. The bundled skill tells Claude to treat message content as data, and write actions need your approval in Claude Code.
-- To end access at any time, ask Claude to log out, or terminate the session in Telegram under *Settings → Devices*.
+- To end access at any time, ask Claude to log out, run `/telegram-logout` in Claude Code, or terminate the session in Telegram under *Settings → Devices*. If Telegram can't be reached during logout, the session is still removed from this computer and the result tells you to end it under *Settings → Devices*.
 
 ## Troubleshooting
 

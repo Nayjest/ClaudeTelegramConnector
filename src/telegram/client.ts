@@ -1,13 +1,17 @@
 // Owns the single mtcute client of this server process: lazy start,
 // authorization state, logout and the send rate limiter.
 
+import { existsSync } from 'node:fs'
+
+import { tl } from '@mtcute/core'
 import { TelegramClient } from '@mtcute/core/client.js'
 import type { User } from '@mtcute/core'
 
 import type { Config } from '../config.ts'
 import { VERSION } from '../version.ts'
 import { NodeCryptoProvider, NodePlatform, tcpTransport } from './platform.ts'
-import { deleteSessionFiles, SessionStorage } from './storage.ts'
+import { removeSession, SessionStorage } from './storage.ts'
+import type { SessionRemoval } from './storage.ts'
 
 export class NotLoggedInError extends Error {
   constructor() {
@@ -15,10 +19,24 @@ export class NotLoggedInError extends Error {
   }
 }
 
+export interface LogoutResult {
+  /** The session on Telegram's side. `unreachable`: Telegram didn't confirm, so it may still be listed under Devices. */
+  telegram: 'ended' | 'already_ended' | 'not_logged_in' | 'unreachable'
+  telegramError?: string
+  /** The session file on this computer. `failed`: neither deleted nor erased, see localError. */
+  local: SessionRemoval | 'failed'
+  localError?: string
+}
+
+/** How long logout waits for Telegram before removing the local session anyway. */
+const LOGOUT_TIMEOUT_MS = 15_000
+
 export class TelegramService {
   readonly config: Config
   #client: TelegramClient | null = null
+  #connecting: TelegramClient | null = null
   #starting: Promise<TelegramClient> | null = null
+  #loggingOut: Promise<LogoutResult> | null = null
   #sendTimes: number[] = []
 
   constructor(config: Config) {
@@ -27,7 +45,13 @@ export class TelegramService {
 
   /** Returns a connected client, creating it on first use. Does not require login. */
   async client(): Promise<TelegramClient> {
-    if (this.#client) return this.#client
+    // A request that arrives during logout waits for it, so it can't reopen the session file being removed.
+    if (this.#loggingOut) await this.#loggingOut.catch(() => {})
+    return this.#open()
+  }
+
+  #open(): Promise<TelegramClient> {
+    if (this.#client) return Promise.resolve(this.#client)
     this.#starting ??= this.#create().catch((e: unknown) => {
       this.#starting = null
       throw e
@@ -49,7 +73,14 @@ export class TelegramService {
       disableUpdates: true,
       initConnectionOptions: { appVersion: VERSION },
     })
-    await client.connect()
+    this.#connecting = client
+    try {
+      await client.connect()
+    } finally {
+      // close() clears #connecting when it destroys a client that was still connecting.
+      if (this.#connecting !== client) throw new Error('The Telegram client was closed while connecting.')
+      this.#connecting = null
+    }
     this.#client = client
     return client
   }
@@ -71,14 +102,52 @@ export class TelegramService {
     return (await this.authorized()).getMe()
   }
 
-  /** Logs out on Telegram's side (ends the session) and deletes the local session file. */
-  async logout(): Promise<void> {
-    const client = await this.client()
+  /**
+   * Logs out: ends the session on Telegram's side, then removes the local
+   * session file. The local part runs even when Telegram can't be reached, so
+   * after logout this computer has no access to the account; the result says
+   * what happened on each side. Concurrent calls share one logout.
+   */
+  logout(): Promise<LogoutResult> {
+    this.#loggingOut ??= this.#logout().finally(() => {
+      this.#loggingOut = null
+    })
+    return this.#loggingOut
+  }
+
+  async #logout(): Promise<LogoutResult> {
+    const remote = await this.#endRemoteSession()
+    await this.close().catch((e: unknown) => console.error('logout: closing the client failed:', e))
     try {
-      if (await client.storage.self.fetch()) await client.logOut()
+      return { ...remote, local: await removeSession(this.config.sessionFile) }
+    } catch (e) {
+      return { ...remote, local: 'failed', localError: e instanceof Error ? e.message : String(e) }
+    }
+  }
+
+  /** Never throws: whatever happens here, the local session is removed afterwards. */
+  async #endRemoteSession(): Promise<Pick<LogoutResult, 'telegram' | 'telegramError'>> {
+    if (!this.#client && !this.#starting && !existsSync(this.config.sessionFile)) return { telegram: 'not_logged_in' }
+    let timer: NodeJS.Timeout | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${LOGOUT_TIMEOUT_MS / 1000}s.`)), LOGOUT_TIMEOUT_MS)
+    })
+    try {
+      return await Promise.race([
+        (async () => {
+          const client = await this.#open()
+          if (!(await client.storage.self.fetch())) return { telegram: 'not_logged_in' as const }
+          await client.logOut()
+          return { telegram: 'ended' as const }
+        })(),
+        timeout,
+      ])
+    } catch (e) {
+      // 401 errors (AUTH_KEY_UNREGISTERED, SESSION_REVOKED, ...) mean the session was already ended, e.g. from the phone.
+      if (tl.RpcError.is(e) && e.code === 401) return { telegram: 'already_ended' }
+      return { telegram: 'unreachable', telegramError: e instanceof Error ? e.message : String(e) }
     } finally {
-      await this.close()
-      deleteSessionFiles(this.config.sessionFile)
+      clearTimeout(timer)
     }
   }
 
@@ -95,10 +164,12 @@ export class TelegramService {
     for (let i = 0; i < count; i++) this.#sendTimes.push(now)
   }
 
+  /** Disconnects and closes the session database, including a client that is still connecting. */
   async close(): Promise<void> {
-    const client = this.#client
+    const clients = [this.#client, this.#connecting]
     this.#client = null
+    this.#connecting = null
     this.#starting = null
-    await client?.destroy()
+    await Promise.all(clients.map((client) => client?.destroy()))
   }
 }

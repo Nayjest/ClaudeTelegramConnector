@@ -8,6 +8,9 @@
 - The MCP server is declared in `plugin.json`; the repo no longer has a `.mcp.json`.
 - The server ships bundled as `dist/server.mjs` with no npm install: Claude Desktop and Cowork don't install plugin dependencies, so the server failed with `ERR_MODULE_NOT_FOUND` there.
 - AES-IGE now uses Node's built-in AES instead of a wasm module; the plugin contains no binary files.
+- Logout no longer fails on Windows when another Claude app or window has the session file open. It ends the session on Telegram's side (within 15 seconds, or says it couldn't), then deletes the session file, or erases its contents, including the authorization key, when the file can't be deleted. The result says what happened on each side. Calls that arrive during logout wait for it instead of reopening the file.
+- `/telegram-logout` in Claude Code logs out without asking Claude.
+- The session database zeroes deleted rows (`secure_delete`).
 
 ## 0.2.4
 

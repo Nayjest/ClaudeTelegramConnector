@@ -90,7 +90,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
    - **Form elicitation** (native dialogs for phone and code) remains only for a machine where no page can open (e.g. over SSH). The MCP spec forbids passwords in form mode, so 2FA always uses the page.
    - `status` and fallback results report the app's name, version and declared dialog modes (`app`), so we learn each surface's real support.
    - The Telegram test DCs rejected the documented test codes (`XXXXX`) on 2026-10-31. Login was verified with a real account through Claude Code CLI dialogs.
-3. The session key is stored in `${CLAUDE_PLUGIN_DATA}/session` with owner-only permissions and survives plugin updates. `telegram_logout` calls `auth.logOut` and deletes the file.
+3. The session key is stored in `${CLAUDE_PLUGIN_DATA}/session` with owner-only permissions and survives plugin updates. `logout` (and `/telegram-logout`) calls `auth.logOut` with a 15-second limit, then deletes the file, or erases every row when another process sharing the data folder holds it open (Windows refuses to delete a file in use). Requests that arrive meanwhile wait, so none reopens the file. The result reports the Telegram side and the local side separately.
 4. A fallback CLI is documented for headless use: `node ${CLAUDE_PLUGIN_ROOT}/src/login.ts`.
 - Cowork caveat: no `userConfig` prompt. The built-in default id means Cowork works without any configuration. Overrides there are Claude Code only.
 

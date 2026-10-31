@@ -143,3 +143,29 @@ test('Claude cannot call the internal login_pane tool', async ($, on) => {
   expect(ran).toBe(false)
   expect(result).toEqual(expect.objectContaining({ deny: expect.stringContaining('internal') }))
 })
+
+test('/telegram-logout logs out through the server and shows what happened', async ($, on) => {
+  const tools: string[] = []
+  on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
+  on('mcp.call', (_, e) => {
+    tools.push(e.tool)
+    const result = { logged_in: false, summary: "The session has ended on Telegram's side. The session file was deleted from this computer." }
+    return { value: { content: [{ type: 'text', text: JSON.stringify(result) }], isError: false } } as never
+  })
+  on('ui.close', () => ({ value: undefined }) as never)
+
+  const { text } = await $.command.run({ command: 'telegram-logout' })
+
+  expect(tools).toEqual(['logout'])
+  expect(text).toContain("ended on Telegram's side")
+})
+
+test('/telegram-logout reports a failed logout instead of claiming success', async ($, on) => {
+  on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
+  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: 'The session file could not be removed.' }], isError: true } }) as never)
+  on('ui.close', () => ({ value: undefined }) as never)
+
+  const { text } = await $.command.run({ command: 'telegram-logout' })
+
+  expect(text).toContain('Telegram logout failed')
+})

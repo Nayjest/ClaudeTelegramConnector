@@ -55270,36 +55270,36 @@ var Message = class {
     if (this.raw._ === "messageService" || !this.raw.replyMarkup) {
       return null;
     }
-    const rm = this.raw.replyMarkup;
-    switch (rm._) {
+    const rm2 = this.raw.replyMarkup;
+    switch (rm2._) {
       case "replyKeyboardHide":
         return {
           type: "reply_hide",
-          selective: rm.selective
+          selective: rm2.selective
         };
       case "replyKeyboardForceReply":
         return {
           type: "force_reply",
-          singleUse: rm.singleUse,
-          selective: rm.selective,
-          placeholder: rm.placeholder
+          singleUse: rm2.singleUse,
+          selective: rm2.selective,
+          placeholder: rm2.placeholder
         };
       case "replyKeyboardMarkup":
         return {
           type: "reply",
-          resize: rm.resize,
-          singleUse: rm.singleUse,
-          selective: rm.selective,
-          persistent: rm.persistent,
-          forceReply: rm.forceReply,
-          placeholder: rm.placeholder,
-          buttons: _rowsTo2d(rm.rows)
+          resize: rm2.resize,
+          singleUse: rm2.singleUse,
+          selective: rm2.selective,
+          persistent: rm2.persistent,
+          forceReply: rm2.forceReply,
+          placeholder: rm2.placeholder,
+          buttons: _rowsTo2d(rm2.rows)
         };
       case "replyInlineMarkup":
         return {
           type: "inline",
-          forceReply: rm.forceReply,
-          buttons: _inlineRowsTo2d(rm.rows)
+          forceReply: rm2.forceReply,
+          buttons: _inlineRowsTo2d(rm2.rows)
         };
       default:
         assertNever2();
@@ -96407,6 +96407,9 @@ function tierAllows(level, tier) {
 }
 __name(tierAllows, "tierAllows");
 
+// src/telegram/client.ts
+import { existsSync as existsSync2 } from "node:fs";
+
 // node_modules/@mtcute/core/highlevel/managers/app-config-manager.js
 var AppConfigManager = class {
   static {
@@ -105988,7 +105991,8 @@ TelegramClient.prototype.recreateDc = function(...args) {
 var VERSION = "0.2.7";
 
 // src/telegram/storage.ts
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, rmSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 var NodeSqliteDriver = class extends BaseSqliteStorageDriver {
@@ -106004,6 +106008,7 @@ var NodeSqliteDriver = class extends BaseSqliteStorageDriver {
     ensurePrivateFile(this.filename);
     const db = new DatabaseSync(this.filename);
     db.exec("PRAGMA journal_mode = WAL");
+    db.exec("PRAGMA secure_delete = ON");
     return {
       prepare: /* @__PURE__ */ __name((sql) => {
         const stmt = db.prepare(sql);
@@ -106049,12 +106054,36 @@ var SessionStorage = class extends BaseSqliteStorage {
     super(new NodeSqliteDriver(filename));
   }
 };
-function deleteSessionFiles(filename) {
-  for (const suffix of ["", "-wal", "-shm", "-journal"]) {
-    rmSync(filename + suffix, { force: true });
+var SIDE_FILES = ["", "-wal", "-shm", "-journal"];
+async function removeSession(filename) {
+  if (!SIDE_FILES.some((suffix) => existsSync(filename + suffix))) return "absent";
+  try {
+    for (const suffix of SIDE_FILES) {
+      await rm(filename + suffix, { force: true, recursive: true, maxRetries: 4, retryDelay: 100 });
+    }
+    return "deleted";
+  } catch (e) {
+    if (!existsSync(filename)) throw e;
+    eraseDatabase(filename);
+    return "erased";
   }
 }
-__name(deleteSessionFiles, "deleteSessionFiles");
+__name(removeSession, "removeSession");
+function eraseDatabase(filename) {
+  const db = new DatabaseSync(filename);
+  try {
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec("PRAGMA secure_delete = ON");
+    const tables = db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name != 'mtcute_migrations'").all();
+    db.exec("BEGIN IMMEDIATE");
+    for (const { name } of tables) db.exec(`delete from "${name.replaceAll('"', '""')}"`);
+    db.exec("COMMIT");
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  } finally {
+    db.close();
+  }
+}
+__name(eraseDatabase, "eraseDatabase");
 
 // src/telegram/client.ts
 var NotLoggedInError = class extends Error {
@@ -106065,20 +106094,28 @@ var NotLoggedInError = class extends Error {
     super("Not logged in to Telegram. Call the `login` tool; the user logs in by scanning a QR code with Telegram on their phone.");
   }
 };
+var LOGOUT_TIMEOUT_MS = 15e3;
 var TelegramService = class {
   static {
     __name(this, "TelegramService");
   }
   config;
   #client = null;
+  #connecting = null;
   #starting = null;
+  #loggingOut = null;
   #sendTimes = [];
   constructor(config2) {
     this.config = config2;
   }
   /** Returns a connected client, creating it on first use. Does not require login. */
   async client() {
-    if (this.#client) return this.#client;
+    if (this.#loggingOut) await this.#loggingOut.catch(() => {
+    });
+    return this.#open();
+  }
+  #open() {
+    if (this.#client) return Promise.resolve(this.#client);
     this.#starting ??= this.#create().catch((e) => {
       this.#starting = null;
       throw e;
@@ -106099,7 +106136,13 @@ var TelegramService = class {
       disableUpdates: true,
       initConnectionOptions: { appVersion: VERSION }
     });
-    await client.connect();
+    this.#connecting = client;
+    try {
+      await client.connect();
+    } finally {
+      if (this.#connecting !== client) throw new Error("The Telegram client was closed while connecting.");
+      this.#connecting = null;
+    }
     this.#client = client;
     return client;
   }
@@ -106117,14 +106160,49 @@ var TelegramService = class {
   async me() {
     return (await this.authorized()).getMe();
   }
-  /** Logs out on Telegram's side (ends the session) and deletes the local session file. */
-  async logout() {
-    const client = await this.client();
+  /**
+   * Logs out: ends the session on Telegram's side, then removes the local
+   * session file. The local part runs even when Telegram can't be reached, so
+   * after logout this computer has no access to the account; the result says
+   * what happened on each side. Concurrent calls share one logout.
+   */
+  logout() {
+    this.#loggingOut ??= this.#logout().finally(() => {
+      this.#loggingOut = null;
+    });
+    return this.#loggingOut;
+  }
+  async #logout() {
+    const remote = await this.#endRemoteSession();
+    await this.close().catch((e) => console.error("logout: closing the client failed:", e));
     try {
-      if (await client.storage.self.fetch()) await client.logOut();
+      return { ...remote, local: await removeSession(this.config.sessionFile) };
+    } catch (e) {
+      return { ...remote, local: "failed", localError: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  /** Never throws: whatever happens here, the local session is removed afterwards. */
+  async #endRemoteSession() {
+    if (!this.#client && !this.#starting && !existsSync2(this.config.sessionFile)) return { telegram: "not_logged_in" };
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${LOGOUT_TIMEOUT_MS / 1e3}s.`)), LOGOUT_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([
+        (async () => {
+          const client = await this.#open();
+          if (!await client.storage.self.fetch()) return { telegram: "not_logged_in" };
+          await client.logOut();
+          return { telegram: "ended" };
+        })(),
+        timeout
+      ]);
+    } catch (e) {
+      if (inner_tl_exports.RpcError.is(e) && e.code === 401) return { telegram: "already_ended" };
+      return { telegram: "unreachable", telegramError: e instanceof Error ? e.message : String(e) };
     } finally {
-      await this.close();
-      deleteSessionFiles(this.config.sessionFile);
+      clearTimeout(timer);
     }
   }
   /** Throws when the account sent more messages in the last minute than the configured limit. */
@@ -106139,11 +106217,13 @@ var TelegramService = class {
     }
     for (let i = 0; i < count; i++) this.#sendTimes.push(now);
   }
+  /** Disconnects and closes the session database, including a client that is still connecting. */
   async close() {
-    const client = this.#client;
+    const clients = [this.#client, this.#connecting];
     this.#client = null;
+    this.#connecting = null;
     this.#starting = null;
-    await client?.destroy();
+    await Promise.all(clients.map((client) => client?.destroy()));
   }
 };
 
@@ -108697,6 +108777,32 @@ function linkResult(ctx, page, mode) {
   };
 }
 __name(linkResult, "linkResult");
+function logoutSummary(r, sessionFile) {
+  const telegram = {
+    ended: "The session has ended on Telegram's side, and this device is gone from Settings → Devices.",
+    already_ended: "The session had already been ended on Telegram, for example from Settings → Devices on another device.",
+    not_logged_in: "No Telegram account was logged in.",
+    unreachable: `Telegram could not confirm the logout (${r.telegramError}), so this device may still be listed in Telegram under Settings → Devices.`
+  }[r.telegram];
+  if (r.local === "failed") {
+    throw new Error(
+      `${telegram} The session file ${sessionFile} could not be removed (${r.localError}) and still grants access to the account. Ask the user to close other Claude windows or apps that use this plugin, then call \`logout\` again, or to delete the file.`
+    );
+  }
+  const local = {
+    deleted: "The session file was deleted from this computer.",
+    erased: "Another Claude window or app on this computer still had the session file open, so its contents, including the authorization key, were erased instead. The empty file is harmless and is reused at the next login.",
+    absent: ""
+  }[r.local];
+  return {
+    logged_in: false,
+    telegram_session: r.telegram,
+    local_session: r.local,
+    summary: `${telegram} ${local}`.trim(),
+    action_needed: r.telegram === "unreachable" ? "This computer no longer has access either way. Tell the user they can end the session in Telegram under Settings → Devices." : void 0
+  };
+}
+__name(logoutSummary, "logoutSummary");
 var sleep = /* @__PURE__ */ __name((ms) => new Promise((r) => setTimeout(r, ms).unref()), "sleep");
 var authTools = [
   defineTool({
@@ -108797,15 +108903,14 @@ var authTools = [
   defineTool({
     name: "logout",
     title: "Log out of Telegram",
-    description: "Log the connected account out: ends this session on Telegram's side (it disappears from Settings → Devices) and deletes the local session file. Only when the user asks to log out or disconnect.",
+    description: "Log the connected account out and disconnect this plugin: ends the session on Telegram's side (it disappears from Settings → Devices) and removes the session from this computer, even when Telegram can't be reached. Returns what happened on each side; pass the summary on to the user. Only when the user asks to log out or disconnect.",
     tier: "always",
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     input: {},
     async run(ctx) {
       loginServer?.stop();
       loginServer = null;
-      await ctx.tg.logout();
-      return { logged_in: false, session_deleted: true };
+      return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile);
     }
   })
 ];

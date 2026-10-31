@@ -11,6 +11,7 @@ import type { FormSchema } from '../auth/in-session.ts'
 import { LoginServer } from '../auth/login-server.ts'
 import { openInBrowser } from '../auth/open-browser.ts'
 import { formatUser } from '../format.ts'
+import type { LogoutResult } from '../telegram/client.ts'
 import { defineTool } from './registry.ts'
 import type { ToolContext } from './registry.ts'
 
@@ -167,6 +168,37 @@ function linkResult(ctx: ToolContext, page: LoginServer, mode: 'qr' | 'password'
   }
 }
 
+/** Puts a logout result into words for Claude to pass on. Throws while the session file still grants access. */
+export function logoutSummary(r: LogoutResult, sessionFile: string) {
+  const telegram = {
+    ended: "The session has ended on Telegram's side, and this device is gone from Settings → Devices.",
+    already_ended: 'The session had already been ended on Telegram, for example from Settings → Devices on another device.',
+    not_logged_in: 'No Telegram account was logged in.',
+    unreachable: `Telegram could not confirm the logout (${r.telegramError}), so this device may still be listed in Telegram under Settings → Devices.`,
+  }[r.telegram]
+  if (r.local === 'failed') {
+    throw new Error(
+      `${telegram} The session file ${sessionFile} could not be removed (${r.localError}) and still grants access to the account. Ask the user to close other Claude windows or apps that use this plugin, then call \`logout\` again, or to delete the file.`,
+    )
+  }
+  const local = {
+    deleted: 'The session file was deleted from this computer.',
+    erased:
+      'Another Claude window or app on this computer still had the session file open, so its contents, including the authorization key, were erased instead. The empty file is harmless and is reused at the next login.',
+    absent: '',
+  }[r.local]
+  return {
+    logged_in: false,
+    telegram_session: r.telegram,
+    local_session: r.local,
+    summary: `${telegram} ${local}`.trim(),
+    action_needed:
+      r.telegram === 'unreachable'
+        ? 'This computer no longer has access either way. Tell the user they can end the session in Telegram under Settings → Devices.'
+        : undefined,
+  }
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms).unref())
 
 export const authTools = [
@@ -282,15 +314,14 @@ export const authTools = [
     name: 'logout',
     title: 'Log out of Telegram',
     description:
-      'Log the connected account out: ends this session on Telegram\'s side (it disappears from Settings → Devices) and deletes the local session file. Only when the user asks to log out or disconnect.',
+      "Log the connected account out and disconnect this plugin: ends the session on Telegram's side (it disappears from Settings → Devices) and removes the session from this computer, even when Telegram can't be reached. Returns what happened on each side; pass the summary on to the user. Only when the user asks to log out or disconnect.",
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     input: {},
     async run(ctx) {
       loginServer?.stop()
       loginServer = null
-      await ctx.tg.logout()
-      return { logged_in: false, session_deleted: true }
+      return logoutSummary(await ctx.tg.logout(), ctx.config.sessionFile)
     },
   }),
 ]

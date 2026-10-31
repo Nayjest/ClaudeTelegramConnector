@@ -35,7 +35,7 @@ When reading public broadcast channels, the plugin requests Telegram's official 
 
 ## Data retention
 
-- The session file is kept until you log out (the `logout` tool deletes it and also ends the session on Telegram's side). Uninstalling the plugin does not delete the `~/.unofficial-telegram-client` folder; delete it yourself if you uninstall without logging out. You can also end the session at any time in Telegram under *Settings → Devices*.
+- The session file is kept until you log out (ask Claude, or run `/telegram-logout` in Claude Code). Logout ends the session on Telegram's side and deletes the file; if another Claude app still has the file open, its contents, including the authorization key, are erased instead. Uninstalling the plugin does not delete the `~/.unofficial-telegram-client` folder; delete it yourself if you uninstall without logging out. You can also end the session at any time in Telegram under *Settings → Devices*.
 - Downloaded files stay until you delete them.
 - Nothing else is retained.
 

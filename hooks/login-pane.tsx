@@ -85,7 +85,30 @@ async function openLogin($: EngineInterface): Promise<boolean> {
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'telegram-login', description: 'Log in to Telegram in a pane (QR code or phone number)' })
+    await $.command.register({ name: 'telegram-logout', description: "Log out of Telegram: ends the session on Telegram's side and removes it from this computer" })
     return next(e)
+  })
+
+  // The person's own way to disconnect, without asking Claude.
+  on('command.run', { command: 'telegram-logout' }, async ($) => {
+    const name = await serverName($)
+    if (!name) return { text: 'The Telegram plugin server is not running, so nothing was logged out.' }
+    stopPolling()
+    await $.ui.close({ id: PANE }).catch(() => {})
+    let text: string
+    let isError: boolean
+    try {
+      const res = await $.mcp.call(name, 'logout', {})
+      const block = res.content[0]
+      text = block?.type === 'text' && block.text ? block.text : ''
+      isError = Boolean(res.isError)
+    } catch (err) {
+      text = err instanceof Error ? err.message : String(err)
+      isError = true
+    }
+    await update($, view, () => null)
+    if (isError) return { text: `Telegram logout failed: ${text}` }
+    return { text: (JSON.parse(text) as { summary?: string }).summary || 'Logged out of Telegram.' }
   })
 
   on('command.run', { command: 'telegram-login' }, async ($) => {
