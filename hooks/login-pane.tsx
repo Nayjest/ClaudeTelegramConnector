@@ -33,6 +33,14 @@ let server: string | null = null
 let channel: { port: number; token: string } | null = null
 let poll: { cancel: () => void } | null = null
 
+// The /telegram-login row turns into the login's outcome once it ends. A run carries no id, so each
+// run that opens the pane is an attempt, and a row belongs to the attempt current when it is first
+// drawn. Rows from before a reload keep their own text.
+const SCAN_TEXT = 'Scan the QR code in the login pane with Telegram on your phone.'
+let attempt = 0
+const rowAttempts = new Map<string, number>()
+const outcomes = new Map<number, string>()
+
 /** What a server call answered: the tool's result text. */
 type Reply = { text: string; isError: boolean }
 
@@ -101,9 +109,11 @@ async function step($: EngineInterface, action: Action, value?: string): Promise
   } catch (err) {
     next = { stage: 'expired', error: err instanceof Error ? err.message : String(err) }
   }
+  // A login that ends in the pane shows on its /telegram-login row (the write below redraws it).
+  if (before && before.stage !== next.stage && (next.stage === 'done' || next.stage === 'expired')) {
+    outcomes.set(attempt, next.stage === 'done' ? `Logged in to Telegram as ${next.account ?? 'your account'}.` : 'Login ended without logging in.')
+  }
   await update($, view, () => next)
-  // A login that finished in the pane gets a line in the transcript; the pane closes by itself.
-  if (next.stage === 'done' && before && before.stage !== 'done') $.ui.log(`Logged in to Telegram as ${next.account ?? 'your account'}.`)
   if (next.stage === 'done' || next.stage === 'expired') stopPolling()
   if (next.stage === 'done') $.clock.after(4000, () => void $.ui.close({ id: PANE }))
   return next
@@ -166,7 +176,12 @@ export const register: Register = (on) => {
     if (e.props.command !== 'telegram-login' && e.props.command !== 'telegram-logout') return next(e)
     const { Box, Text } = $.ui.resolve(e)
     // The desktop app hands the name over shortened ("unofficial-telegram-cli…: ").
-    const text = e.props.text.replace(/^unofficial-telegram-[^:\s]*:\s*/, '')
+    let text = e.props.text.replace(/^unofficial-telegram-[^:\s]*:\s*/, '')
+    if (e.props.command === 'telegram-login' && text === SCAN_TEXT) {
+      if (!rowAttempts.has(e.requestId)) rowAttempts.set(e.requestId, attempt)
+      await read($, view) // redrawn when the login moves on
+      text = outcomes.get(rowAttempts.get(e.requestId)!) ?? text
+    }
     const isFailure = e.props.isErrored || text.startsWith('Logout failed')
     return (
       <Box flexDirection="row" gap={1}>
@@ -179,8 +194,9 @@ export const register: Register = (on) => {
   }).catch(($, e, next) => (next.called ? undefined : next(e)))
 
   on('command.run', { command: 'telegram-login' }, async ($) => {
+    attempt++
     const shown = await openLogin($)
-    if (shown) return { text: 'Scan the QR code in the login pane with Telegram on your phone.' }
+    if (shown) return { text: SCAN_TEXT }
     const current = await read($, view)
     if (current?.stage === 'done') return { text: `Already logged in as ${current.account ?? 'your account'}.` }
     return { text: 'The login pane cannot be shown here. Ask Claude to log in to Telegram instead.' }

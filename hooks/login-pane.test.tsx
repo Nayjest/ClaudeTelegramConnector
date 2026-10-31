@@ -240,21 +240,35 @@ test('in the desktop app /telegram-logout goes over the channel too', async ($, 
   expect(text).toContain("ended on Telegram's side")
 })
 
-test("a login finished in the pane leaves a line in the transcript", async ($, on) => {
+test('the /telegram-login row turns into the outcome once the login ends in the pane', async ($, on) => {
   fakeServer(on)
   const lines: string[] = []
   on('ui.log', (_, e) => {
     lines.push(e.text)
     return { value: undefined } as never
   })
+  const row = (requestId: string) =>
+    ({
+      plugin: 'unofficial-telegram-client',
+      component: 'CommandOutput',
+      requestId,
+      surface: 'desktop',
+      props: { command: 'telegram-login', args: '', text: 'unofficial-telegram-cli…: Scan the QR code in the login pane with Telegram on your phone.', isErrored: false },
+    }) as never
+
   await $.command.run({ command: 'telegram-login' })
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const output = await $.ui.mount(row('r1'))
+  expect(await output.find({ type: 'Text', text: /^Scan the QR code/ })).toBeTruthy()
+
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await $.ui.press({ plugin: 'unofficial-telegram-client', key: 'to-phone' })
   await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'phone', text: '+999 66 012345' })
   await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'code', text: '12345' })
-  await ui.unmount()
+  await pane.unmount()
 
-  expect(lines).toEqual(['Logged in to Telegram as Test User (@tester).'])
+  expect(await output.find({ type: 'Text', text: 'Logged in to Telegram as Test User (@tester).' })).toBeTruthy()
+  await output.unmount()
+  expect(lines).toEqual([])
 })
 
 test("the commands' rows show the Telegram label instead of the plugin's name", async ($, on) => {
