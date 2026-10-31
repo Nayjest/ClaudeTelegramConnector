@@ -41,6 +41,8 @@ Command-line alternative, for headless machines: run `node src/login.ts` from th
 
 Everything works without configuration. In Claude Code, run `/telegram-settings`: a pane shows the logged-in account (with **Log in** or **Log out**) and the settings below as a form. **Save** writes `settings.json` and applies it at once, with no new session; the plugin's server checks every value first, by the same rules it reads the file with. Claude has no tool that changes settings.
 
+<img src="docs/screenshots/settings-pane.png" alt="The /telegram-settings pane in the Claude desktop app: the logged-in account with Log out, the unread count, and a form with access level, allowed chats, download folder, sends per minute, message text length and where the at-a-glance line shows" width="464">
+
 Elsewhere, create `~/.unofficial-telegram-client/settings.json` (`%USERPROFILE%\.unofficial-telegram-client\settings.json` on Windows; the Telegram `status` tool shows the exact path), then start a new session. For example:
 
 ```json
@@ -65,6 +67,8 @@ Claude Code also asks for permission before each tool call, unless you allow a t
 
 ### At a glance (Claude Code)
 
+![The at-a-glance band above the prompt: "Telegram · @nayjest · 5514 unread in 39 chats", with a Catch up button and a close button](docs/screenshots/status-band.png)
+
 A one-line band above the prompt reads, for example, `Telegram · @you · 12 unread in 3 chats`, with **Catch up** (asks Claude "Catch me up on my unread Telegram chats") and, when you're logged out, **Log in**. **Hide** turns it off; `/telegram-settings` turns it back on, or moves it to the status line under the prompt (VS Code draws no band, so choose the status line there). The choice is remembered.
 
 "Unread" counts the unread messages in your 100 most recent chats, leaving out archived chats and chats you muted, like Telegram's own badge; a chat you marked as unread counts as one chat. It refreshes every minute and after Claude uses this plugin's tools; Telegram is asked at most about once a minute. While it's off, nothing is asked.
@@ -83,6 +87,8 @@ Every tool declares MCP annotations: `readOnlyHint` for reads, and `destructiveH
 ## Skills
 
 Claude picks the right skill from what you ask. In Claude Code you can also start one as `/unofficial-telegram-client:<name>`.
+
+<img src="docs/screenshots/skills-menu.png" alt="The Claude desktop app's command menu listing the plugin's skills: telegram, catch-up, draft-reply and find" width="400">
 
 | Skill | What it does |
 |---|---|
