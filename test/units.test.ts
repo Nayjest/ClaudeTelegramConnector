@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 
 import { Long } from '@mtcute/core'
 
-import { decodeAppId, encodeAppId } from '../src/app-id.ts'
+import { decryptAppId, encryptAppId } from '../src/app-id.ts'
 import { loadConfig, tierAllows } from '../src/config.ts'
 import { decodeCursor, encodeCursor } from '../src/cursor.ts'
 import { compact, truncate } from '../src/format.ts'
@@ -51,14 +51,21 @@ describe('cursor', () => {
 
 describe('built-in app id', () => {
   it('round-trips and never contains the plain hash', () => {
-    const encoded = encodeAppId(123456, VALID.TG_API_HASH)
+    const encoded = encryptAppId(123456, VALID.TG_API_HASH)
     assert.ok(!encoded.includes(VALID.TG_API_HASH))
-    assert.deepEqual(decodeAppId(encoded), { apiId: 123456, apiHash: VALID.TG_API_HASH })
+    assert.deepEqual(decryptAppId(encoded), { apiId: 123456, apiHash: VALID.TG_API_HASH })
   })
 
   it('rejects empty or corrupted values', () => {
-    assert.equal(decodeAppId(''), null)
-    assert.equal(decodeAppId('bm90LWFuLWlk'), null)
+    assert.equal(decryptAppId(''), null)
+    assert.equal(decryptAppId('bm90LWFuLWlk'), null)
+    const encrypted = encryptAppId(123456, VALID.TG_API_HASH)
+    const tampered = `${encrypted.slice(0, -2)}${encrypted.endsWith('AA') ? 'BB' : 'AA'}`
+    assert.equal(decryptAppId(tampered), null)
+  })
+
+  it('ships a built-in id that decrypts', () => {
+    assert.ok(decryptAppId(), 'src/app-id.ts should hold a valid encrypted app id')
   })
 })
 

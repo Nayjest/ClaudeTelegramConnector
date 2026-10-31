@@ -26,7 +26,10 @@ import { ige256Decrypt, ige256Encrypt, initSync, SIMD_AVAILABLE } from '@mtcute/
 
 const LEVEL_NAMES = ['', 'ERR', 'WRN', 'INF', 'DBG', 'VRB']
 
-export const DEVICE_MODEL = `Unofficial Telegram Client for Claude (${os.type()} ${os.arch()})`
+/** Second half of the key that decrypts the built-in app id (see ../app-id.ts). */
+export const APP_ID_KEY_SALT = 'tl-layer/device-model/0f6c2a91'
+
+export const DEVICE_MODEL =`Unofficial Telegram Client for Claude (${os.type()} ${os.arch()})`
 
 export class NodePlatform implements ICorePlatform {
   readonly logLevel: number

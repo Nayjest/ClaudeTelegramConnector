@@ -4,7 +4,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { decodeAppId } from './app-id.ts'
+import { decryptAppId } from './app-id.ts'
 
 export const ACCESS_LEVELS = ['read-only', 'read-write', 'full'] as const
 export type AccessLevel = (typeof ACCESS_LEVELS)[number]
@@ -51,7 +51,7 @@ export function loadConfig(): Config {
 
   // The built-in app id (see app-id.ts) unless the user configured their own.
   const usingPublicApiId = customId === ''
-  const builtIn = decodeAppId()
+  const builtIn = decryptAppId()
   const apiId = usingPublicApiId ? (builtIn?.apiId ?? 0) : Number.parseInt(customId, 10)
   const apiHash = usingPublicApiId ? (builtIn?.apiHash ?? '') : customHash
   if (!Number.isInteger(apiId) || apiId <= 0 || !/^[0-9a-f]{32}$/i.test(apiHash)) {
