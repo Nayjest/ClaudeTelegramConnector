@@ -101,8 +101,9 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 - Alternative: drop broadcast-channel reading (DMs and groups only). Simpler compliance, but a much weaker client. Open question Q1.
 
 ### D7. MTProto library: **mtcute** (TypeScript, maintained) with no native deps
-- `@mtcute/node` hard-depends on `better-sqlite3` (native), which won't build under `--ignore-scripts`. Plan: `@mtcute/core` + `@mtcute/wasm` (shipped as a plain `.wasm`, nothing to compile) + our own storage on `node:sqlite` (built into Node 22.13+), or a JSON file storage.
-- First step is a **spike** to confirm it installs with `npm ci --ignore-scripts` and runs. Fallback: **GramJS** (`telegram`), pure JS, larger and older but proven.
+- `@mtcute/node` hard-depends on `better-sqlite3` (native), which won't build under `--ignore-scripts`. We use `@mtcute/core` + `@mtcute/wasm` (shipped as a plain `.wasm`, nothing to compile) + our own storage on `node:sqlite` (built into Node 22.13+).
+- **Spike result (2026-10-31): passed.** It installs with `npm ci --ignore-scripts` and connects to Telegram test DCs on Node 24, running the TS directly.
+- The small Node platform glue (TCP transport, crypto provider) is adapted from `@mtcute/node` (MIT) in `src/telegram/platform.ts`. One deliberate change: mtcute's default logger writes to **stdout**, which would corrupt the MCP stdio channel, so ours logs to stderr.
 
 ### D8. Runtime and language: TypeScript run directly by Node (≥ 22.18, type stripping)
 - No build step and no `dist/`. The scanner reads exactly what runs, satisfying "readable source, not compiled". We use erasable-only TS syntax (`erasableSyntaxOnly` in tsconfig).
@@ -128,14 +129,16 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 
 ---
 
-## 3. Tool surface (v1, about 30 tools, named `snake_case` and prefix-free because the plugin namespaces them)
+## 3. Tool surface (v1 as built: 32 tools, named `snake_case` and prefix-free because the plugin namespaces them)
 
 | Tier | Tools |
 |---|---|
-| auth (always) | `login`, `logout`, `get_me`, `status` |
-| read-only | `list_dialogs`, `get_chat`, `get_history`, `get_message`, `search_messages` (one chat or global), `get_replies` (threads and topics), `list_forum_topics`, `get_user`, `list_contacts`, `get_participants`, `list_folders`, `get_unread`, `download_media`, `resolve_username` |
-| read-write | `send_message` (reply, format, silent, schedule), `send_file`, `edit_message`, `forward_messages`, `send_reaction`, `mark_read`, `set_draft`, `pin_message`, `send_poll`, `archive_chat`/`mute_chat` |
-| full | `delete_messages`, `leave_chat`, `block_user`, `create_group`, `invite_to_chat`, `add_contact`, `delete_contact`, `join_chat` |
+| auth (always) | `status` (also returns the account, replacing `get_me`), `login`, `logout` |
+| read-only | `list_dialogs` (`unread_only` replaces `get_unread`), `get_chat` (users too, and resolves @usernames and links, replacing `get_user`/`resolve_username`), `get_history` (with `thread_id`), `get_messages`, `search_messages` (one chat or global), `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media` |
+| read-write | `send_message` (reply, format, silent, schedule), `send_file`, `edit_message`, `forward_messages`, `react`, `mark_read`, `set_draft`, `pin_message`, `archive_chat`, `mute_chat` |
+| full | `delete_messages`, `leave_chat`, `join_chat`, `block_user`, `create_group`, `add_chat_members`, `add_contact`, `delete_contact` |
+
+`send_poll` was dropped from v1.
 
 `send_file` reads a local file only when the user names the path, which keeps it in line with the policy's "must not read user files" rule.
 

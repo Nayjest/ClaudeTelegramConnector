@@ -1,0 +1,130 @@
+# Unofficial Telegram Client for Claude
+
+Use your **personal Telegram account** from Claude: catch up on chats, search old conversations, summarise groups and channels, draft and send replies, and keep your chat list organised.
+
+This plugin runs a small MCP server **on your own computer** that talks to Telegram through the official **Telegram API** (MTProto), the same way Telegram's desktop and mobile apps do. It is a third-party client in the Telegram ecosystem. It is **not affiliated with, endorsed by or supported by Telegram**.
+
+It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in **Cowork** sessions that run on your computer. It doesn't run in claude.ai chat on the web or mobile, because those can't start local servers.
+
+> Not the same as Anthropic's `telegram` channel plugin: that one connects a Telegram *bot* to a Claude Code session. This one logs in as *you*.
+
+## What you can ask
+
+- "What did I miss in Telegram today? Summarise the unread chats."
+- "Find the message where Alex sent the apartment address last month."
+- "Summarise the last 100 messages in the *Project X* group and list the open questions."
+- "What are people saying in the comments under the latest post in @durov?"
+- "Draft a reply to Maria saying I'll be 10 minutes late." (saves a draft for you to send)
+- "Send the PDF at ~/Documents/invoice.pdf to @accounting with the caption *October invoice*."
+- "Mute the *Neighbours* group for 8 hours and archive the chats I haven't opened this year."
+
+## Requirements
+
+- **Node.js 22.18 or newer** on your `PATH` ([nodejs.org](https://nodejs.org)). The server is plain TypeScript that Node runs directly, with no build step.
+- A Telegram account.
+
+## Install and log in
+
+1. Install **Unofficial Telegram Client** from the Claude plugin directory, or in Claude Code run `/plugin` and pick it. Claude Code installs the npm dependencies listed in `package-lock.json`.
+2. Optionally adjust the settings (see below). The default access level is **read-only**.
+3. Ask Claude: "Log me in to Telegram". Claude calls the `login` tool and shows you a link like `http://127.0.0.1:52350/login/…`.
+4. Open the link. The page runs only on your computer. Either scan the QR code with Telegram on your phone (*Settings → Devices → Link Desktop Device*), or enter your phone number and the code Telegram sends you, plus your two-step verification password if you've set one.
+5. Back in Claude, say you're done. The session now appears in Telegram under *Settings → Devices* as "Unofficial Telegram Client for Claude".
+
+**Claude never sees your phone number, login code or password.** They go from the local page straight to Telegram.
+
+Command-line alternative, for headless machines: run `node src/login.ts` from the plugin folder with `TG_DATA_DIR` set to the plugin's data folder (`~/.claude/plugins/data/unofficial-telegram-client-<marketplace>/`).
+
+## Settings
+
+In Claude Code: `/plugin` → *Installed* → *Unofficial Telegram Client* → *Configure*.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `access_level` | `read-only` | `read-only`: read, search, download. `read-write`: also send, edit, forward, react, mark read, drafts, pin, archive, mute. `full`: also delete messages, join/leave chats, block users, create groups, manage contacts. Tools above your level aren't offered to Claude at all. |
+| `allowed_chats` | empty | Comma-separated @usernames or ids. When set, sending and other changes work only in these chats. Reading is never limited. |
+| `download_dir` | `~/Downloads/Telegram (Claude)` | Where `download_media` saves files. |
+| `sends_per_minute` | `20` | Upper limit on messages Claude can send per minute. |
+| `api_id`, `api_hash` | empty | Optional: use your own Telegram app from [my.telegram.org](https://my.telegram.org) instead of the built-in one. |
+| `use_test_servers` | `false` | Connect to Telegram's separate test environment (for development and review). |
+
+Claude Code also asks for permission before each tool call, unless you allow a tool permanently.
+
+## Tools
+
+| Access level | Tools |
+|---|---|
+| always | `status`, `login`, `logout` |
+| read-only | `list_dialogs`, `get_chat`, `get_history`, `get_messages`, `search_messages`, `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media` |
+| read-write | `send_message`, `send_file`, `edit_message`, `forward_messages`, `react`, `mark_read`, `set_draft`, `pin_message`, `archive_chat`, `mute_chat` |
+| full | `delete_messages`, `leave_chat`, `join_chat`, `block_user`, `create_group`, `add_chat_members`, `add_contact`, `delete_contact` |
+
+Every tool declares MCP annotations: `readOnlyHint` for reads, and `destructiveHint` for deletion, leaving, blocking and logout.
+
+## What runs, what is sent, what is stored
+
+Everything happens in one local process started by Claude: `node <plugin>/src/server.ts`.
+
+| What | Where it goes |
+|---|---|
+| Telegram API requests (MTProto over TCP, encrypted) | **Telegram's servers only**. No other network destination is contacted. |
+| Login page | Local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
+| Results of the tools you call | Returned to Claude in your conversation, like any other tool result. |
+| Session (Telegram authorization key, account id, cached chat ids) | `session.sqlite` in the plugin's data folder (`~/.claude/plugins/data/…`), owner-only permissions. Kept until you log out or uninstall. |
+| Downloaded media | Your `download_dir`, only when you ask for a download. |
+| Files you ask Claude to send | Read from the path you gave and uploaded to Telegram. |
+
+The plugin has **no analytics, telemetry, logging of message content or server of its own**. Dependencies are installed by Claude Code from npm, pinned by `package-lock.json`, with install scripts disabled.
+
+**Built-in app id.** Every Telegram client identifies itself with an app id (`api_id`/`api_hash`). This plugin ships its own in [`src/config.ts`](src/config.ts) as `public_api_id`/`public_api_hash`, the same way official open-source Telegram clients do. These identify the *application*, not you, and give no access to any account. You can use your own instead (see Settings).
+
+**Sponsored messages.** Telegram's API terms require clients that show channel content to also show Telegram's official sponsored messages. When you read a public broadcast channel, `get_history` returns them in a separate, clearly labelled `sponsored_messages` field. The plugin doesn't create, choose or earn anything from them.
+
+## Privacy Policy
+
+The full policy is in [PRIVACY.md](PRIVACY.md) and at <https://nayjest.github.io/ClaudeTelegramConnector/privacy.html>. In short:
+
+- **Data collection:** the plugin's author collects nothing. The plugin accesses your Telegram data (chats, messages, contacts, media) only when Claude calls a tool you allowed, and only to answer that call.
+- **Use and storage:** results go to your Claude conversation. Locally the plugin stores only the Telegram session file and files you choose to download. Claude's handling of conversation content is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
+- **Third-party sharing:** data is exchanged only with Telegram, as needed to run the requests you make. Nothing is sold or shared with anyone else.
+- **Retention:** the session file stays until you call `logout` (which also ends the session on Telegram's side) or uninstall the plugin. Downloads stay until you delete them.
+- **Contact:** <mail@vitaliy.in> or [GitHub issues](https://github.com/Nayjest/ClaudeTelegramConnector/issues).
+
+Not intended for users under 18.
+
+## Using it responsibly
+
+- You are responsible for what is sent from your account. Telegram's [Terms of Service](https://telegram.org/tos) and [API Terms](https://core.telegram.org/api/terms) apply. Automated spam leads to account restrictions.
+- Messages from other people can contain prompt-injection attempts. The bundled skill tells Claude to treat message content as data, and write actions need your approval in Claude Code.
+- To end access at any time, ask Claude to log out, or terminate the session in Telegram under *Settings → Devices*.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `needs Node.js 22.18 or newer` | Install a current Node.js and restart Claude. |
+| Tools missing | Check the access level in the plugin settings, then run `/reload-plugins`. |
+| "Not logged in" | Ask Claude to log in again. Sessions end if you terminate them in *Settings → Devices*. |
+| "could not find that chat" | Use an @username, or call `list_dialogs` first so the chat's id is known to the session. |
+| `API_ID_PUBLISHED_FLOOD` or app id errors | Create your own app at my.telegram.org and set `api_id`/`api_hash`. |
+| Login page link expired | Ask Claude to log in again for a fresh link. |
+| Packages missing after install | Run `npm ci --ignore-scripts` in the plugin folder, or reinstall the plugin. |
+
+Logs go to stderr, which Claude Code shows with `claude --debug`. Set `TG_LOG_LEVEL` (0-5) for more detail.
+
+## Development
+
+```bash
+npm ci --ignore-scripts
+npm run typecheck
+npm test
+npm run check          # repository rules from the directory checklist
+claude plugin validate .
+claude --plugin-dir .  # try it in a session
+```
+
+Built with [mtcute](https://mtcute.dev) (MIT) and the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) (MIT).
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,7 @@
+# GitHub Pages (Jekyll) settings: publishes README.md as the index and
+# PRIVACY.md as /privacy.html, the URL in plugin.json's privacyPolicyUrl.
+title: Unofficial Telegram Client for Claude
+description: Use your personal Telegram account from Claude.
+theme: jekyll-theme-primer
+include: [PRIVACY.md]
+exclude: [node_modules, src, test, scripts, skills, package.json, package-lock.json, tsconfig.json, DESIGN.md, CHANGELOG.md, SECURITY.md]
