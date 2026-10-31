@@ -77,6 +77,7 @@ Everything happens in one local process started by Claude: `node <plugin>/dist/s
 |---|---|
 | Telegram API requests (MTProto over TCP, encrypted) | **Telegram's servers only**. No other network destination is contacted. |
 | Login pane (Claude Code) | A small mod (`hooks/login-pane.tsx`): code that runs inside Claude Code and only opens the "Telegram login" pane, adds `/telegram-login` and `/telegram-logout`, watches calls to this plugin's own `login` tools, and passes what you enter in the pane to this plugin's own MCP server. It reads no files and starts no processes or network requests of its own (`claude plugin validate` lists its calls). |
+| Chat cards (Claude Code) | The same mod (`hooks/chat-cards.tsx`) redraws this plugin's tool calls in the transcript as Telegram-style cards: chats with unread counts, messages with sender, time and media, and a preview of any message before it's sent. Drawing only: it reads nothing and calls nothing. |
 | Login page | Fallback where no pane can be shown: local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
 | Opening the login page | If the app can't offer to open it, the plugin opens your default browser with the page's 127.0.0.1 address, nothing else. On machines without a page (SSH), Claude Code asks for phone and code in its input dialogs, which go straight to the plugin. |
 | Results of the tools you call | Returned to Claude in your conversation, like any other tool result. |

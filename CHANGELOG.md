@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.2.7 (unreleased)
+## 0.2.8 (unreleased)
+
+- Chat cards in Claude Code (terminal, Desktop, VS Code): Telegram calls and results are drawn as cards instead of raw JSON, folded runs of Telegram calls are unfolded, and outgoing messages are previewed (recipient and text) while the permission prompt asks.
+
+## 0.2.7
 
 - Session and settings.json live in one fixed folder, ~/.unofficial-telegram-client, shared by every Claude app (Claude Desktop's plugin bridge has no plugin data folder).
 
