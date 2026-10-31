@@ -47,7 +47,7 @@ Command-line alternative, for headless machines: run `node src/login.ts` from th
 
 ## Dashboard (Claude Code)
 
-Run `/telegram-dashboard`, or press ☰ on the band above the prompt. A pane beside the conversation shows:
+Run `/telegram-dashboard`, or press **☰ Open** on the band above the prompt. A pane beside the conversation shows:
 
 - your account and access level, with **Log out** (asks once more) or **Log in**;
 - unread messages, unread chats and mentions;
@@ -90,7 +90,7 @@ Claude Code also asks for permission before each tool call, unless you allow a t
 
 ![The at-a-glance band above the prompt: "Telegram · @nayjest · 23 unread in 6 chats" with a mentions badge "@2", then Catch up, the dashboard, refresh and close buttons](docs/screenshots/status-band.png)
 
-A one-line band above the prompt reads, for example, `Telegram · @you · 12 unread in 3 chats`, with a badge when someone mentioned you, then **Catch up** (asks Claude "Catch me up on my unread Telegram chats"), ☰ (the dashboard) and ↻ (refresh); **Log in** instead when you're logged out. **×** hides it; `/telegram-settings` turns it back on, or moves it to the status line under the prompt (VS Code draws no band, so choose the status line there). The choice is remembered.
+A one-line band above the prompt reads, for example, `Telegram · @you · 12 unread in 3 chats`, with a badge when someone mentioned you, then **Catch up** (asks Claude "Catch me up on my unread Telegram chats"), **☰ Open** (the dashboard) and **↻ Refresh**; **Log in** instead when you're logged out. **×** hides it; `/telegram-settings` turns it back on, or moves it to the status line under the prompt (VS Code draws no band, so choose the status line there). The choice is remembered.
 
 "Unread" counts the unread messages in your 100 most recent chats, leaving out archived chats and chats you muted, like Telegram's own badge; a chat you marked as unread counts as one chat. It refreshes every minute and after Claude uses this plugin's tools; Telegram is asked at most about once a minute. While it's off, nothing is asked.
 

@@ -369,7 +369,10 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
 
   // One way to save: the bar above the form, which shows what is pending. At the top, so it is in view
   // in a pane shorter than the form (the desktop app scrolls panes only by their own scrollbar).
-  const footer = canEdit ? (
+  // Nothing pending and nothing to say: no bar, so no empty row above the form.
+  const footer = !canEdit ? (
+    hint(ui, 'Change these in the terminal or the desktop app.')
+  ) : !dirty && !p.error && !p.note ? null : (
     <Box key="save-bar" flexDirection="column" gap="xs">
       {dirty ? (
         <Box flexDirection="row" gap="xs" alignItems="center" flexWrap="wrap">
@@ -390,8 +393,6 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
       {p.error ? hint(ui, p.error, 'error') : null}
       {p.note && !dirty ? hint(ui, p.note, 'success') : null}
     </Box>
-  ) : (
-    hint(ui, 'Change these in the terminal or the desktop app.')
   )
 
   return (
