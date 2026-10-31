@@ -165,7 +165,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 ```
 / (plugin root = repo root)
 ├── .claude-plugin/plugin.json      # name, version, userConfig, listing URLs, mcpServers
-├── .mcp.json                       # alternative location for server declaration
+├── (mcpServers in plugin.json)     # no .mcp.json: the repo must not also look like a project MCP server
 ├── skills/telegram/SKILL.md        # usage + safety guidance for Claude
 ├── src/
 │   ├── server.ts                   # MCP stdio entry (node src/server.ts)
@@ -203,7 +203,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 ## 6. Implementation plan
 
 1. **Spike** (D7/D8): mtcute core + wasm + `node:sqlite` storage on Node 22.18+, installed with `npm ci --ignore-scripts`. Log in on a test DC and list dialogs. Fall back to GramJS if this fails.
-2. **Scaffold**: repo, manifest, `.mcp.json`, MCP SDK server, config and tiers, CI with `claude plugin validate`. Push to the private repo and **run the portal's Validate early** to check whether the bundled, encrypted app id is accepted. If it's blocked, ask `directory@anthropic.com`, or fall back to user-supplied ids.
+2. **Scaffold**: repo, manifest (with `mcpServers`), MCP SDK server, config and tiers, CI with `claude plugin validate`. Push to the private repo and **run the portal's Validate early** to check whether the bundled, encrypted app id is accepted. If it's blocked, ask `directory@anthropic.com`, or fall back to user-supplied ids.
 3. **Auth**: localhost login page (QR, phone, 2FA), session storage, logout, status.
 4. **Read tools**, then **write tools**, then **full tools**, with annotations, pagination and flood-wait handling.
 5. **Skill + prompt-injection hygiene**, compact formatting, error messages.

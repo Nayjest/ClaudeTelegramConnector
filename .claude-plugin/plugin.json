@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "unofficial-telegram-client",
   "displayName": "Unofficial Telegram Client",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Use your personal Telegram account from Claude: read, search and summarise chats, send and organise messages. A local MCP server that talks to the Telegram API directly from your computer. Not affiliated with Telegram.",
   "author": {
     "name": "Vitalii Stepanenko",
@@ -24,6 +24,25 @@
   "supportUrl": "https://github.com/Nayjest/ClaudeTelegramConnector/issues",
   "privacyPolicyUrl": "https://nayjest.github.io/ClaudeTelegramConnector/privacy.html",
   "types": "./types/index.d.ts",
+  "mcpServers": {
+    "telegram": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/src/server.ts"
+      ],
+      "env": {
+        "TG_DATA_DIR": "${CLAUDE_PLUGIN_DATA}",
+        "TG_ACCESS_LEVEL": "${user_config.access_level}",
+        "TG_ALLOWED_CHATS": "${user_config.allowed_chats}",
+        "TG_DOWNLOAD_DIR": "${user_config.download_dir}",
+        "TG_SENDS_PER_MINUTE": "${user_config.sends_per_minute}",
+        "TG_API_ID": "${user_config.api_id}",
+        "TG_API_HASH": "${user_config.api_hash}",
+        "TG_TEST_SERVERS": "${user_config.use_test_servers}",
+        "NODE_NO_WARNINGS": "1"
+      }
+    }
+  },
   "userConfig": {
     "access_level": {
       "type": "string",

@@ -1,4 +1,4 @@
-// MCP server entry point (stdio). Started by Claude through the plugin's .mcp.json.
+// MCP server entry point (stdio). Started by Claude through mcpServers in .claude-plugin/plugin.json.
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
