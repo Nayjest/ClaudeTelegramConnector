@@ -194,11 +194,14 @@ test('/telegram-logout reports a failed logout instead of claiming success', asy
  */
 function desktopSession(on: On, answer: (path: string, body: Record<string, unknown>) => unknown) {
   const posts: { url: string; auth?: string; body: Record<string, unknown> }[] = []
-  const env: Record<string, string> = { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc-123', USERPROFILE: 'C:/Users/me' }
+  const env: Record<string, string> = { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc-123', USERPROFILE: '/Users/me' }
   on('env.get', (_, e) => ({ value: env[e.name] }) as never)
   on('fs.read', (_, e) => {
-    // The engine hands the path over in the platform's own spelling.
-    if (e.path.replaceAll('\\', '/') !== 'C:/Users/me/.unofficial-telegram-client/pane/local_abc-123.json') throw new Error(`unexpected read: ${e.path}`)
+    // A home that is absolute on every platform (C:/Users/me would be read relative to the checkout
+    // on Linux and macOS). The engine hands the path over in the platform's own spelling: on Windows
+    // with a drive letter and backslashes.
+    const path = e.path.replaceAll('\\', '/').replace(/^[A-Za-z]:/, '')
+    if (path !== '/Users/me/.unofficial-telegram-client/pane/local_abc-123.json') throw new Error(`unexpected read: ${e.path}`)
     return { value: JSON.stringify({ port: 4567, token: 'tok', pid: 1 }) } as never
   })
   on('http.fetch', (_, e) => {
