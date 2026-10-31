@@ -5,12 +5,14 @@ import { expect, test } from 'claude-code/testing'
 const P = 'mcp__plugin_unofficial-telegram-client_telegram__'
 const SURFACES = ['terminal', 'desktop', 'vscode'] as const
 
+// As get_history returns it: senders by id, named once in `peers`; a media kind alone as a string.
 const history = {
   chat: { id: 42, name: 'Project X', type: 'supergroup' },
   messages: [
-    { id: 11, date: '2026-10-31T10:05:00Z', from: { id: 2, name: 'Anna' }, text: 'Shipping today?', reply_to: 10 },
-    { id: 10, date: '2026-10-31T10:00:00Z', from: { id: 1, name: 'Me' }, outgoing: true, text: 'Build is green', media: { type: 'photo' } },
+    { id: 11, date: '2026-10-31T10:05Z', from: 2, text: 'Shipping today?', reply_to: 10, reactions: { '👍': 3 } },
+    { id: 10, date: '2026-10-31T10:00Z', from: 1, outgoing: true, text: 'Build is green', media: 'photo' },
   ],
+  peers: { '1': { name: 'Me', type: 'user' }, '2': { name: 'Anna', username: 'anna', type: 'user' } },
   next_cursor: 'abc',
 }
 
@@ -52,15 +54,51 @@ test('history is drawn as chat messages, oldest first, on every surface and resu
       expect(texts).toContain('Shipping today?')
       expect(texts.some((t) => /🖼 Photo/.test(t))).toBe(true)
       expect(texts.some((t) => /↩ #10/.test(t))).toBe(true)
+      expect(texts).toContain('👍 3')
       await ui.unmount()
     }
+  }
+})
+
+test('results from before the peers map, with each sender inline, still draw', async ($) => {
+  const older = {
+    chat: { id: 42, name: 'Project X', type: 'supergroup' },
+    messages: [{ id: 11, date: '2026-10-31T10:05:00.000Z', from: { id: 2, name: 'Anna' }, text: 'Shipping today?', media: { type: 'photo', width: 800 }, reactions: [{ reaction: '🔥', count: 2 }] }],
+  }
+  const ui = await $.ui.mount({ ...result('get_history', JSON.stringify(older)), surface: 'desktop' } as never)
+  const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(texts).toContain('Anna')
+  expect(texts.some((t) => /🖼 Photo/.test(t))).toBe(true)
+  expect(texts).toContain('🔥 2')
+  await ui.unmount()
+})
+
+test("search across chats names each message's chat, and a channel's posts its channel", async ($) => {
+  const found = {
+    total: 2,
+    messages: [
+      { id: 7, chat: -100, date: '2026-10-31T10:05Z', text: 'Node 26 is out', media: { type: 'document', file_name: 'notes.pdf', file_size: 2048 } },
+      { id: 5, chat: 101, date: '2026-10-30T10:05Z', from: 101, text: 'The invoice is attached' },
+    ],
+    peers: { '-100': { name: 'Tech Digest', type: 'channel' }, '101': { name: 'Anna', type: 'user' } },
+  }
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...result('search_messages', JSON.stringify(found)), surface } as never)
+    const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+    expect(texts.some((t) => /2 of 2 messages/.test(t))).toBe(true)
+    expect(texts).toContain('Tech Digest')
+    expect(texts.some((t) => /in Tech Digest/.test(t))).toBe(true)
+    expect(texts.some((t) => /in Anna/.test(t))).toBe(true)
+    expect(texts.some((t) => /📄 File: notes.pdf · 2 KB/.test(t))).toBe(true)
+    await ui.unmount()
   }
 })
 
 test('chat list shows names, types, unread counts and the last message', async ($) => {
   const chats = {
     chats: [
-      { id: 1, name: 'Family', type: 'group', unread: 3, last_message: { id: 5, date: '2026-10-31T09:00:00Z', from: 'Mom', text: 'Dinner at 7' } },
+      { id: 1, name: 'Family', type: 'group', unread: 3, last_message: { date: '2026-10-31T09:00Z', from: 'Mom', text: 'Dinner at 7' } },
+      { id: 3, name: 'Anna', type: 'user', last_message: { date: '2026-10-31T08:00Z', outgoing: true, text: 'See you' } },
       { id: 2, name: 'Saved Messages', type: 'user' },
     ],
   }
@@ -70,6 +108,7 @@ test('chat list shows names, types, unread counts and the last message', async (
     expect(texts).toContain('Family')
     expect(texts).toContain('● 3 unread')
     expect(texts.some((t) => /Mom: Dinner at 7/.test(t))).toBe(true)
+    expect(texts.some((t) => /You: See you/.test(t))).toBe(true)
     await ui.unmount()
   }
 })

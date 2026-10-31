@@ -176,7 +176,7 @@ describe('tool registration', () => {
 
   function registered(level: 'read-only' | 'read-write' | 'full'): Registered[] {
     const tools: Registered[] = []
-    const server = { registerTool: (name: string, config: Registered['config']) => tools.push({ name, config }) }
+    const server = { registerTool: (name: string, config: Registered['config']) => tools.push({ name, config }), server: { setRequestHandler: () => {} } }
     const ctx = { tg: {}, config: { accessLevel: level, allowedChats: [] }, server } as unknown as ToolContext
     registerTools(ctx, all)
     return tools

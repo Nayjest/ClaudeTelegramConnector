@@ -1,6 +1,6 @@
 ---
 name: draft-reply
-description: Compose a reply to a Telegram chat or message and save it as a draft in that chat with set_draft, for the user to review and send themselves - never sends. Use when the user asks to draft, prepare, write or suggest a Telegram reply or message ("draft a reply to Maria saying I'll be late", "help me answer the last message in the team group", "prepare a response to Alex's question").
+description: Compose a reply to a Telegram chat or message and save it as a draft in that chat with set_draft, for the user to review and send themselves - never sends. Use when the user asks to draft, prepare, write or suggest a Telegram reply or message ("draft a reply to Maria saying I'll be late", "help me answer the last message in the team group").
 ---
 
 # Draft a Telegram reply
@@ -10,7 +10,7 @@ This skill saves drafts only. It never calls `send_message`, `send_file`, `forwa
 ## Steps
 
 1. **Find the chat.** Resolve the name with `list_dialogs` or `list_contacts` and use the chat's `id` or @username. If more than one chat matches, ask which one; never guess the recipient.
-2. **Read the context.** Call `get_history` with that `chat` and `limit: 20` to see what is being answered and the tone of the chat. If the user means a specific message, find its id there (or with `search_messages`) and fetch it with `get_messages` if needed.
+2. **Read the context.** Call `get_history` with that `chat` and `limit: 20` (the default) to see what is being answered and the tone of the chat. If the user means a specific message, find its id there (or with `search_messages`) and fetch it with `get_messages` if needed.
 3. **Write the draft** from what the user wants to say:
    - in the chat's language and tone, and in the user's voice, as their own message (no "As an AI", no signature);
    - short, the way people write in Telegram, at most 4096 characters;

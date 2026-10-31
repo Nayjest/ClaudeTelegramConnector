@@ -131,6 +131,7 @@ function serverContext(level: 'read-only' | 'read-write' | 'full') {
       tools.push(tool)
       return { remove: () => (tool.removed = true) }
     },
+    server: { setRequestHandler: () => {} },
   }
   const config = { ...loadConfig(), accessLevel: level }
   const ctx = { tg: { config }, config, server } as unknown as ToolContext

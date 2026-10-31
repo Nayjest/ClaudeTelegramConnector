@@ -10,19 +10,17 @@ import { html } from '@mtcute/html-parser'
 import { md } from '@mtcute/markdown-parser'
 import { z } from 'zod'
 
-import { formatMessage } from '../format.ts'
-import { chatArg, defineTool, parseChat } from './registry.ts'
-import type { ToolContext } from './registry.ts'
+import { compact, peerRef, sentMessage } from '../format.ts'
+import { chatArg, defineTool, msgId, msgIds, parseChat } from './registry.ts'
 
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const
 
-const CONFIRM =
-  'Acts as the user: everyone in the chat sees it. Only when the user asked for this, with the recipient and content confirmed.'
+const CONFIRM = "Sent as the user, seen by everyone in the chat: only on the user's request, with recipient and content confirmed."
 
 const formatArg = z
   .enum(['plain', 'markdown', 'html'])
   .default('plain')
-  .describe('How to read the text: plain, Telegram markdown (**bold**, __italic__, `code`, [link](url)) or HTML.')
+  .describe('markdown: **bold**, __italic__, `code`, [link](url).')
 
 function parseText(text: string, format: 'plain' | 'markdown' | 'html'): InputText {
   if (format === 'markdown') return md(text)
@@ -38,25 +36,26 @@ function scheduleDate(iso: string | undefined): Date | undefined {
   return date
 }
 
-function sent(ctx: ToolContext, msg: Parameters<typeof formatMessage>[0]) {
-  return { sent: true, message: formatMessage(msg, ctx.config, true) }
+// The text Claude just wrote is not echoed back: the id, time and chat say it went where it should.
+function sent(msg: Parameters<typeof sentMessage>[0]) {
+  return { sent: true, message: sentMessage(msg) }
 }
 
 export const writeTools = [
   defineTool({
     name: 'send_message',
     title: 'Send message',
-    description: `Send a text message from the user's account to a chat, optionally as a reply, into a forum topic, silently or scheduled. ${CONFIRM}`,
+    description: `Send a text message to a chat, optionally as a reply, in a forum topic, silently or scheduled. ${CONFIRM}`,
     tier: 'read-write',
     annotations: WRITE,
     input: {
       chat: chatArg,
       text: z.string().min(1).max(4096),
       format: formatArg,
-      reply_to: z.number().int().positive().optional().describe('Message id to reply to.'),
-      thread_id: z.number().int().positive().optional().describe('Forum topic to post in.'),
-      silent: z.boolean().default(false).describe('Send without a notification sound.'),
-      schedule_at: z.string().optional().describe('Send later at this ISO 8601 date-time instead of now.'),
+      reply_to: msgId.optional(),
+      thread_id: msgId.optional().describe('Forum topic.'),
+      silent: z.boolean().optional().describe('No notification sound.'),
+      schedule_at: z.string().optional().describe('Send at this ISO 8601 time instead of now.'),
       link_preview: z.boolean().default(true),
     },
     targets: (a) => [a.chat],
@@ -70,25 +69,25 @@ export const writeTools = [
         schedule: scheduleDate(a.schedule_at),
         disableWebPreview: !a.link_preview,
       })
-      return sent(ctx, msg)
+      return sent(msg)
     },
   }),
 
   defineTool({
     name: 'send_file',
     title: 'Send file',
-    description: `Send a file from this computer (photo, video, document, audio) to a chat, with an optional caption. Only send files the user explicitly named. ${CONFIRM}`,
+    description: `Send a file from this computer (photo, video, document, audio) to a chat, with an optional caption. Only files the user named. ${CONFIRM}`,
     tier: 'read-write',
     annotations: WRITE,
     input: {
       chat: chatArg,
-      path: z.string().min(1).describe('Absolute path of the file to send.'),
+      path: z.string().min(1).describe('Absolute path.'),
       caption: z.string().max(4096).optional(),
       format: formatArg,
-      send_as: z.enum(['auto', 'document', 'photo']).default('auto').describe('document keeps the original file without compression.'),
-      reply_to: z.number().int().positive().optional(),
-      thread_id: z.number().int().positive().optional(),
-      silent: z.boolean().default(false),
+      send_as: z.enum(['auto', 'document', 'photo']).default('auto').describe('document: uncompressed.'),
+      reply_to: msgId.optional(),
+      thread_id: msgId.optional(),
+      silent: z.boolean().optional(),
     },
     targets: (a) => [a.chat],
     async run(ctx, a) {
@@ -104,22 +103,22 @@ export const writeTools = [
         threadId: a.thread_id,
         silent: a.silent,
       })
-      return sent(ctx, msg)
+      return sent(msg)
     },
   }),
 
   defineTool({
     name: 'edit_message',
     title: 'Edit message',
-    description: `Change the text of a message the user sent earlier. ${CONFIRM}`,
+    description: `Change the text of a message the user sent. ${CONFIRM}`,
     tier: 'read-write',
     annotations: { ...WRITE, idempotentHint: true },
-    input: { chat: chatArg, message_id: z.number().int().positive(), text: z.string().min(1).max(4096), format: formatArg },
+    input: { chat: chatArg, message_id: msgId, text: z.string().min(1).max(4096), format: formatArg },
     targets: (a) => [a.chat],
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       const msg = await client.editMessage({ chatId: parseChat(a.chat), message: a.message_id, text: parseText(a.text, a.format) })
-      return { edited: true, message: formatMessage(msg, ctx.config) }
+      return { edited: true, message: sentMessage(msg) }
     },
   }),
 
@@ -131,10 +130,10 @@ export const writeTools = [
     annotations: WRITE,
     input: {
       from_chat: chatArg,
-      message_ids: z.array(z.number().int().positive()).min(1).max(20),
+      message_ids: msgIds(20),
       to_chat: chatArg,
-      hide_author: z.boolean().default(false).describe('Send as a copy without the "Forwarded from" header.'),
-      silent: z.boolean().default(false),
+      hide_author: z.boolean().optional().describe('As a copy, without "Forwarded from".'),
+      silent: z.boolean().optional(),
     },
     targets: (a) => [a.to_chat],
     async run(ctx, a) {
@@ -147,20 +146,20 @@ export const writeTools = [
         noAuthor: a.hide_author,
         silent: a.silent,
       })
-      return { forwarded: msgs.length, messages: msgs.map((m) => formatMessage(m, ctx.config)) }
+      return compact({ forwarded: msgs.length, chat: peerRef(msgs[0]?.chat), message_ids: msgs.map((m) => m.id) })
     },
   }),
 
   defineTool({
     name: 'react',
     title: 'React to message',
-    description: 'Set the user\'s reaction (an emoji such as 👍 ❤️ 🔥) on a message, or remove it. Visible to the chat.',
+    description: "Set the user's reaction (an emoji such as 👍 ❤️ 🔥) on a message, or remove it. Visible to the chat.",
     tier: 'read-write',
     annotations: { ...WRITE, idempotentHint: true },
     input: {
       chat: chatArg,
-      message_id: z.number().int().positive(),
-      emoji: z.string().max(16).optional().describe('Reaction emoji. Omit to remove the user\'s reaction.'),
+      message_id: msgId,
+      emoji: z.string().max(16).optional().describe('Omit to remove.'),
     },
     targets: (a) => [a.chat],
     async run(ctx, a) {
@@ -173,10 +172,10 @@ export const writeTools = [
   defineTool({
     name: 'mark_read',
     title: 'Mark chat as read',
-    description: 'Mark messages in a chat as read, up to max_id or all of them. Senders see read receipts, so use when the user asks.',
+    description: 'Mark a chat read, up to max_id or all of it. Senders see read receipts: only when the user asks.',
     tier: 'read-write',
     annotations: { ...WRITE, idempotentHint: true },
-    input: { chat: chatArg, max_id: z.number().int().positive().optional() },
+    input: { chat: chatArg, max_id: msgId.optional() },
     targets: (a) => [a.chat],
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
@@ -188,10 +187,10 @@ export const writeTools = [
   defineTool({
     name: 'set_draft',
     title: 'Save draft',
-    description: 'Save a draft message in a chat without sending it, so the user can review and send it from any Telegram app. Empty text clears the draft. Prefer this when the user wants to check a message before it goes out.',
+    description: "Save a draft in a chat's input field, not sent, for the user to review and send from any Telegram app. Empty text clears it. The safe way to prepare a message.",
     tier: 'read-write',
     annotations: { ...WRITE, idempotentHint: true },
-    input: { chat: chatArg, text: z.string().max(4096), reply_to: z.number().int().positive().optional() },
+    input: { chat: chatArg, text: z.string().max(4096), reply_to: msgId.optional() },
     targets: (a) => [a.chat],
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
@@ -211,9 +210,9 @@ export const writeTools = [
     annotations: { ...WRITE, idempotentHint: true },
     input: {
       chat: chatArg,
-      message_id: z.number().int().positive(),
-      unpin: z.boolean().default(false),
-      notify: z.boolean().default(false).describe('Notify members about the pinned message.'),
+      message_id: msgId,
+      unpin: z.boolean().optional(),
+      notify: z.boolean().optional().describe('Notify members.'),
     },
     targets: (a) => [a.chat],
     async run(ctx, a) {
@@ -228,7 +227,7 @@ export const writeTools = [
   defineTool({
     name: 'archive_chat',
     title: 'Archive or unarchive chat',
-    description: 'Move a chat to the archive, or back to the main chat list. Only changes the user\'s own chat list.',
+    description: "Move a chat to the archive, or back. Only changes the user's own chat list.",
     tier: 'read-write',
     annotations: { ...WRITE, idempotentHint: true, openWorldHint: false },
     input: { chat: chatArg, archived: z.boolean().default(true) },
@@ -243,12 +242,12 @@ export const writeTools = [
   defineTool({
     name: 'mute_chat',
     title: 'Mute or unmute chat',
-    description: 'Mute notifications for a chat (for some hours or forever), or unmute it. Only affects the user\'s own notifications.',
+    description: "Mute a chat's notifications for some hours or forever, or unmute it. Only affects the user's own notifications.",
     tier: 'read-write',
     annotations: { ...WRITE, idempotentHint: true, openWorldHint: false },
     input: {
       chat: chatArg,
-      mute_hours: z.number().min(0).optional().describe('0 unmutes; omit to mute forever.'),
+      mute_hours: z.number().min(0).optional().describe('0 unmutes; omit for forever.'),
     },
     async run(ctx, a) {
       const client = await ctx.tg.authorized()

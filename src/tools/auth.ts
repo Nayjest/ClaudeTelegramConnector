@@ -11,7 +11,7 @@ import type { FormSchema } from '../auth/in-session.ts'
 import { LoginServer } from '../auth/login-server.ts'
 import { openInBrowser } from '../auth/open-browser.ts'
 import type { PaneReply } from '../auth/pane-channel.ts'
-import { formatUser } from '../format.ts'
+import { compact } from '../format.ts'
 import type { LogoutResult } from '../telegram/client.ts'
 import { unreadSummary } from '../telegram/summary.ts'
 import { defineTool, explainError } from './registry.ts'
@@ -24,7 +24,7 @@ async function accountSummary(ctx: ToolContext) {
   const me = await ctx.tg.me()
   return {
     logged_in: true,
-    account: formatUser(me),
+    account: compact({ id: me.id, name: me.displayName, username: me.username ?? undefined }),
     access_level: ctx.config.accessLevel,
     settings_file: ctx.config.settingsFile,
     test_servers: ctx.config.testServers || undefined,
@@ -276,18 +276,17 @@ export const authTools = [
   defineTool({
     name: 'status',
     title: 'Telegram connection status',
-    description:
-      'Check whether a Telegram account is logged in, which account it is, the access level, and where the plugin settings.json is. With wait_seconds, first waits for a login started with the `login` tool to finish.',
+    description: 'Whether a Telegram account is logged in and which, the access level and the settings.json path. wait_seconds first waits for a login started by `login`.',
     tier: 'always',
     annotations: { readOnlyHint: true, openWorldHint: true },
     input: {
-      wait_seconds: z.number().int().min(0).max(120).default(0).describe('Wait up to this long for a pending browser login to finish.'),
+      wait_seconds: z.number().int().min(0).max(120).optional(),
     },
     async run(ctx, { wait_seconds }) {
-      if (wait_seconds > 0 && loginServer?.active) {
+      if (wait_seconds && loginServer?.active) {
         await Promise.race([loginServer.done, new Promise((r) => setTimeout(r, wait_seconds * 1000))])
       }
-      if (await ctx.tg.self()) return { ...(await accountSummary(ctx)), app: appInfo(ctx) }
+      if (await ctx.tg.self()) return accountSummary(ctx)
       return {
         logged_in: false,
         app: appInfo(ctx),
@@ -301,11 +300,11 @@ export const authTools = [
     name: 'login',
     title: 'Log in to Telegram',
     description:
-      'Log in to the user\'s Telegram account. Opens a one-time login page on this computer, through the app\'s "open link" dialog or the default browser. The user scans a QR code with Telegram on their phone, or uses their phone number there. Waits for the login and returns the account. Never ask the user to type a phone number, code or password into the chat.',
+      "Log in to the user's Telegram account: they scan a QR code with Telegram on their phone, in the login pane or on a local page this opens. Returns the account once done. Never ask for a phone number, code or password in the chat.",
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     input: {
-      pane: z.boolean().optional().describe("Set by the plugin's login pane in Claude Code. Do not set it yourself."),
+      pane: z.boolean().optional().describe('Set only by the login pane.'),
     },
     async run(ctx, { pane }) {
       if (await ctx.tg.self()) return { ...(await accountSummary(ctx)), note: 'Already logged in.' }
@@ -359,8 +358,7 @@ export const authTools = [
   defineTool({
     name: 'login_pane',
     title: 'Telegram login pane (internal)',
-    description:
-      "Internal: called only by this plugin's login pane in Claude Code to show the QR code and pass on what the user types there. Never call it yourself; use `login`.",
+    description: "Internal to this plugin's login pane, which shows the QR code through it. Never call it; use `login`.",
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     input: {
@@ -374,7 +372,7 @@ export const authTools = [
     name: 'logout',
     title: 'Log out of Telegram',
     description:
-      "Log the connected account out and disconnect this plugin: ends the session on Telegram's side (it disappears from Settings → Devices) and removes the session from this computer, even when Telegram can't be reached. Returns what happened on each side; pass the summary on to the user. Only when the user asks to log out or disconnect.",
+      "Log out and disconnect: ends the session on Telegram's side (gone from Settings → Devices) and removes it from this computer. Pass the summary on. Only when the user asks to log out or disconnect.",
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     input: {},
