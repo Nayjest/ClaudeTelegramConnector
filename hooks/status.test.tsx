@@ -1,5 +1,5 @@
 // Tests for the at-a-glance status (claude plugin test .). A fake pane channel
-// stands in for the plugin's server and answers /summary.
+// stands in for the plugin's server and answers /dashboard.
 
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
@@ -13,7 +13,7 @@ const BAND = {
   props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const
 
-type Summary = { logged_in: boolean; account?: string; unread_messages?: number; unread_chats?: number }
+type Summary = { logged_in: boolean; account?: string; unread_messages?: number; unread_chats?: number; unread_mentions?: number }
 
 const LOGGED_IN: Summary = { logged_in: true, account: '@tester', unread_messages: 12, unread_chats: 3 }
 
@@ -23,6 +23,7 @@ const LOGGED_IN: Summary = { logged_in: true, account: '@tester', unread_message
  */
 function session(on: On, answer: () => Summary = () => LOGGED_IN, store: Record<string, unknown> = {}) {
   const paths: string[] = []
+  const bodies: Record<string, unknown>[] = []
   const lines: (string | undefined)[] = []
   const toasts: string[] = []
   const clock = mock.clock(on)
@@ -37,7 +38,8 @@ function session(on: On, answer: () => Summary = () => LOGGED_IN, store: Record<
   on('http.fetch', (_, e) => {
     const path = new URL(e.url).pathname
     paths.push(path)
-    const text = path === '/summary' ? JSON.stringify(answer()) : '{}'
+    bodies.push(JSON.parse(e.init?.body ?? '{}') as Record<string, unknown>)
+    const text = path === '/dashboard' ? JSON.stringify(answer()) : '{}'
     return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ isError: false, text }) } } as never
   })
   on('mcp.connect', () => ({ value: { isConnected: true, server: 'plugin:unofficial-telegram-client:telegram' } }) as never)
@@ -46,7 +48,11 @@ function session(on: On, answer: () => Summary = () => LOGGED_IN, store: Record<
   })
   on('command.register', (_, e) => ({ value: { command: e.name } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
-  on('ui.open', () => ({ value: { isPlaced: true } }) as never)
+  const opened: string[] = []
+  on('ui.open', (_, e) => {
+    opened.push(e.id)
+    return { value: { isPlaced: true } } as never
+  })
   on('ui.close', () => ({ value: undefined }) as never)
   on('ui.status', (_, e) => {
     lines.push(e.text)
@@ -60,7 +66,7 @@ function session(on: On, answer: () => Summary = () => LOGGED_IN, store: Record<
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
   })
-  return { paths, clock, lines, toasts, store }
+  return { paths, bodies, clock, lines, toasts, store, opened }
 }
 
 /** Starts the session, and lets the first look at the server run. */
@@ -150,16 +156,16 @@ test("after Claude's calls to the plugin's tools the count is asked for again", 
   const { clock, paths } = session(on)
   on('tool.call', () => ({ result: {} }))
   await start($, clock)
-  const before = paths.filter((p) => p === '/summary').length
+  const before = paths.filter((p) => p === '/dashboard').length
 
   await $.tool.call({ tool: 'mcp__plugin_unofficial-telegram-client_telegram__mark_read', tool_use_id: 't1', chat: '@a' } as never)
   await clock.advance(1_000)
-  expect(paths.filter((p) => p === '/summary').length).toBe(before + 1)
+  expect(paths.filter((p) => p === '/dashboard').length).toBe(before + 1)
 
   // Other tools change no Telegram chat.
   await $.tool.call({ tool: 'Bash', tool_use_id: 't2', command: 'ls' } as never)
   await clock.advance(1_000)
-  expect(paths.filter((p) => p === '/summary').length).toBe(before + 1)
+  expect(paths.filter((p) => p === '/dashboard').length).toBe(before + 1)
 })
 
 test('while a survey holds the band, or the server is unreachable, the band draws nothing of its own', async ($, on) => {
@@ -179,4 +185,51 @@ test('while a survey holds the band, or the server is unreachable, the band draw
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   expect((await band.find({ type: 'Text' }))?.text).toBe('engine')
   await band.unmount()
+})
+
+test('mentions show as a badge, and the line also names them as the status line', async ($, on) => {
+  const { clock, lines } = session(on, () => ({ ...LOGGED_IN, unread_mentions: 2 }), { glance: 'line' })
+  await start($, clock)
+  expect(lines.at(-1)).toBe('Telegram · @tester · 12 unread in 3 chats · 2 mentions')
+})
+
+test('the band draws a mentions badge, on the desktop as a picture and on the terminal as text', async ($, on) => {
+  const { clock } = session(on, () => ({ ...LOGGED_IN, unread_mentions: 2 }))
+  await start($, clock)
+
+  const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect(await desktop.find({ type: 'Svg' })).toBeTruthy()
+  await desktop.unmount()
+  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' } as never)
+  expect(await terminal.find({ type: 'Text', text: '@2' })).toBeTruthy()
+  await terminal.unmount()
+})
+
+test('the band opens the dashboard and refreshes the count on request', async ($, on) => {
+  const { clock, paths, bodies, opened } = session(on)
+  await start($, clock)
+
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  await band.press({ key: 'tg-open' })
+  expect(opened).toEqual(['telegram'])
+
+  const before = paths.length
+  await band.press({ key: 'tg-refresh' })
+  expect(paths.length).toBe(before + 1)
+  expect(bodies.at(-1)).toEqual({ refresh: true })
+  await band.unmount()
+})
+
+test('hotkeys are given on the terminal, where they are typed, and not on the desktop', async ($, on) => {
+  const { clock } = session(on)
+  await start($, clock)
+
+  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' } as never)
+  expect((await terminal.find({ type: 'Button', key: 'tg-catch-up' }))?.props.hotkey).toBe('c')
+  expect((await terminal.find({ type: 'Button', key: 'tg-open' }))?.props.label).toBe('Open')
+  await terminal.unmount()
+  const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect((await desktop.find({ type: 'Button', key: 'tg-catch-up' }))?.props.hotkey).toBe(undefined)
+  expect((await desktop.find({ type: 'Button', key: 'tg-open' }))?.props.label).toBe('☰')
+  await desktop.unmount()
 })

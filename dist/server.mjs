@@ -108764,6 +108764,7 @@ __name(compact, "compact");
 // src/telegram/summary.ts
 var FETCH_INTERVAL_MS = 6e4;
 var AFTER_ACTIVITY_MS = 2e4;
+var FORCED_MS = 1e4;
 var CHATS = 100;
 var UnreadSummary = class {
   static {
@@ -108778,6 +108779,7 @@ var UnreadSummary = class {
   #stale = false;
   #lastError = "";
   #fetching = null;
+  #forced = false;
   constructor(tg, now = Date.now) {
     this.#tg = tg;
     this.#now = now;
@@ -108785,6 +108787,32 @@ var UnreadSummary = class {
   /** A tool call ran: ask Telegram again sooner than the minute. */
   markStale() {
     this.#stale = true;
+  }
+  /** A chat the dashboard marked as read: it leaves the list and the counts at once. */
+  markRead(chatId) {
+    const last = this.#last;
+    const chat = last?.chats.find((c) => c.id === chatId);
+    if (!last || !chat) return;
+    const { unread_mentions, ...v } = last.value;
+    const mentions = (unread_mentions ?? 0) - (chat.mentions ?? 0);
+    last.chats = last.chats.filter((c) => c !== chat);
+    last.value = {
+      ...v,
+      unread_messages: Math.max(0, (v.unread_messages ?? 0) - chat.unread),
+      unread_chats: Math.max(0, (v.unread_chats ?? 0) - 1),
+      ...mentions > 0 ? { unread_mentions: mentions } : {}
+    };
+  }
+  /** Whether the dashboard lists the chat as marked unread by hand. */
+  isMarkedUnread(chatId) {
+    return Boolean(this.#last?.chats.find((c) => c.id === chatId)?.marked);
+  }
+  /** The summary with the unread chats the dashboard lists; `force` asks again unless it just did. */
+  async dashboard(force = false) {
+    if (force && this.#now() - this.#lastAttempt >= FORCED_MS) this.#forced = true;
+    const value = await this.get();
+    const last = this.#last;
+    return value.logged_in && last && last.value.account === value.account ? { ...value, chats: last.chats } : value;
   }
   /** The cached summary, refreshed when it is due. Never throws for what Telegram answers. */
   async get() {
@@ -108794,7 +108822,7 @@ var UnreadSummary = class {
     const last = this.#last?.userId === self.userId ? this.#last.value : null;
     const now = this.#now();
     const age = now - this.#lastAttempt;
-    const due = !last || age >= FETCH_INTERVAL_MS || this.#stale && age >= AFTER_ACTIVITY_MS;
+    const due = !last || this.#forced || age >= FETCH_INTERVAL_MS || this.#stale && age >= AFTER_ACTIVITY_MS;
     if (this.#fetching) return this.#fetching;
     if (!due || now < this.#notBefore) return last ?? this.#failed(self.userId, this.#lastError);
     this.#fetching = this.#fetch(self.userId).catch((e) => {
@@ -108813,6 +108841,7 @@ var UnreadSummary = class {
   async #fetch(userId) {
     this.#lastAttempt = this.#now();
     this.#stale = false;
+    this.#forced = false;
     const client = await this.#tg.authorized();
     if (this.#account?.userId !== userId) {
       const me = await client.getMe();
@@ -108820,11 +108849,16 @@ var UnreadSummary = class {
     }
     let messages2 = 0;
     let chats = 0;
+    let mentions = 0;
+    const previews = [];
+    const now = new Date(this.#lastAttempt);
     for await (const d of client.iterDialogs({ archived: "exclude", limit: CHATS })) {
       if (d.isMuted) continue;
       if (d.unreadCount > 0 || d.isManuallyUnread) {
         chats++;
         messages2 += d.unreadCount;
+        mentions += d.unreadMentionsCount ?? 0;
+        if (previews.length < DASHBOARD_CHATS && d.peer) previews.push(chatPreview(d, now));
       }
     }
     const value = {
@@ -108832,9 +108866,10 @@ var UnreadSummary = class {
       account: this.#account.name,
       unread_messages: messages2,
       unread_chats: chats,
+      ...mentions > 0 ? { unread_mentions: mentions } : {},
       checked_at: new Date(this.#lastAttempt).toISOString()
     };
-    this.#last = { userId, value };
+    this.#last = { userId, value, chats: previews };
     return value;
   }
 };
@@ -108988,6 +109023,62 @@ __name(explainError, "explainError");
 var chatArg = external_exports.string().min(1).describe('Chat, user or channel: "@username", a t.me link, a numeric id from previous results, or "me" for Saved Messages.');
 var limitArg = /* @__PURE__ */ __name((max3, dflt) => external_exports.number().int().min(1).max(max3).default(dflt).describe(`How many items to return (1-${max3}).`), "limitArg");
 var cursorArg = external_exports.string().optional().describe("Pagination cursor: the next_cursor value from a previous result.");
+
+// src/telegram/dashboard.ts
+var DASHBOARD_CHATS = 8;
+var PREVIEW_LENGTH = 90;
+function whenLabel(date5, now = /* @__PURE__ */ new Date()) {
+  const day = /* @__PURE__ */ __name((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), "day");
+  const days = Math.round((day(now) - day(date5)) / 864e5);
+  const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
+  if (days <= 0) return `${pad(date5.getHours())}:${pad(date5.getMinutes())}`;
+  if (days < 7) return WEEKDAYS[date5.getDay()];
+  const dayMonth = `${date5.getDate()} ${MONTHS[date5.getMonth()]}`;
+  return date5.getFullYear() === now.getFullYear() ? dayMonth : `${dayMonth} ${date5.getFullYear()}`;
+}
+__name(whenLabel, "whenLabel");
+var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function previewText(m3) {
+  const text = m3.text ? m3.text.replace(/\s+/g, " ").trim() : "";
+  const what = m3.media ? capitalize(m3.media.type.replace(/_/g, " ")) : m3.action ? capitalize(m3.action.type.replace(/_/g, " ")) : "";
+  const line = text && what ? `${what}, ${text}` : text || what;
+  return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 1)}…` : line;
+}
+__name(previewText, "previewText");
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+__name(capitalize, "capitalize");
+function chatPreview(d, now = /* @__PURE__ */ new Date()) {
+  const peer = d.peer;
+  const type2 = peer.type === "user" ? peer.isBot ? "bot" : "user" : peer.chatType === "channel" ? "channel" : "group";
+  const m3 = d.lastMessage;
+  const preview = { id: peer.id, title: peer.displayName, type: type2, unread: d.unreadCount };
+  if (peer.username) preview.username = peer.username;
+  if (d.unreadMentionsCount > 0) preview.mentions = d.unreadMentionsCount;
+  if (d.isPinned) preview.pinned = true;
+  if (d.isManuallyUnread && d.unreadCount === 0) preview.marked = true;
+  if (m3) {
+    const from = m3.isOutgoing ? "You" : type2 === "group" && m3.sender ? m3.sender.displayName : void 0;
+    preview.last = { text: previewText(m3), when: whenLabel(m3.date, now) };
+    if (from) preview.last.from = from;
+  }
+  return preview;
+}
+__name(chatPreview, "chatPreview");
+async function markChatRead(ctx, chat) {
+  if (typeof chat !== "number" || !Number.isSafeInteger(chat)) throw new Error("chat must be a numeric chat id");
+  const client = await ctx.tg.authorized();
+  await client.readHistory(parseChat(String(chat)), { clearMentions: true });
+  if (unreadSummary(ctx.tg).isMarkedUnread(chat)) {
+    const peer = await client.resolvePeer(chat);
+    await client.call({ _: "messages.markDialogUnread", peer: { _: "inputDialogPeer", peer }, unread: false });
+  }
+  unreadSummary(ctx.tg).markRead(chat);
+  return { marked_read: true };
+}
+__name(markChatRead, "markChatRead");
 
 // src/tools/settings.ts
 function settingsView(ctx) {
@@ -109228,6 +109319,10 @@ async function paneRequest(ctx, path, body) {
     run = /* @__PURE__ */ __name(async () => set2 === void 0 ? settingsView(ctx) : saveSettingsChange(ctx, set2), "run");
   } else if (path === "/summary") {
     run = /* @__PURE__ */ __name(() => unreadSummary(ctx.tg).get(), "run");
+  } else if (path === "/dashboard") {
+    run = /* @__PURE__ */ __name(() => unreadSummary(ctx.tg).dashboard(body.refresh === true), "run");
+  } else if (path === "/mark_read") {
+    run = /* @__PURE__ */ __name(() => markChatRead(ctx, body.chat), "run");
   } else {
     return null;
   }

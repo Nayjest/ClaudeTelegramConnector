@@ -13,6 +13,7 @@ import { openInBrowser } from '../auth/open-browser.ts'
 import type { PaneReply } from '../auth/pane-channel.ts'
 import { formatUser } from '../format.ts'
 import type { LogoutResult } from '../telegram/client.ts'
+import { markChatRead } from '../telegram/dashboard.ts'
 import { unreadSummary } from '../telegram/summary.ts'
 import { defineTool, explainError } from './registry.ts'
 import type { ToolContext } from './registry.ts'
@@ -261,6 +262,10 @@ export async function paneRequest(ctx: ToolContext, path: string, body: Record<s
     run = async () => (set === undefined ? settingsView(ctx) : saveSettingsChange(ctx, set))
   } else if (path === '/summary') {
     run = () => unreadSummary(ctx.tg).get()
+  } else if (path === '/dashboard') {
+    run = () => unreadSummary(ctx.tg).dashboard(body.refresh === true)
+  } else if (path === '/mark_read') {
+    run = () => markChatRead(ctx, body.chat)
   } else {
     return null
   }

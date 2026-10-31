@@ -14,6 +14,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { LoginView } from '../types'
+import { brand, hint, placeholder } from './kit'
 import { callServer, canReachServer, refreshSummary } from './server'
 
 const PANE = 'telegram-login'
@@ -22,8 +23,8 @@ const LOGIN_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login'
 const PANE_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login_pane'
 const LOGOUT_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__logout'
 const POLL_MS = 1500
-// The commands whose rows carry the Telegram label: these two and /telegram-settings (settings-pane.tsx).
-const ROW_COMMANDS = ['telegram-login', 'telegram-logout', 'telegram-settings']
+// The commands whose rows carry the Telegram label: these two, and /telegram-dashboard and /telegram-settings (dashboard.tsx).
+const ROW_COMMANDS = ['telegram-login', 'telegram-logout', 'telegram-dashboard', 'telegram-settings']
 const PANE_TOOL_DENIED = 'login_pane is internal to the Telegram login pane. Call `login` instead.'
 
 // Change the tag when LoginView changes: it declines what an earlier version stored.
@@ -136,11 +137,10 @@ export const register: Register = (on) => {
       text = outcomes.get(rowAttempts.get(e.requestId)!) ?? text
     }
     const isFailure = e.props.isErrored || text.startsWith('Logout failed')
+    const ui = $.ui.resolve(e)
     return (
       <Box flexDirection="row" gap={1}>
-        <Text color={isFailure ? 'error' : 'claude'} weight="semibold">
-          Telegram
-        </Text>
+        {brand(ui, isFailure ? 'error' : 'accent')}
         <Text>{text}</Text>
       </Box>
     )
@@ -213,11 +213,11 @@ export const register: Register = (on) => {
           onSubmit={(value: string) => void step($, action, value)}
         />
       ) : (
-        <Text dimColor>Typing isn't available here. Ask Claude to log in to Telegram from the terminal or desktop app.</Text>
+        hint(ui, "Typing isn't available here. Log in from the terminal or the desktop app.")
       )
 
     const qrCode = () => {
-      if (!v?.qr) return <Text dimColor>Preparing the QR code…</Text>
+      if (!v?.qr) return hint(ui, 'Preparing the QR code…')
       // The terminal draws no SVG: it gets the code as half-block characters below.
       if (e.surface !== 'terminal' && 'Svg' in ui) return <ui.Svg source={v.qr.svg} alt="Telegram login QR code" width={240} height={240} />
       return (
@@ -234,14 +234,16 @@ export const register: Register = (on) => {
     let body
     switch (v?.stage) {
       case undefined:
-        body = <Text dimColor>Starting…</Text>
+        body = placeholder(ui, 'Starting…')
         break
       case 'qr':
         body = (
           <Box flexDirection="column" gap={1}>
-            <Text weight="semibold">Scan with Telegram on your phone</Text>
+            <Text size="heading" weight="semibold">
+              Scan with Telegram on your phone
+            </Text>
             {qrCode()}
-            <Text dimColor>Settings → Devices → Link Desktop Device. The code refreshes by itself.</Text>
+            {hint(ui, 'Settings → Devices → Link Desktop Device. The code refreshes by itself.')}
             <Button key="to-phone" label="Use phone number instead" variant="secondary" onPress={() => void step($, 'use_phone')} />
           </Box>
         )
@@ -249,7 +251,9 @@ export const register: Register = (on) => {
       case 'phone':
         body = (
           <Box flexDirection="column" gap={1}>
-            <Text weight="semibold">Log in with your phone number</Text>
+            <Text size="heading" weight="semibold">
+              Log in with your phone number
+            </Text>
             {field('phone', 'Phone', '+44 7700 900123', 'send code', 'phone')}
             <Button key="to-qr" label="Scan a QR code instead" variant="secondary" onPress={() => void step($, 'use_qr')} />
           </Box>
@@ -258,8 +262,10 @@ export const register: Register = (on) => {
       case 'code':
         body = (
           <Box flexDirection="column" gap={1}>
-            <Text weight="semibold">Enter the login code</Text>
-            <Text dimColor>Telegram sent it via {v.codeSentVia ?? 'Telegram'}.</Text>
+            <Text size="heading" weight="semibold">
+              Enter the login code
+            </Text>
+            {hint(ui, `Telegram sent it via ${v.codeSentVia ?? 'Telegram'}.`)}
             {field('code', 'Code', '12345', 'log in', 'code')}
           </Box>
         )
@@ -267,27 +273,36 @@ export const register: Register = (on) => {
       case 'password':
         body = (
           <Box flexDirection="column" gap={1}>
-            <Text weight="semibold">Two-step verification password</Text>
-            {v.passwordHint ? <Text dimColor>Hint: {v.passwordHint}</Text> : null}
+            <Text size="heading" weight="semibold">
+              Two-step verification password
+            </Text>
+            {v.passwordHint ? hint(ui, `Hint: ${v.passwordHint}`) : null}
             {field('password', 'Password', '', 'log in', 'password')}
-            <Text dimColor>The password shows as you type here; it goes only to Telegram.</Text>
+            {hint(ui, 'The password shows as you type here; it goes only to Telegram.')}
           </Box>
         )
         break
       case 'done':
-        body = <Text color="success">Logged in as {v.account ?? 'your account'}. This pane closes by itself.</Text>
+        body = (
+          <Box flexDirection="column" gap="xs">
+            <Text size="heading" weight="semibold" color="success">
+              Logged in
+            </Text>
+            <Text>{v.account ?? 'Your account'} is connected. This pane closes by itself.</Text>
+          </Box>
+        )
         break
       case 'expired':
-        body = <Text dimColor>The login has ended. Ask Claude to log in to Telegram again, or run /telegram-login.</Text>
+        body = placeholder(ui, 'The login has ended.', 'Run /telegram-login to try again.')
         break
     }
 
     return (
       <Box flexDirection="column" gap={1}>
         {body}
-        {busy ? <Text dimColor>Working…</Text> : null}
-        {v?.error ? <Text color="error">{v.error}</Text> : null}
-        <Text dimColor>Claude doesn't see what you enter here.</Text>
+        {busy ? hint(ui, 'Working…') : null}
+        {v?.error ? hint(ui, v.error, 'error') : null}
+        {hint(ui, "Claude doesn't see what you enter here.")}
       </Box>
     )
   })
