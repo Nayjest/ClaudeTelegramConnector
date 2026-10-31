@@ -1,10 +1,12 @@
-// At-a-glance status: "Telegram · @nayjest · 12 unread in 3 chats".
+// At-a-glance status: "Telegram · @nayjest · 12 unread in 3 chats  @2   Catch up  ☰  ↻  ×".
 //
-// By default a one-line band above the prompt (terminal and desktop), with
-// Catch up (submits a prompt asking Claude for a summary of the unread chats)
-// and Log in when logged out. It can be the status line instead (one plain
-// line; VS Code draws no band), or off: the band's Hide button and the
-// /telegram-settings pane switch it, remembered across sessions in $.store.
+// By default a one-line band above the prompt (terminal and desktop): the
+// account, the unread count and a mentions badge, then Catch up (submits a
+// prompt asking Claude for a summary of the unread chats), the dashboard,
+// refresh and hide; Log in instead while logged out. It can be the status
+// line instead (one plain line; VS Code draws no band), or off: the band's
+// hide button and the dashboard's Settings tab switch it, remembered across
+// sessions in $.store.
 //
 // "Unread" is the server's count (src/telegram/summary.ts): unread messages in
 // the 100 most recent chats of the main list, muted and archived chats left
@@ -15,27 +17,19 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Glance } from '../types'
+import { CATCH_UP, openDashboard } from './dashboard'
+import { badge, brand, hotkey, iconButton } from './kit'
 import { openLogin } from './login-pane'
-import { glanceText, refreshSummary, TOOL_PREFIX } from './server'
+import { refreshSummary, setGlance, TOOL_PREFIX, unreadText } from './server'
 
 // The same values hooks/server.ts declares (an atom is read in the file that declares it).
-const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-1' })
+const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-2' })
 const glance = atom({ plugin: 'unofficial-telegram-client', key: 'glance' } as const, 'band')
 
 const STORE_KEY = 'glance'
 const REFRESH_MS = 60_000
-export const CATCH_UP = 'Catch me up on my unread Telegram chats'
 // The mod's own calls to the server, which change no chat.
 const INTERNAL = new Set(['login_pane', 'status'])
-
-/** Switches where the line shows, and remembers it. */
-export async function setGlance($: EngineInterface, mode: Glance): Promise<void> {
-  await update($, glance, () => mode)
-  await $.store.set(STORE_KEY, mode).catch(() => {})
-  if (mode !== 'line') $.ui.status(undefined)
-  if (mode !== 'off') await refreshSummary($)
-}
 
 async function tick($: EngineInterface): Promise<void> {
   if ((await read($, glance)) === 'off') return
@@ -69,20 +63,38 @@ export const register: Register = (on) => {
     if (e.props.hasSurvey || e.props.view?.agentId) return next(e)
     const s = await read($, summary)
     if ((await read($, glance)) !== 'band' || !s) return next(e)
-    const { Box, Text, Button } = $.ui.resolve(e)
+    const ui = $.ui.resolve(e)
+    const { Box, Text, Button } = ui
     const hasUnread = Boolean(s.unreadMessages || s.unreadChats)
+    const mentions = s.isLoggedIn ? (s.unreadMentions ?? 0) : 0
+    const line = s.isLoggedIn ? [s.account ?? 'logged in', unreadText(s)].filter(Boolean).join(' · ') : 'not logged in'
+
     return (
-      <Box flexDirection="row" gap={1}>
-        <Text color="claude" weight="semibold">
-          Telegram
-        </Text>
-        <Text dimColor={!hasUnread && s.isLoggedIn} wrap="truncate">
-          · {glanceText(s)}
-        </Text>
+      <Box flexDirection="row" gap={1} alignItems="center">
+        <Box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} minWidth={0} alignItems="center">
+          <Box flexShrink={0}>{brand(ui)}</Box>
+          <Box flexShrink={1} minWidth={0}>
+            <Text dimColor={!hasUnread && s.isLoggedIn} wrap="truncate">
+              · {line}
+            </Text>
+          </Box>
+          {mentions > 0 ? <Box flexShrink={0}>{badge(ui, e.surface, `@${mentions}`)}</Box> : null}
+        </Box>
         {s.isLoggedIn && hasUnread ? (
-          <Button key="tg-catch-up" label="Catch up" variant="primary" onPress={() => void $.prompt.submit({ text: CATCH_UP })} />
+          <Button
+            key="tg-catch-up"
+            label="Catch up"
+            variant="primary"
+            hotkey={hotkey(e.surface, 'c')}
+            onPress={() => void $.prompt.submit({ text: CATCH_UP })}
+          />
         ) : null}
-        {s.isLoggedIn ? null : <Button key="tg-log-in" label="Log in" variant="primary" onPress={() => void openLogin($)} />}
+        {s.isLoggedIn ? null : <Button key="tg-log-in" label="Log in" variant="primary" hotkey={hotkey(e.surface, 'l')} onPress={() => void openLogin($)} />}
+        {iconButton(ui, e.surface, { key: 'tg-open', glyph: '☰', word: 'Open', hotkey: 'o', onPress: () => void openDashboard($) })}
+        {/* The count refreshes by itself each minute: a narrow terminal gives this button's room to the count. */}
+        {s.isLoggedIn && (e.surface !== 'terminal' || e.props.bodyColumns >= 100)
+          ? iconButton(ui, e.surface, { key: 'tg-refresh', glyph: '↻', word: 'Refresh', hotkey: 'r', onPress: () => void refreshSummary($, true) })
+          : null}
         <Button
           key="tg-hide"
           label="Hide"

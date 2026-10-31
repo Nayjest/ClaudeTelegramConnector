@@ -1,48 +1,50 @@
-// The /telegram-settings pane: the logged-in account, with Log in or Log out, and the
-// plugin's settings as a form.
+// The dashboard's Settings tab (hooks/dashboard.tsx draws it): the plugin's settings as a form, in
+// sections, with one Save for them all.
 //
 // The form edits the settings.json keys a person is likely to change: the
 // access level, the chats write tools may act on, the download folder, the
-// send limit and how much of a message's text Claude sees. Save sends the
-// change to the plugin's server over its pane channel (hooks/server.ts); the
-// server checks it with the same rules it loads the file by, writes the file
-// and applies it at once (src/tools/settings.ts). The mod never writes the
-// file itself. Settings an environment variable sets are shown, not offered.
+// send limit and how much of a message's text Claude sees. Each field checks
+// what was typed as the server will, and says what's wrong under it. Save (or
+// Enter in a field) sends the change to the plugin's server over its pane
+// channel (hooks/server.ts); the server checks it with the same rules it loads
+// the file by, writes the file and applies it at once (src/tools/settings.ts).
+// The mod never writes the file itself. Settings an environment variable sets
+// are shown, not offered.
 //
-// The pane also switches the at-a-glance line (hooks/status.tsx), which is
-// the mod's own setting and is saved at once.
+// The tab also switches the at-a-glance line (hooks/status.tsx), which is the
+// mod's own setting and applies at once.
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { ElementConstructor, EngineInterface, InputProps, RenderElement, RenderInput } from 'claude-code'
 
 import type { Glance, SettingsDraft, SettingsPane, SettingsValues, SettingsView } from '../types'
-import { logOut, openLogin } from './login-pane'
-import { callServer, glanceText, refreshSummary, unreadText } from './server'
-import { setGlance } from './status'
+import { caption, clip, hint, homePath, placeholder, segmented } from './kit'
+import { callServer, setGlance } from './server'
 
-const PANE = 'telegram-settings'
-const TITLE = 'Telegram'
-const OPEN_TEXT = 'Telegram settings are open in the pane.'
-const UNREACHABLE = "The Telegram plugin server can't be reached from here. Restart the session, or edit settings.json by hand."
+export const UNREACHABLE = "The Telegram plugin server can't be reached from here. Restart the session, or edit settings.json by hand."
 
-// Change the tag when SettingsPane changes: it declines what an earlier version stored.
-// The same values hooks/server.ts declares (an atom is read in the file that declares it).
-const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-1' })
+// The same value hooks/server.ts declares (an atom is read in the file that declares it).
 const glance = atom({ plugin: 'unofficial-telegram-client', key: 'glance' } as const, 'band')
+// Change the tag when SettingsPane changes: it declines what an earlier version stored.
+const pane = atom({ plugin: 'unofficial-telegram-client', key: 'settings' } as const, null, { shape: 'settings-2' })
 
-const pane = atom({ plugin: 'unofficial-telegram-client', key: 'settings' } as const, null, { shape: 'settings-1' })
-
-const LEVELS: Record<string, string> = {
-  'read-only': 'Read only: read and search chats',
-  'read-write': 'Read and write: also send, edit, react, mark as read',
-  full: 'Full: also delete, leave, block, create groups',
+export const LEVELS: Record<string, { label: string; detail: string }> = {
+  'read-only': { label: 'Read only', detail: "Claude can read and search your chats. It can't send or change anything." },
+  'read-write': { label: 'Read & write', detail: 'Claude can also send, edit and forward messages, react, save drafts and mark chats as read.' },
+  full: { label: 'Full', detail: 'Claude can also delete messages, leave chats, block people and create groups.' },
 }
 
-const GLANCE: { value: Glance; label: string }[] = [
-  { value: 'band', label: 'Band above the prompt' },
-  { value: 'line', label: 'Status line' },
-  { value: 'off', label: 'Off' },
+const GLANCE: { value: Glance; label: string; detail: string }[] = [
+  { value: 'band', label: 'Band', detail: 'The unread count above the prompt, with Catch up.' },
+  { value: 'line', label: 'Status line', detail: 'The unread count in the status line under the prompt.' },
+  { value: 'off', label: 'Off', detail: 'Nothing shows, and Telegram is not asked.' },
 ]
+
+const CHAT_REF = [/^@?[A-Za-z][A-Za-z0-9_]{3,31}$/, /^(?:https?:\/\/)?(?:t|telegram)\.me\/[A-Za-z0-9_]{4,}\/?$/, /^-?\d{1,20}$/, /^me$/]
+const BAD_CHAT = 'Use an @username, a t.me link or a numeric chat id.'
+
+// The person's home folder, to show paths under it as ~.
+let home: string | undefined
 
 function draftFrom(v: SettingsValues): SettingsDraft {
   return { ...v, allowed_chats: [...v.allowed_chats], sends_per_minute: String(v.sends_per_minute), max_text_length: String(v.max_text_length) }
@@ -62,13 +64,30 @@ export function changes(loaded: SettingsValues, draft: SettingsDraft): Record<st
   return out
 }
 
+/** Why a number field's text won't save, as the server would refuse it; null when it will. */
+export function numberError(text: string, limit: { min: number; max: number }): string | null {
+  const t = text.trim()
+  if (t === '') return null
+  if (!/^\d+$/.test(t) || Number(t) < limit.min || Number(t) > limit.max) return `Enter a whole number from ${limit.min} to ${limit.max.toLocaleString('en-US')}.`
+  return null
+}
+
+/** Whether a chat reference is one the server can look up. */
+export function isChatRef(ref: string): boolean {
+  return CHAT_REF.some((re) => re.test(ref))
+}
+
 /** Parses a /settings answer, or throws its error text. */
 function parseView(res: { text: string; isError: boolean }): SettingsView & Record<string, unknown> {
   if (res.isError) throw new Error(res.text)
   return JSON.parse(res.text) as SettingsView & Record<string, unknown>
 }
 
-async function load($: EngineInterface): Promise<void> {
+/** Loads the settings from the server, keeping a draft that has changes. */
+export async function loadSettings($: EngineInterface): Promise<void> {
+  if (home === undefined) home = ((await $.env.get('USERPROFILE')) || (await $.env.get('HOME'))) ?? ''
+  const before = await read($, pane)
+  if (before?.draft && before.loaded && Object.keys(changes(before.loaded.values, before.draft)).length > 0) return
   await update($, pane, (p) => ({ loaded: p?.loaded ?? null, draft: p?.draft ?? null, isBusy: true }))
   let next: SettingsPane
   try {
@@ -89,9 +108,32 @@ async function editDraft($: EngineInterface, edit: (d: SettingsDraft) => Setting
   await update($, pane, (p) => (p?.draft ? { ...p, draft: edit(p.draft), note: undefined, error: undefined } : p))
 }
 
+async function addChats($: EngineInterface, text: string): Promise<void> {
+  const refs = text.split(/[\s,]+/).filter(Boolean)
+  if (refs.length === 0) return
+  const bad = refs.find((r) => !isChatRef(r))
+  if (bad) {
+    await update($, pane, (p) => (p ? { ...p, chatInput: text, chatError: `"${clip(bad, 40)}" isn't a chat. ${BAD_CHAT}` } : p))
+    return
+  }
+  await update($, pane, (p) =>
+    p?.draft
+      ? {
+          ...p,
+          draft: { ...p.draft, allowed_chats: [...new Set([...p.draft.allowed_chats, ...refs])] },
+          chatInput: '',
+          chatError: undefined,
+          chatField: (p.chatField ?? 0) + 1,
+          note: undefined,
+          error: undefined,
+        }
+      : p,
+  )
+}
+
 /** The line Save leaves: what changed now, and what waits for a restart. */
 function savedNote(saved: Record<string, unknown>): string {
-  const parts = ['Saved. The changes apply now.']
+  const parts = ['Saved.']
   if (saved.tools_added || saved.tools_removed) parts.push("Claude's tools follow the new access level from its next request.")
   if (Array.isArray(saved.restart_needed)) parts.push(`${saved.restart_needed.join(', ')} changed in the file too; that applies after you restart Claude Code.`)
   return parts.join(' ')
@@ -101,8 +143,10 @@ async function save($: EngineInterface): Promise<void> {
   const p = await read($, pane)
   if (!p?.loaded || !p.draft || p.isBusy) return
   const set = changes(p.loaded.values, p.draft)
-  if (Object.keys(set).length === 0) {
-    await update($, pane, (q) => (q ? { ...q, note: 'Nothing changed.', error: undefined } : q))
+  if (Object.keys(set).length === 0) return
+  const limits = p.loaded.limits
+  if (numberError(p.draft.sends_per_minute, limits.sends_per_minute) || numberError(p.draft.max_text_length, limits.max_text_length)) {
+    await update($, pane, (q) => (q ? { ...q, error: 'Fix the fields marked above, then save.' } : q))
     return
   }
   await update($, pane, (q) => (q ? { ...q, isBusy: true, note: undefined, error: undefined } : q))
@@ -119,197 +163,245 @@ async function save($: EngineInterface): Promise<void> {
   await update($, pane, (q) => (q ? next(q) : q))
 }
 
-/** The pane's settings as plain lines, for where no pane can be shown. */
-function asText(p: SettingsPane | null): string {
+/** "Full access · any chat · 20/min", for the overview; null before the settings load. */
+export async function accessGlance($: EngineInterface): Promise<string | null> {
+  const v = (await read($, pane))?.loaded?.values
+  if (!v) return null
+  const chats = v.allowed_chats.length === 0 ? 'any chat' : v.allowed_chats.length === 1 ? '1 chat' : `${v.allowed_chats.length} chats`
+  const level = v.access_level === 'read-only' ? 'Read-only access' : v.access_level === 'read-write' ? 'Read & write access' : 'Full access'
+  return v.access_level === 'read-only' ? level : `${level} · ${chats} · ${v.sends_per_minute}/min`
+}
+
+/** Whether the Settings tab holds changes not saved yet. */
+export async function hasUnsavedSettings($: EngineInterface): Promise<boolean> {
+  const p = await read($, pane)
+  return Boolean(p?.loaded && p.draft && Object.keys(changes(p.loaded.values, p.draft)).length > 0)
+}
+
+/** The settings as plain lines, for where no pane can be shown. */
+export async function settingsText($: EngineInterface): Promise<string> {
+  const p = await read($, pane)
   if (!p?.loaded) return p?.error ?? UNREACHABLE
   const v = p.loaded.values
   return [
-    `Access level: ${v.access_level}.`,
+    `Access: ${LEVELS[v.access_level]?.label ?? v.access_level}.`,
     `Allowed chats: ${v.allowed_chats.length ? v.allowed_chats.join(', ') : 'any'}.`,
-    `Downloads: ${v.download_dir}.`,
+    `Downloads: ${homePath(v.download_dir, home)}.`,
     `Sends per minute: ${v.sends_per_minute}. Text length: ${v.max_text_length}.`,
-    `To change them, edit ${p.loaded.settings_file}.`,
+    `To change them, edit ${homePath(p.loaded.settings_file, home)}.`,
   ].join(' ')
 }
 
-/** At the session's start (register.tsx): the command. */
-export async function start($: EngineInterface): Promise<void> {
-  await $.command.register({ name: 'telegram-settings', description: 'Telegram account and settings: access level, allowed chats, downloads, limits' })
-}
+/** The Settings tab's body. */
+export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): Promise<RenderElement> {
+  const ui = $.ui.resolve(e)
+  const { Box, Text, Button } = ui
+  const p = await read($, pane)
+  const mode = await read($, glance)
+  const canEdit = e.surface !== 'mobile' && 'Input' in ui
+  // Drawn only where canEdit holds, which needs the table's Input.
+  const Input = (ui as { Input: ElementConstructor<InputProps> }).Input
+  const wide = e.props.bodyColumns >= 60
 
-export const register: Register = (on) => {
+  if (!p || (p.isBusy && !p.loaded)) return placeholder(ui, 'Loading the settings…')
+  if (!p.loaded || !p.draft) return placeholder(ui, "The settings can't be loaded.", p.error ?? UNREACHABLE, 'error')
 
-  on('command.run', { command: 'telegram-settings' }, async ($) => {
-    const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE, focus: true })
-    await Promise.all([load($), refreshSummary($)])
-    if (isPlaced) return { text: OPEN_TEXT }
-    const s = await read($, summary)
-    return { text: `${s ? `${glanceText(s)}. ` : ''}${asText(await read($, pane))}` }
-  })
+  const { loaded, draft } = p
+  const env = loaded.overridden
+  const limits = loaded.limits
+  const set = changes(loaded.values, draft)
+  const dirty = Object.keys(set).length
+  const locked = (key: keyof SettingsValues) => Boolean(env[key]) || !canEdit
+  const fromEnv = (key: keyof SettingsValues) => (env[key] ? hint(ui, `Set by the ${env[key]} environment variable.`, 'warning') : null)
+  const section = (key: string, title: string, ...children: (RenderElement | null)[]) => (
+    <Box key={key} flexDirection="column" gap="xs">
+      {caption(ui, title)}
+      {children}
+    </Box>
+  )
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const ui = $.ui.resolve(e)
-    const { Box, Text, Button } = ui
-    const p = await read($, pane)
-    const s = await read($, summary)
-    const mode = await read($, glance)
-    const canEdit = e.surface !== 'mobile' && 'Input' in ui && 'Select' in ui
+  // Access level: three choices, the chosen one explained.
+  const level = section(
+    'access',
+    'Access level',
+    segmented(ui, e.surface, {
+      key: 'access_level',
+      value: draft.access_level,
+      options: loaded.access_levels.map((value) => ({ value, label: LEVELS[value]?.label ?? value })),
+      onSelect: (value) => void editDraft($, (d) => ({ ...d, access_level: value })),
+      isDisabled: locked('access_level'),
+    }),
+    <Text dimColor>{LEVELS[draft.access_level]?.detail ?? ''}</Text>,
+    fromEnv('access_level'),
+  )
 
-    const account = !s ? (
-      <Text dimColor>The Telegram plugin server isn't running.</Text>
-    ) : s.isLoggedIn ? (
-      <Box flexDirection="row" gap={1}>
-        <Text>Logged in as {s.account ?? 'your account'}</Text>
+  // Allowed chats: removable chips, and a field to add more.
+  const chip = (chat: string) => (
+    <Box
+      key={`chat-${chat}`}
+      flexDirection="row"
+      gap="xs"
+      alignItems="center"
+      paddingX={e.surface === 'terminal' ? 0 : 1}
+      backgroundColor={e.surface === 'terminal' ? undefined : '#8E8E9326'}
+    >
+      <Text>{chat}</Text>
+      {locked('allowed_chats') ? null : (
         <Button
-          key="log-out"
-          label="Log out"
-          variant="secondary"
-          onPress={async () => {
-            const note = await logOut($)
-            await update($, pane, (q) => (q ? { ...q, note } : q))
-          }}
+          key={`remove-${chat}`}
+          label="×"
+          plain
+          dimColor
+          onPress={() => void editDraft($, (d) => ({ ...d, allowed_chats: d.allowed_chats.filter((c) => c !== chat) }))}
         />
-      </Box>
+      )}
+    </Box>
+  )
+  const chats = section(
+    'chats',
+    'Allowed chats',
+    draft.allowed_chats.length === 0 ? (
+      <Text>Any chat</Text>
     ) : (
-      <Box flexDirection="row" gap={1}>
-        <Text>Not logged in.</Text>
-        <Button key="log-in" label="Log in" variant="primary" onPress={() => void openLogin($)} />
+      <Box flexDirection="row" gap="xs" flexWrap="wrap">
+        {draft.allowed_chats.map(chip)}
       </Box>
-    )
-
-    const header = (
-      <Box flexDirection="column">
-        <Text weight="semibold">Account</Text>
-        {account}
-        {s && unreadText(s) ? <Text dimColor>{unreadText(s)}</Text> : null}
+    ),
+    locked('allowed_chats') ? null : (
+      <Box flexDirection="row" gap="xs" alignItems="center">
+        <Box flexShrink={1} minWidth={0}>
+          <Input
+            key={`add-chat-${p.chatField ?? 0}`}
+            placeholder="@username, t.me link or chat id"
+            value={p.chatInput ?? ''}
+            onInput={(value: string) => void update($, pane, (q) => (q ? { ...q, chatInput: value, chatError: undefined } : q))}
+            onSubmit={(value: string) => void addChats($, value)}
+          />
+        </Box>
+        <Button key="add-chat" label="Add" variant="secondary" onPress={() => void read($, pane).then((q) => addChats($, q?.chatInput ?? ''))} />
       </Box>
-    )
+    ),
+    p.chatError
+      ? hint(ui, p.chatError, 'error')
+      : (fromEnv('allowed_chats') ?? hint(ui, "Claude sends and changes things only in these chats. Empty: any chat. Reading isn't limited.")),
+  )
 
-    if (!p || (p.isBusy && !p.loaded)) {
-      return (
-        <Box flexDirection="column" gap={1}>
-          {header}
-          <Text dimColor>Loading the settings…</Text>
-        </Box>
-      )
-    }
-
-    if (!p.loaded || !p.draft) {
-      return (
-        <Box flexDirection="column" gap={1}>
-          {header}
-          <Text color="error">{p.error ?? UNREACHABLE}</Text>
-        </Box>
-      )
-    }
-
-    const { loaded, draft } = p
-    const env = loaded.overridden
-    const fromEnv = (key: keyof SettingsValues) => (env[key] ? <Text dimColor>Set by the {env[key]} environment variable.</Text> : null)
-    const dirty = Object.keys(changes(loaded.values, draft)).length > 0
-
-    const field = (key: 'download_dir' | 'sends_per_minute' | 'max_text_length', label: string, hint: string) => (
-      <Box key={`row-${key}`} flexDirection="column">
-        {env[key] || !canEdit ? (
-          <Text>
-            {label}: {String(loaded.values[key])}
-          </Text>
+  // Limits: two short number fields, side by side where there's room.
+  const numberField = (key: 'sends_per_minute' | 'max_text_length', label: string, unit: string) => {
+    const limit = limits[key]
+    const error = numberError(draft[key], limit)
+    return (
+      <Box key={`field-${key}`} flexDirection="column" gap="xs" flexGrow={1}>
+        <Text weight="medium">{label}</Text>
+        {locked(key) ? (
+          <Text>{String(loaded.values[key])}</Text>
         ) : (
-          <ui.Input
-            key={key}
-            label={label}
-            value={draft[key]}
-            submitLabel="save"
-            onInput={(value: string) => void editDraft($, (d) => ({ ...d, [key]: value }))}
-            onSubmit={(value: string) => void editDraft($, (d) => ({ ...d, [key]: value })).then(() => save($))}
+          <Box width={14}>
+            <Input
+              key={key}
+              value={draft[key]}
+              placeholder={String(limit.default)}
+              onInput={(value: string) => void editDraft($, (d) => ({ ...d, [key]: value }))}
+              onSubmit={(value: string) => void editDraft($, (d) => ({ ...d, [key]: value })).then(() => save($))}
+            />
+          </Box>
+        )}
+        {error
+          ? hint(ui, error, 'error')
+          : (fromEnv(key) ?? hint(ui, `${unit}, ${limit.min.toLocaleString('en-US')}–${limit.max.toLocaleString('en-US')}. Empty: ${limit.default.toLocaleString('en-US')}.`))}
+      </Box>
+    )
+  }
+  const limitsSection = section(
+    'limits',
+    'Limits',
+    <Box flexDirection={wide ? 'row' : 'column'} gap={1}>
+      {numberField('sends_per_minute', 'Sends per minute', 'Messages Claude may send a minute')}
+      {numberField('max_text_length', 'Message text length', 'Characters of each message Claude reads')}
+    </Box>,
+  )
+
+  // Downloads: the folder, changed on request.
+  const folder = section(
+    'downloads',
+    'Downloads',
+    p.isEditingFolder && !locked('download_dir') ? (
+      <Input
+        key="download_dir"
+        value={draft.download_dir}
+        autoFocus
+        onInput={(value: string) => void editDraft($, (d) => ({ ...d, download_dir: value }))}
+        onSubmit={(value: string) => void editDraft($, (d) => ({ ...d, download_dir: value })).then(() => save($))}
+      />
+    ) : (
+      <Box flexDirection="row" gap={1} alignItems="center">
+        <Box flexShrink={1} minWidth={0}>
+          <Text mono wrap="truncate-middle">
+            {homePath(draft.download_dir, home)}
+          </Text>
+        </Box>
+        {locked('download_dir') ? null : (
+          <Button
+            key="change-folder"
+            label="Change"
+            variant="secondary"
+            onPress={() => void update($, pane, (q) => (q ? { ...q, isEditingFolder: true } : q))}
           />
         )}
-        {fromEnv(key) ?? <Text dimColor>{hint}</Text>}
       </Box>
-    )
+    ),
+    fromEnv('download_dir') ?? hint(ui, p.isEditingFolder ? 'A folder path. Empty: the default folder.' : 'Where Claude saves the files it downloads from chats.'),
+  )
 
-    const level =
-      env.access_level || !canEdit ? (
-        <Text>Access level: {LEVELS[loaded.values.access_level] ?? loaded.values.access_level}</Text>
-      ) : (
-        <ui.Select
-          key="access_level"
-          label="Access level"
-          value={draft.access_level}
-          options={loaded.access_levels.map((value) => ({ value, label: LEVELS[value] ?? value }))}
-          onSelect={(value: string) => void editDraft($, (d) => ({ ...d, access_level: value }))}
-        />
-      )
+  // The at-a-glance line: the mod's own setting, applied at once.
+  const glanceSection = section(
+    'glance',
+    'At a glance',
+    segmented(ui, e.surface, {
+      key: 'glance',
+      value: mode,
+      options: GLANCE,
+      onSelect: (value) => void setGlance($, value as Glance),
+      isDisabled: !canEdit,
+    }),
+    hint(ui, `${GLANCE.find((g) => g.value === mode)?.detail ?? ''} Applies at once.`),
+  )
 
-    const chats = (
-      <Box flexDirection="column">
-        <Text>Allowed chats</Text>
-        {draft.allowed_chats.length === 0 ? <Text dimColor>Any chat.</Text> : null}
-        {draft.allowed_chats.map((chat) => (
-          <Box key={`chat-${chat}`} flexDirection="row" gap={1}>
-            <Text>{chat}</Text>
-            {env.allowed_chats || !canEdit ? null : (
-              <Button
-                key={`remove-${chat}`}
-                label="Remove"
-                variant="secondary"
-                onPress={() => void editDraft($, (d) => ({ ...d, allowed_chats: d.allowed_chats.filter((c) => c !== chat) }))}
-              />
-            )}
-          </Box>
-        ))}
-        {env.allowed_chats || !canEdit ? null : (
-          <ui.Input
-            key="add-chat"
-            label="Add"
-            placeholder="@username, t.me link or numeric id"
-            submitLabel="add"
-            onSubmit={(value: string) =>
-              void editDraft($, (d) => ({
-                ...d,
-                allowed_chats: [...new Set([...d.allowed_chats, ...value.split(/[\s,]+/).filter(Boolean)])],
-              }))
+  // One way to save: the bar under the form, which shows what is pending.
+  const footer = canEdit ? (
+    <Box key="save-bar" flexDirection="column" gap="xs">
+      {dirty ? (
+        <Box flexDirection="row" gap="xs" alignItems="center" flexWrap="wrap">
+          <Button key="save" label={p.isBusy ? 'Saving…' : 'Save changes'} variant="primary" onPress={() => void save($)} />
+          <Button
+            key="discard"
+            label="Discard"
+            variant="secondary"
+            onPress={() =>
+              void update($, pane, (q) =>
+                q?.loaded ? { loaded: q.loaded, draft: draftFrom(q.loaded.values), chatField: (q.chatField ?? 0) + 1 } : q,
+              )
             }
           />
-        )}
-        {fromEnv('allowed_chats') ?? <Text dimColor>Tools that send or change something act only in these chats. Reading isn't limited.</Text>}
-      </Box>
-    )
+          <Text dimColor>{dirty === 1 ? '1 unsaved change' : `${dirty} unsaved changes`}</Text>
+        </Box>
+      ) : null}
+      {p.error ? hint(ui, p.error, 'error') : null}
+      {p.note && !dirty ? hint(ui, p.note, 'success') : null}
+    </Box>
+  ) : (
+    hint(ui, 'Change these in the terminal or the desktop app.')
+  )
 
-    const glanceRow = canEdit ? (
-      <ui.Select key="glance" label="At a glance" value={mode} options={GLANCE} onSelect={(value: string) => void setGlance($, value as Glance)} />
-    ) : (
-      <Text>At a glance: {GLANCE.find((g) => g.value === mode)?.label}</Text>
-    )
-
-    return (
-      <Box flexDirection="column" gap={1}>
-        {header}
-        <Text weight="semibold">Settings</Text>
-        {level}
-        {fromEnv('access_level')}
-        {chats}
-        {field('download_dir', 'Download folder', 'Where download_media saves files.')}
-        {field('sends_per_minute', 'Sends per minute', `At most this many messages a minute (${loaded.limits.sends_per_minute.min}–${loaded.limits.sends_per_minute.max}).`)}
-        {field(
-          'max_text_length',
-          'Message text length',
-          `Longer message texts are cut to this many characters for Claude (${loaded.limits.max_text_length.min}–${loaded.limits.max_text_length.max}).`,
-        )}
-        {canEdit ? (
-          <Box flexDirection="row" gap={1}>
-            <Button key="save" label="Save" variant="primary" onPress={() => void save($)} />
-            {dirty ? <Button key="revert" label="Revert" variant="secondary" onPress={() => void editDraft($, () => draftFrom(loaded.values))} /> : null}
-          </Box>
-        ) : (
-          <Text dimColor>Change these in the terminal or the desktop app, or in {loaded.settings_file}.</Text>
-        )}
-        {p.isBusy ? <Text dimColor>Saving…</Text> : null}
-        {p.error ? <Text color="error">{p.error}</Text> : null}
-        {p.note ? <Text color="success">{p.note}</Text> : null}
-        {glanceRow}
-        <Text dimColor>Saved in {loaded.settings_file}. Claude has no tool that changes them.</Text>
-      </Box>
-    )
-  })
+  return (
+    <Box flexDirection="column" gap="lg">
+      {level}
+      {chats}
+      {limitsSection}
+      {folder}
+      {glanceSection}
+      {footer}
+      {hint(ui, `Saved in ${homePath(loaded.settings_file, home)}. Claude has no tool that changes them.`)}
+    </Box>
+  )
 }

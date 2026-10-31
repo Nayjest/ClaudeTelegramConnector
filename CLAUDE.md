@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Unofficial Telegram Client: a Claude plugin with a local MCP server (`src/`, bundled to `dist/server.mjs`) and a Claude Code mod (`hooks/`: login pane, chat cards, `/telegram` settings pane, status band). Decisions and their reasons are in `DESIGN.md`; read the relevant ★ section before changing login, settings, credentials or the tool surface.
+Unofficial Telegram Client: a Claude plugin with a local MCP server (`src/`, bundled to `dist/server.mjs`) and a Claude Code mod (`hooks/`: login pane, chat cards, `/telegram-dashboard` pane with its Settings tab, status band; shared look in `hooks/kit.tsx`). Decisions and their reasons are in `DESIGN.md`; read the relevant ★ section before changing login, settings, credentials or the tool surface.
 
 ## Working with this user
 
@@ -25,7 +25,7 @@ npm run check                # directory rules, version sync, secrets
 claude plugin validate .
 ```
 
-`hooks/` isn't covered by `typecheck`. Type-check the mod against the engine's API types with `npx tsc -p .claude-plugin/types/tsconfig.json`. That file exists once the engine has loaded the mod from this folder; elsewhere, use the `types/claude-code.d.ts` path that the `plugin-authoring` skill prints when it loads. The mod sources must come out clean. The 16 known errors are all in `*.test.tsx` (`command.run` mocks without `args`, `origin`, `presentation`).
+`hooks/` isn't covered by `typecheck`. Type-check the mod against the engine's API types with `npx tsc -p .claude-plugin/types/tsconfig.json`. That file exists once the engine has loaded the mod from this folder; elsewhere, use the `types/claude-code.d.ts` path that the `plugin-authoring` skill prints when it loads. The mod sources must come out clean. The 6 known errors are all in `hooks/login-pane.test.tsx` (`command.run` mocks without `args`, `origin`, `presentation`).
 
 ## When you change something
 

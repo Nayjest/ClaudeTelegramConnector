@@ -111,7 +111,7 @@ test('the phone number and code go from the pane to the server, not to Claude', 
   await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'phone', text: '+999 66 012345' })
   expect(await ui.find({ type: 'Text', text: /sent it via SMS/ })).toBeTruthy()
   await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'code', text: '12345' })
-  expect(await ui.find({ type: 'Text', text: /Logged in as Test User/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^Test User.* is connected/ })).toBeTruthy()
   await ui.unmount()
 
   expect(calls.map((c) => c.action)).toEqual(expect.arrayContaining(['use_phone', 'phone', 'code']))
@@ -248,7 +248,7 @@ test('in the desktop app /telegram-logout goes over the channel too', async ($, 
   const { text } = await $.command.run({ command: 'telegram-logout' })
 
   // Then the status band asks for the account again.
-  expect(posts.map((p) => p.url)).toEqual(['http://127.0.0.1:4567/logout', 'http://127.0.0.1:4567/summary'])
+  expect(posts.map((p) => p.url)).toEqual(['http://127.0.0.1:4567/logout', 'http://127.0.0.1:4567/dashboard'])
   expect(text).toContain("ended on Telegram's side")
 })
 

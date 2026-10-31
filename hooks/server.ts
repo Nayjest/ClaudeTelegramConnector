@@ -1,5 +1,5 @@
 // The mod's way to this plugin's MCP server, shared by the login pane, the
-// /telegram-settings pane and the status band.
+// dashboard (with its Settings tab) and the status band.
 //
 // Calls go over the server's pane channel (src/auth/pane-channel.ts): a local
 // HTTP port and token the server leaves in its data folder. The desktop app
@@ -8,22 +8,23 @@
 // tool call. Where the host names the session (the desktop app), the file is
 // found by that id; elsewhere (the terminal) the server says where it is.
 //
-// Settings and the unread summary go over the channel only: the server has
-// no MCP tool for them, so Claude can't change its own settings. The login
+// Settings, the unread summary and the dashboard's Mark read go over the
+// channel only: the server has no MCP tool for them, so Claude can't change
+// its own settings. The login
 // steps and logout fall back to the server's tools where the channel can't be
 // reached.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { Glance, TelegramSummary } from '../types'
+import type { ChatPreview, Glance, TelegramSummary } from '../types'
 
 export const TOOL_PREFIX = 'mcp__plugin_unofficial-telegram-client_telegram__'
 
 /** What a server call answered: the tool's result text. */
 export type Reply = { text: string; isError: boolean }
 
-type Path = 'login_pane' | 'logout' | 'settings' | 'summary'
+type Path = 'login_pane' | 'logout' | 'settings' | 'dashboard' | 'mark_read'
 type Channel = { port: number; token: string }
 
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/
@@ -103,7 +104,7 @@ export async function callServer($: EngineInterface, path: Path, body: Record<st
     }
     channel = null
   }
-  if (path === 'settings' || path === 'summary') return null
+  if (path !== 'login_pane' && path !== 'logout') return null
   const name = await serverName($)
   if (!name) return null
   const res = await $.mcp.call(name, path, body)
@@ -111,9 +112,9 @@ export async function callServer($: EngineInterface, path: Path, body: Record<st
   return { text: block?.type === 'text' && block.text ? block.text : '', isError: Boolean(res.isError) }
 }
 
-// The account and unread count the band, the status line and the /telegram-settings pane show; null while
+// The account, unread counts and unread chats the band, the status line and the dashboard show; null while
 // the server can't be reached. Change the tag when TelegramSummary changes.
-const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-1' })
+const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-2' })
 
 // Where the at-a-glance line shows (hooks/status.tsx); remembered in $.store.
 const glance = atom({ plugin: 'unofficial-telegram-client', key: 'glance' } as const, 'band')
@@ -131,29 +132,49 @@ export function unreadText(s: TelegramSummary): string | null {
   return `${count}${s.isStale ? ' (not updated)' : ''}`
 }
 
+/** "3 mentions", or null with none. */
+export function mentionsText(s: TelegramSummary): string | null {
+  const n = s.isLoggedIn ? (s.unreadMentions ?? 0) : 0
+  return n > 0 ? `${n} ${n === 1 ? 'mention' : 'mentions'}` : null
+}
+
 /** The line after "Telegram · ". */
 export function glanceText(s: TelegramSummary): string {
   if (!s.isLoggedIn) return 'not logged in'
   const who = s.account ?? 'logged in'
-  const unread = unreadText(s)
-  return unread ? `${who} · ${unread}` : who
+  return [who, unreadText(s), mentionsText(s)].filter(Boolean).join(' · ')
+}
+
+type Answer = {
+  logged_in?: boolean
+  account?: string
+  unread_messages?: number
+  unread_chats?: number
+  unread_mentions?: number
+  chats?: ChatPreview[]
+  checked_at?: string
+  stale?: boolean
 }
 
 /**
- * Asks the server for the account and unread count, and updates the status line where it shows.
- * The server caches the answer and asks Telegram at most about once a minute.
+ * Asks the server for the account, unread counts and unread chats, and updates the status line where
+ * it shows. The server caches the answer and asks Telegram at most about once a minute; `refresh` (the
+ * dashboard's) asks sooner, at most every 10 s.
  */
-export async function refreshSummary($: EngineInterface): Promise<TelegramSummary | null> {
+export async function refreshSummary($: EngineInterface, refresh = false): Promise<TelegramSummary | null> {
   let next: TelegramSummary | null = null
   try {
-    const res = await callServer($, 'summary', {})
+    const res = await callServer($, 'dashboard', refresh ? { refresh: true } : {})
     if (res && !res.isError) {
-      const s = JSON.parse(res.text) as { logged_in?: boolean; account?: string; unread_messages?: number; unread_chats?: number; stale?: boolean }
+      const s = JSON.parse(res.text) as Answer
       next = {
         isLoggedIn: Boolean(s.logged_in),
         account: s.account,
         unreadMessages: s.unread_messages,
         unreadChats: s.unread_chats,
+        unreadMentions: s.unread_mentions,
+        chats: s.chats,
+        checkedAt: s.checked_at,
         isStale: s.stale,
       }
     }
@@ -163,4 +184,12 @@ export async function refreshSummary($: EngineInterface): Promise<TelegramSummar
   await update($, summary, () => next)
   if ((await read($, glance)) === 'line') $.ui.status(next ? `Telegram · ${glanceText(next)}` : undefined)
   return next
+}
+
+/** Switches where the at-a-glance line shows (hooks/status.tsx), and remembers it across sessions. */
+export async function setGlance($: EngineInterface, mode: Glance): Promise<void> {
+  await update($, glance, () => mode)
+  await $.store.set('glance', mode).catch(() => {})
+  if (mode !== 'line') $.ui.status(undefined)
+  if (mode !== 'off') await refreshSummary($)
 }

@@ -1,5 +1,5 @@
-// State contract of the plugin's mod: the login pane (hooks/login-pane.tsx), the
-// /telegram-settings pane (hooks/settings-pane.tsx) and the status band (hooks/status.tsx).
+// State contract of the plugin's mod: the login pane (hooks/login-pane.tsx), the dashboard pane
+// (hooks/dashboard.tsx) with its Settings tab (hooks/settings-pane.tsx), and the status band (hooks/status.tsx).
 
 /** What the login pane shows: the plugin's login_pane tool result, plus whether a step is running. */
 export type LoginView = {
@@ -12,7 +12,21 @@ export type LoginView = {
   isBusy?: boolean
 }
 
-/** The account and unread count, as the server's /summary answers them (src/telegram/summary.ts). */
+/** One unread chat the dashboard lists, as the server's /dashboard answers it (src/telegram/dashboard.ts). */
+export type ChatPreview = {
+  id: number
+  title: string
+  username?: string
+  type: 'user' | 'bot' | 'group' | 'channel'
+  unread: number
+  mentions?: number
+  pinned?: true
+  /** Marked unread by hand, with no unread messages. */
+  marked?: true
+  last?: { from?: string; text: string; when: string }
+}
+
+/** The account, unread counts and unread chats, as the server's /dashboard answers them (src/telegram/summary.ts). */
 export type TelegramSummary = {
   isLoggedIn: boolean
   /** `@username`, or the name where the account has none. */
@@ -20,11 +34,16 @@ export type TelegramSummary = {
   /** Unread messages in the 100 most recent chats of the main list that aren't muted. */
   unreadMessages?: number
   unreadChats?: number
+  unreadMentions?: number
+  /** The first unread chats in the chat list's order. */
+  chats?: ChatPreview[]
+  /** When Telegram was last asked, ISO time. */
+  checkedAt?: string
   /** The last refresh failed; the counts are older. */
   isStale?: boolean
 }
 
-/** The settings the /telegram-settings pane edits, as the server's /settings answers them (src/tools/settings.ts). */
+/** The settings the Settings tab edits, as the server's /settings answers them (src/tools/settings.ts). */
 export type SettingsValues = {
   access_level: string
   allowed_chats: string[]
@@ -56,8 +75,27 @@ export type SettingsPane = {
   draft: SettingsDraft | null
   isBusy?: boolean
   error?: string
-  /** What the last save or logout did. */
+  /** What the last save did. */
   note?: string
+  /** What the allowed-chats field holds, and why it was refused. */
+  chatInput?: string
+  chatError?: string
+  /** Bumped to clear the allowed-chats field once its chat is added. */
+  chatField?: number
+  /** The download folder is being changed. */
+  isEditingFolder?: boolean
+}
+
+/** The dashboard pane: which tab shows, the chat whose actions are open, and what is running. */
+export type DashboardPane = {
+  tab: 'overview' | 'settings'
+  selected?: number
+  /** The chat being marked as read. */
+  marking?: number
+  isRefreshing?: boolean
+  /** Log out was pressed once and waits for its confirmation. */
+  isConfirmingLogout?: boolean
+  error?: string
 }
 
 /** Where the at-a-glance line shows: the band above the prompt, the status line, or nowhere. */
@@ -69,6 +107,7 @@ declare module 'claude-code' {
       login: Shaped<LoginView | null>
       settings: Shaped<SettingsPane | null>
       summary: Shaped<TelegramSummary | null>
+      dashboard: Shaped<DashboardPane>
       glance: Glance
     }
   }
