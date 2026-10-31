@@ -1,4 +1,4 @@
-// Tests for the /telegram pane (claude plugin test .). A fake pane channel
+// Tests for the /telegram-settings pane (claude plugin test .). A fake pane channel
 // stands in for the plugin's server: it answers /settings and /summary and
 // records what the pane posts.
 
@@ -72,9 +72,9 @@ function session(
 
 const settingsPosts = (posts: Post[]) => posts.filter((p) => p.path === '/settings').map((p) => p.body)
 
-test('/telegram opens the pane with the account and the settings, on the terminal and the desktop', async ($, on) => {
+test('/telegram-settings opens the pane with the account and the settings, on the terminal and the desktop', async ($, on) => {
   const { opened } = session(on)
-  const { text } = await $.command.run({ command: 'telegram' })
+  const { text } = await $.command.run({ command: 'telegram-settings' })
   expect(text).toBe('Telegram settings are open in the pane.')
   expect(opened).toEqual(['telegram-settings'])
 
@@ -92,7 +92,7 @@ test('/telegram opens the pane with the account and the settings, on the termina
 
 test('Save sends only what changed, and the pane shows the saved values', async ($, on) => {
   const { posts } = session(on)
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
 
   await $.ui.select({ plugin: PLUGIN, key: 'access_level', value: 'read-only' })
@@ -110,7 +110,7 @@ test('Save sends only what changed, and the pane shows the saved values', async 
 
 test('Save with nothing changed sends nothing', async ($, on) => {
   const { posts } = session(on)
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
 
   await $.ui.press({ plugin: PLUGIN, key: 'save' })
@@ -125,7 +125,7 @@ test("what the server refuses shows as an error, and the person's edit stays", a
     settings: (body) =>
       body.set ? { isError: true, text: 'sends_per_minute must be a whole number from 1 to 120.' } : { isError: false, text: JSON.stringify(VIEW) },
   })
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
 
   await $.ui.input({ plugin: PLUGIN, key: 'sends_per_minute', text: '500', kind: 'change' })
@@ -139,7 +139,7 @@ test("what the server refuses shows as an error, and the person's edit stays", a
 
 test('a setting an environment variable sets is shown, not offered', async ($, on) => {
   session(on, { view: { ...VIEW, overridden: { access_level: 'TG_ACCESS_LEVEL' } } as typeof VIEW })
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
 
   expect(await pane.find({ type: 'Select', key: 'access_level' })).toBeFalsy()
@@ -149,7 +149,7 @@ test('a setting an environment variable sets is shown, not offered', async ($, o
 
 test('logged out, the pane offers Log in, which opens the login pane', async ($, on) => {
   const { opened } = session(on, { loggedIn: false })
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
 
   expect(await pane.find({ type: 'Text', text: 'Not logged in.' })).toBeTruthy()
@@ -160,7 +160,7 @@ test('logged out, the pane offers Log in, which opens the login pane', async ($,
 
 test('Log out logs out through the server and says what happened', async ($, on) => {
   const { posts } = session(on)
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
 
   await $.ui.press({ plugin: PLUGIN, key: 'log-out' })
@@ -176,7 +176,7 @@ test('the at-a-glance line is switched from the pane, at once', async ($, on) =>
     store[e.key] = e.value
     return { value: undefined } as never
   })
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
 
   await $.ui.select({ plugin: PLUGIN, key: 'glance', value: 'line' })
@@ -188,7 +188,7 @@ test('the at-a-glance line is switched from the pane, at once', async ($, on) =>
 
 test('on mobile, which draws no fields, the settings are listed to read', async ($, on) => {
   session(on)
-  await $.command.run({ command: 'telegram' })
+  await $.command.run({ command: 'telegram-settings' })
   const pane = await $.ui.mount({ ...PANE, surface: 'mobile' } as never)
 
   expect(await pane.find({ type: 'Text', text: /^Access level: Full/ })).toBeTruthy()
@@ -196,10 +196,10 @@ test('on mobile, which draws no fields, the settings are listed to read', async 
   await pane.unmount()
 })
 
-test('where no pane can be shown, /telegram answers with the settings as text', async ($, on) => {
+test('where no pane can be shown, /telegram-settings answers with the settings as text', async ($, on) => {
   session(on, { isPlaced: false })
 
-  const { text } = await $.command.run({ command: 'telegram' })
+  const { text } = await $.command.run({ command: 'telegram-settings' })
 
   expect(text).toContain('@tester · 2 unread.')
   expect(text).toContain('Access level: full.')

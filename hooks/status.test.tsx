@@ -117,7 +117,7 @@ test('Hide turns the line off, remembers it, and stops asking the server', async
   await band.press({ key: 'tg-hide' })
   expect(await band.find({ type: 'Text', text: 'Telegram' })).toBeFalsy()
   await band.unmount()
-  expect(toasts).toEqual(['Telegram status hidden. Turn it back on in /telegram.'])
+  expect(toasts).toEqual(['Telegram status hidden. Turn it back on in /telegram-settings.'])
   expect(store.glance).toBe('off')
 
   const before = paths.length

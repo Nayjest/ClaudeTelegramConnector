@@ -1,4 +1,4 @@
-// The /telegram pane's settings (config.ts, tools/settings.ts) and the status band's unread summary
+// The /telegram-settings pane's settings (config.ts, tools/settings.ts) and the status band's unread summary
 // (telegram/summary.ts), as the pane channel serves them.
 
 import assert from 'node:assert/strict'

@@ -22,8 +22,8 @@ const LOGIN_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login'
 const PANE_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login_pane'
 const LOGOUT_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__logout'
 const POLL_MS = 1500
-// The commands whose rows carry the Telegram label: these two and /telegram (settings-pane.tsx).
-const ROW_COMMANDS = ['telegram-login', 'telegram-logout', 'telegram']
+// The commands whose rows carry the Telegram label: these two and /telegram-settings (settings-pane.tsx).
+const ROW_COMMANDS = ['telegram-login', 'telegram-logout', 'telegram-settings']
 const PANE_TOOL_DENIED = 'login_pane is internal to the Telegram login pane. Call `login` instead.'
 
 // Change the tag when LoginView changes: it declines what an earlier version stored.

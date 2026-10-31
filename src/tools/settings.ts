@@ -1,4 +1,4 @@
-// The /telegram pane's settings: read and saved over the pane channel only.
+// The /telegram-settings pane's settings: read and saved over the pane channel only.
 //
 // There is no MCP tool for this on purpose: a tool that writes settings.json
 // would let Claude raise its own access level wherever no mod stands in front

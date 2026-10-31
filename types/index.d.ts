@@ -1,5 +1,5 @@
 // State contract of the plugin's mod: the login pane (hooks/login-pane.tsx), the
-// /telegram pane (hooks/settings-pane.tsx) and the status band (hooks/status.tsx).
+// /telegram-settings pane (hooks/settings-pane.tsx) and the status band (hooks/status.tsx).
 
 /** What the login pane shows: the plugin's login_pane tool result, plus whether a step is running. */
 export type LoginView = {
@@ -24,7 +24,7 @@ export type TelegramSummary = {
   isStale?: boolean
 }
 
-/** The settings the /telegram pane edits, as the server's /settings answers them (src/tools/settings.ts). */
+/** The settings the /telegram-settings pane edits, as the server's /settings answers them (src/tools/settings.ts). */
 export type SettingsValues = {
   access_level: string
   allowed_chats: string[]

@@ -1,4 +1,4 @@
-// The plugin's mod: the login pane, the /telegram settings pane, the status band and the chat cards,
+// The plugin's mod: the login pane, the /telegram-settings settings pane, the status band and the chat cards,
 // each in its own file.
 
 import type { Register } from 'claude-code'

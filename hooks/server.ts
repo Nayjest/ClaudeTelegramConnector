@@ -1,5 +1,5 @@
 // The mod's way to this plugin's MCP server, shared by the login pane, the
-// /telegram pane and the status band.
+// /telegram-settings pane and the status band.
 //
 // Calls go over the server's pane channel (src/auth/pane-channel.ts): a local
 // HTTP port and token the server leaves in its data folder. The desktop app
@@ -111,7 +111,7 @@ export async function callServer($: EngineInterface, path: Path, body: Record<st
   return { text: block?.type === 'text' && block.text ? block.text : '', isError: Boolean(res.isError) }
 }
 
-// The account and unread count the band, the status line and the /telegram pane show; null while
+// The account and unread count the band, the status line and the /telegram-settings pane show; null while
 // the server can't be reached. Change the tag when TelegramSummary changes.
 const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-1' })
 

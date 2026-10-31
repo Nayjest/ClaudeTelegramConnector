@@ -1,4 +1,4 @@
-// The /telegram pane: the logged-in account, with Log in or Log out, and the
+// The /telegram-settings pane: the logged-in account, with Log in or Log out, and the
 // plugin's settings as a form.
 //
 // The form edits the settings.json keys a person is likely to change: the
@@ -134,12 +134,12 @@ function asText(p: SettingsPane | null): string {
 
 /** At the session's start (register.tsx): the command. */
 export async function start($: EngineInterface): Promise<void> {
-  await $.command.register({ name: 'telegram', description: 'Telegram account and settings: access level, allowed chats, downloads, limits' })
+  await $.command.register({ name: 'telegram-settings', description: 'Telegram account and settings: access level, allowed chats, downloads, limits' })
 }
 
 export const register: Register = (on) => {
 
-  on('command.run', { command: 'telegram' }, async ($) => {
+  on('command.run', { command: 'telegram-settings' }, async ($) => {
     const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE, focus: true })
     await Promise.all([load($), refreshSummary($)])
     if (isPlaced) return { text: OPEN_TEXT }

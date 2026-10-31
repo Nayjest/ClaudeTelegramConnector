@@ -4,7 +4,7 @@
 // Catch up (submits a prompt asking Claude for a summary of the unread chats)
 // and Log in when logged out. It can be the status line instead (one plain
 // line; VS Code draws no band), or off: the band's Hide button and the
-// /telegram pane switch it, remembered across sessions in $.store.
+// /telegram-settings pane switch it, remembered across sessions in $.store.
 //
 // "Unread" is the server's count (src/telegram/summary.ts): unread messages in
 // the 100 most recent chats of the main list, muted and archived chats left
@@ -65,7 +65,8 @@ export const register: Register = (on) => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey || e.props.view.agentId) return next(e)
+    // The desktop app may leave `view` out; a throw here would draw no band at all.
+    if (e.props.hasSurvey || e.props.view?.agentId) return next(e)
     const s = await read($, summary)
     if ((await read($, glance)) !== 'band' || !s) return next(e)
     const { Box, Text, Button } = $.ui.resolve(e)
@@ -88,7 +89,7 @@ export const register: Register = (on) => {
           role="dismiss"
           onPress={async () => {
             await setGlance($, 'off')
-            $.ui.toast('Telegram status hidden. Turn it back on in /telegram.')
+            $.ui.toast('Telegram status hidden. Turn it back on in /telegram-settings.')
           }}
         />
       </Box>

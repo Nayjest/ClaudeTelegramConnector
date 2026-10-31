@@ -156,7 +156,7 @@ export function tierAllows(level: AccessLevel, tier: AccessLevel): boolean {
   return ACCESS_LEVELS.indexOf(level) >= ACCESS_LEVELS.indexOf(tier)
 }
 
-/** The settings the /telegram pane edits. The rest (app id, test servers, log level) stay in the file. */
+/** The settings the /telegram-settings pane edits. The rest (app id, test servers, log level) stay in the file. */
 export const EDITABLE = ['access_level', 'allowed_chats', 'download_dir', 'sends_per_minute', 'max_text_length'] as const
 export type EditableKey = (typeof EDITABLE)[number]
 export type SettingsChange = Partial<Record<EditableKey, unknown>>
@@ -175,7 +175,7 @@ export function overriddenSettings(): Partial<Record<EditableKey, string>> {
 }
 
 /**
- * Checks a change to settings.json from the /telegram pane: known keys, the right types, numbers in
+ * Checks a change to settings.json from the /telegram-settings pane: known keys, the right types, numbers in
  * range. A null value removes the key, so its default applies. Returns the change as it will be written.
  */
 export function checkSettingsChange(change: unknown): SettingsChange {

@@ -4,7 +4,7 @@
 // person's clicks and typing. Through MCP those calls are tool calls, and the
 // Claude desktop app has auto mode's classifier review its MCP tools' calls
 // even when the plugin approves them; the classifier only reviews calls the
-// model made, so it refuses every call the pane makes. The /telegram pane and
+// model made, so it refuses every call the pane makes. The /telegram-settings pane and
 // the status band use this channel alone: settings are saved here and not by
 // any MCP tool, which Claude could call itself where no mod stands in front.
 //
