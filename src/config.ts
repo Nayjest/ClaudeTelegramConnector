@@ -4,18 +4,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-/**
- * Public application identifiers of this connector, registered at
- * https://my.telegram.org. They identify the *app* to Telegram, the same way
- * the official open-source Telegram clients ship theirs in source code. They
- * are not user credentials and grant no access to any account: every user
- * still logs in to their own account with their phone and login code.
- *
- * Users can override them with their own `api_id`/`api_hash` in the plugin
- * settings.
- */
-export const public_api_id = 0
-export const public_api_hash = ''
+import { decodeAppId } from './app-id.ts'
 
 export const ACCESS_LEVELS = ['read-only', 'read-write', 'full'] as const
 export type AccessLevel = (typeof ACCESS_LEVELS)[number]
@@ -60,9 +49,11 @@ export function loadConfig(): Config {
     throw new ConfigError('Set both api_id and api_hash in the plugin settings, or leave both empty to use the built-in app id.')
   }
 
+  // The built-in app id (see app-id.ts) unless the user configured their own.
   const usingPublicApiId = customId === ''
-  const apiId = usingPublicApiId ? public_api_id : Number.parseInt(customId, 10)
-  const apiHash = usingPublicApiId ? public_api_hash : customHash
+  const builtIn = decodeAppId()
+  const apiId = usingPublicApiId ? (builtIn?.apiId ?? 0) : Number.parseInt(customId, 10)
+  const apiHash = usingPublicApiId ? (builtIn?.apiHash ?? '') : customHash
   if (!Number.isInteger(apiId) || apiId <= 0 || !/^[0-9a-f]{32}$/i.test(apiHash)) {
     throw new ConfigError(
       usingPublicApiId

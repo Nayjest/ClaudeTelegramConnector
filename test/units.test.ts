@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 
 import { Long } from '@mtcute/core'
 
+import { decodeAppId, encodeAppId } from '../src/app-id.ts'
 import { loadConfig, tierAllows } from '../src/config.ts'
 import { decodeCursor, encodeCursor } from '../src/cursor.ts'
 import { compact, truncate } from '../src/format.ts'
@@ -45,6 +46,19 @@ describe('cursor', () => {
     assert.equal(encodeCursor(undefined), undefined)
     assert.equal(decodeCursor(undefined), undefined)
     assert.throws(() => decodeCursor('%%%'), /Invalid cursor/)
+  })
+})
+
+describe('built-in app id', () => {
+  it('round-trips and never contains the plain hash', () => {
+    const encoded = encodeAppId(123456, VALID.TG_API_HASH)
+    assert.ok(!encoded.includes(VALID.TG_API_HASH))
+    assert.deepEqual(decodeAppId(encoded), { apiId: 123456, apiHash: VALID.TG_API_HASH })
+  })
+
+  it('rejects empty or corrupted values', () => {
+    assert.equal(decodeAppId(''), null)
+    assert.equal(decodeAppId('bm90LWFuLWlk'), null)
   })
 })
 

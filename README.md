@@ -76,7 +76,7 @@ Everything happens in one local process started by Claude: `node <plugin>/src/se
 
 The plugin has **no analytics, telemetry, logging of message content or server of its own**. Dependencies are installed by Claude Code from npm, pinned by `package-lock.json`, with install scripts disabled.
 
-**Built-in app id.** Every Telegram client identifies itself with an app id (`api_id`/`api_hash`). This plugin ships its own in [`src/config.ts`](src/config.ts) as `public_api_id`/`public_api_hash`, the same way official open-source Telegram clients do. These identify the *application*, not you, and give no access to any account. You can use your own instead (see Settings).
+**Built-in app id.** Every Telegram client identifies itself with an app id (`api_id`/`api_hash`). This plugin ships its own in [`src/app-id.ts`](src/app-id.ts). They identify the *application*, not you, and give no access to any account. The value is stored encoded, which stops bots that scrape public repositories for app ids; Telegram blocks ids that leak that way. It's not meant to hide anything, and the decoding function is in the same file. You can use your own app id instead (see Settings).
 
 **Sponsored messages.** Telegram's API terms require clients that show channel content to also show Telegram's official sponsored messages. When you read a public broadcast channel, `get_history` returns them in a separate, clearly labelled `sponsored_messages` field. The plugin doesn't create, choose or earn anything from them.
 

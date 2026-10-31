@@ -19,7 +19,8 @@
     "login": "node src/login.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "check": "node scripts/check-repo.ts"
+    "check": "node scripts/check-repo.ts",
+    "set-app-id": "node scripts/set-app-id.ts"
   },
   "dependencies": {
     "@fuman/net": "0.0.23",

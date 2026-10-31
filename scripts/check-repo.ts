@@ -74,7 +74,7 @@ const SECRET = /(api[_-]?hash|token|secret|password)\s*[:=]\s*['"][0-9a-f]{16,}[
 for (const file of files.filter((f) => /\.(ts|js|json|md)$/.test(f) && f !== 'package-lock.json')) {
   const text = readFileSync(file, 'utf8')
   for (const line of text.split('\n')) {
-    if (SECRET.test(line) && !/public_api_hash/.test(line)) fail(`${file}: looks like a hard-coded credential: ${line.trim().slice(0, 80)}`)
+    if (SECRET.test(line)) fail(`${file}: looks like a hard-coded credential: ${line.trim().slice(0, 80)}`)
   }
 }
 

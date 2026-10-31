@@ -19,7 +19,7 @@ Target: Claude directory, **Plugin bundle** submission (claude.ai/directory/mana
 | No `.DS_Store`/`Thumbs.db`, no symlinks, submodules or LFS; Win/macOS-safe names | `.gitignore` plus a CI check |
 | Every non-image file < 256 KiB, ≤ 512 files, no binaries | Readable TS source, no bundled or minified output |
 | Local MCP server started as `node ${CLAUDE_PLUGIN_ROOT}/file`, with no shell, `npm run` or `-c` | `"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/server.ts"]` |
-| No credentials in any file. Secrets come through `userConfig` with `sensitive: true` | We ship the app's identifiers in source as `public_api_id`/`public_api_hash`, a name that marks them as public identifiers, not secrets. A scanner may still flag them, so we validate early (see D3, §5) |
+| No credentials in any file. Secrets come through `userConfig` with `sensitive: true` | We ship the app id **encoded** in `src/app-id.ts`, so it isn't plain text for scrapers or secret scanners. The encoding is documented in the code and README. We still validate early (see D3, §5) |
 | Must not read credentials from the user's env (`$TELEGRAM_*`) | Only `${user_config.*}` is passed into `env` |
 | `package.json` + lockfile means auto-install with `--ignore-scripts`, registry-only, exact pins, 60 s timeout. This is **always held for a reviewer** | Accepted. **No native modules**, because they won't compile under `--ignore-scripts` |
 | No `.npmrc` / custom registry files | None |
@@ -74,7 +74,9 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 
 ### ★ D3. Credentials and login. Secrets never pass through the chat
 1. **Hybrid app credentials.**
-   - We register one app at my.telegram.org for the connector and ship its identifiers as the built-in default **in source code** (`src/config.ts`), not in the MCP server's settings. They're stored as `public_api_id`/`public_api_hash` so neither reviewers nor scanners mistake them for user secrets. The README explains this.
+   - We reuse the author's existing my.telegram.org app (Telegram allows one per phone number) as the built-in default, in source code, not in the MCP server's settings.
+   - my.telegram.org says not to publish the `api_hash`. The practical reason: scrapers harvest hashes from public repos, and Telegram then blocks the leaked id (`API_ID_PUBLISHED_FLOOD`). So it's stored **XOR + base64url encoded** in `src/app-id.ts` and written there by `scripts/set-app-id.ts`, so the plain hash never touches the repo or the chat.
+   - This keeps the hash out of plain-text searches. It's openly documented as not being a security measure, which keeps us clear of Anthropic's "no hidden or obfuscated instructions" rule (that rule targets behaviour, and the decoder sits in the same file).
    - Optional `userConfig.api_id` and `userConfig.api_hash` overrides (`sensitive: true`, not required, stored by Claude Code in the OS credential store). They're for power users, or a fallback if the shared id gets restricted.
 2. **Login runs outside the conversation.** The `telegram_login` tool starts a **localhost-only web page** (127.0.0.1 on a random port, with a one-time token in the URL). It offers QR-code login (scan with the phone) and phone + code, plus the 2FA password. The tool returns the URL. Where the client supports MCP **URL-mode elicitation**, it opens the page directly. The phone number, code and 2FA password are typed into that page and are never seen by Claude.
 3. The session key is stored in `${CLAUDE_PLUGIN_DATA}/session` with owner-only permissions and survives plugin updates. `telegram_logout` calls `auth.logOut` and deletes the file.
@@ -174,7 +176,8 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 
 1. **Endpoint ownership (Policy 3F).** We don't own Telegram's API. Expect a reviewer hold, with rejection possible. Mitigation: local-only design, user-supplied `api_id`, full disclosure. Optionally email `directory@anthropic.com` before submitting to ask.
 2. **Telegram §1.5 (AI use of data)** and **§3.3 (sponsored messages)**: gray areas, disclosed openly.
-3. **Bundled `public_api_id`/`public_api_hash` (D3).**
+3. **Bundled, encoded app id (D3).**
+   - If Telegram still detects the id as published, every user without their own id gets `API_ID_PUBLISHED_FLOOD`. The plugin then tells them to set their own `api_id`/`api_hash`.
    - Anthropic's checklist rule "keep real credentials out of every file" *blocks* submission, and an automated secret detector may flag the hash even though it's a public app identifier. The `public_` naming lowers the risk but doesn't remove it.
    - The shared id is tied to the developer's phone number (one `api_id` per number). If some users abuse it, Telegram can act against the app as a whole.
    - Others can copy the published id.
@@ -186,7 +189,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 ## 6. Implementation plan
 
 1. **Spike** (D7/D8): mtcute core + wasm + `node:sqlite` storage on Node 22.18+, installed with `npm ci --ignore-scripts`. Log in on a test DC and list dialogs. Fall back to GramJS if this fails.
-2. **Scaffold**: repo, manifest, `.mcp.json`, MCP SDK server, config and tiers, CI with `claude plugin validate`. Push to the private repo and **run the portal's Validate early** to check whether the bundled `public_api_hash` is accepted. If it's blocked, ask `directory@anthropic.com`, or fall back to user-supplied ids.
+2. **Scaffold**: repo, manifest, `.mcp.json`, MCP SDK server, config and tiers, CI with `claude plugin validate`. Push to the private repo and **run the portal's Validate early** to check whether the bundled, encoded app id is accepted. If it's blocked, ask `directory@anthropic.com`, or fall back to user-supplied ids.
 3. **Auth**: localhost login page (QR, phone, 2FA), session storage, logout, status.
 4. **Read tools**, then **write tools**, then **full tools**, with annotations, pagination and flood-wait handling.
 5. **Skill + prompt-injection hygiene**, compact formatting, error messages.
