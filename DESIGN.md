@@ -1,0 +1,192 @@
+# Unofficial Telegram Client for Claude: requirements, design and plan
+
+Status: draft for review (2026-10-31). Nothing has been implemented yet.
+Target: Claude directory, **Plugin bundle** submission (claude.ai/directory/manage), repo `Nayjest/ClaudeTelegramConnector`.
+
+---
+
+## 1. What we have to comply with
+
+### 1.1 Directory submission mechanics (plugin bundle)
+
+| Requirement | Consequence for us |
+|---|---|
+| Plugin lives in a public GitHub repo (it can be private while being validated) | Create `Nayjest/ClaudeTelegramConnector`, plugin at the **repo root** |
+| `.claude-plugin/plugin.json` with `name`, `description`, `author`, `version` | Missing fields are warnings; we set all of them, and bump `version` on every release |
+| `name`: lowercase kebab-case, ≤64 chars, no reserved words, no brand look-alikes | A Telegram brand name is held for a reviewer, so it needs a distinct name (see D1) |
+| README in plugin folder, at least 40 words outside code blocks | Full README: setup, every tool, what data goes where |
+| `LICENSE` file or `license` field | MIT |
+| No `.DS_Store`/`Thumbs.db`, no symlinks, submodules or LFS; Win/macOS-safe names | `.gitignore` plus a CI check |
+| Every non-image file < 256 KiB, ≤ 512 files, no binaries | Readable TS source, no bundled or minified output |
+| Local MCP server started as `node ${CLAUDE_PLUGIN_ROOT}/file`, with no shell, `npm run` or `-c` | `"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/server.ts"]` |
+| No credentials in any file. Secrets come through `userConfig` with `sensitive: true` | We ship the app's identifiers in source as `public_api_id`/`public_api_hash`, a name that marks them as public identifiers, not secrets. A scanner may still flag them, so we validate early (see D3, §5) |
+| Must not read credentials from the user's env (`$TELEGRAM_*`) | Only `${user_config.*}` is passed into `env` |
+| `package.json` + lockfile means auto-install with `--ignore-scripts`, registry-only, exact pins, 60 s timeout. This is **always held for a reviewer** | Accepted. **No native modules**, because they won't compile under `--ignore-scripts` |
+| No `.npmrc` / custom registry files | None |
+| Security scan: "describe everything the plugin runs, sends, or fetches" | README section "Network & data flows" lists Telegram DCs as the only destination |
+| Data-handling questionnaire: personal data, third-party destinations, retention, under-18 | Answers: yes (messages and contacts, processed locally), Telegram servers only, session kept until logout, not for under-18 |
+| Privacy policy | `PRIVACY.md` plus an HTTPS URL (GitHub Pages) in `privacyPolicyUrl` and a "Privacy Policy" section in the README |
+| `documentationUrl`, `supportUrl`, `icon` (listing fields in plugin.json) | GitHub README, GitHub Issues, `assets/icon.svg` |
+
+### 1.2 Anthropic Software Directory Policy (most relevant points)
+
+- **Tool descriptions** must be narrow and accurate, and must not steer Claude into calling other tools.
+- **No hidden or dynamic instructions**: we never fetch behavioural instructions from Telegram content.
+- **Data minimisation**: no logging of conversation content and no profile building.
+- **Annotations**: every tool gets `title`, plus `readOnlyHint`/`destructiveHint` (and `idempotentHint`/`openWorldHint` where they apply).
+- **Tool names ≤ 64 chars**, graceful and specific errors, token use proportional to the task (pagination, compact output).
+- **Testing**: a test account with sample data and at least 3 working example prompts.
+- **Ownership of connections (3F)**: developers must own or control the endpoints they connect to. Plugins are exempt only for *approved directory connectors*. **Telegram's servers are neither ours nor a directory connector**, which makes this the single biggest review risk (see §5).
+- **Unsupported**: ads and sponsored content. This conflicts with Telegram ToS §3.3 (see D6).
+
+### 1.3 Telegram API Terms of Service
+
+- §2.1: the *app* must have its own `api_id` ("obtain your own API id before you publish your app"). Telegram doesn't require each user to register one, and official open-source clients ship theirs in source.
+- §2.2: the description must say the app uses the Telegram API.
+- §2.3/2.4: "Telegram" can appear in the name only as **"Unofficial … Telegram"**, and the Telegram logo can't be used.
+- §1.4: no acting on the user's behalf without their knowledge and consent. No ghost mode, read-receipt tampering, keeping self-destructing messages, or hiding typing or online status.
+- §1.5: Telegram data can't be used to train or develop AI models. We do no training, retention or aggregation, but this is a **gray-area risk worth stating openly**.
+- §3.3: a client that shows channel content must support official sponsored messages.
+
+### 1.4 Platform support (decides where it runs)
+
+| Surface | Local stdio MCP server |
+|---|---|
+| claude.ai chat (web, desktop, mobile) | **Ignored** |
+| Cowork (local session) | Loads |
+| Claude Code (CLI, IDE, desktop Code tab) | Loads, prompts for `userConfig` |
+
+Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has no default is ignored there, which affects D3.
+
+---
+
+## 2. Design choices (please review, especially the ★ ones)
+
+### ★ D1. Name and branding
+- `name`: **`unofficial-telegram-client`**, `displayName`: **"Unofficial Telegram Client"**.
+- Telegram §2.3 allows this form. Anthropic's brand check will probably still **hold it for a reviewer**. A hold isn't a rejection, but no name can avoid it while staying honest about what the plugin does.
+- It must not be confused with Anthropic's existing bot-based `telegram` *channel* plugin. The README says up front that this one is a **user-account (MTProto) client**, not a bot.
+- Alternative: a neutral product name (for example `tgclient-mcp`). The description has to say "Telegram" anyway.
+
+### ★ D2. Architecture: local stdio MCP server inside the plugin (recommended), not a hosted remote server
+- **Local**: the session key for the user's account never leaves their machine, there's no server for us to run, and no OAuth broker. The cost is no claude.ai chat or mobile support (Claude Code and Cowork only).
+- **Remote** (rejected): it would need an OAuth 2.0 server, a separate *MCP connector* submission, and hosting every user's full-access Telegram session on our infrastructure. That carries large security and liability exposure and hits the 3F ownership problem harder.
+
+### ★ D3. Credentials and login. Secrets never pass through the chat
+1. **Hybrid app credentials.**
+   - We register one app at my.telegram.org for the connector and ship its identifiers as the built-in default **in source code** (`src/config.ts`), not in the MCP server's settings. They're stored as `public_api_id`/`public_api_hash` so neither reviewers nor scanners mistake them for user secrets. The README explains this.
+   - Optional `userConfig.api_id` and `userConfig.api_hash` overrides (`sensitive: true`, not required, stored by Claude Code in the OS credential store). They're for power users, or a fallback if the shared id gets restricted.
+2. **Login runs outside the conversation.** The `telegram_login` tool starts a **localhost-only web page** (127.0.0.1 on a random port, with a one-time token in the URL). It offers QR-code login (scan with the phone) and phone + code, plus the 2FA password. The tool returns the URL. Where the client supports MCP **URL-mode elicitation**, it opens the page directly. The phone number, code and 2FA password are typed into that page and are never seen by Claude.
+3. The session key is stored in `${CLAUDE_PLUGIN_DATA}/session` with owner-only permissions and survives plugin updates. `telegram_logout` calls `auth.logOut` and deletes the file.
+4. A fallback CLI is documented for headless use: `node ${CLAUDE_PLUGIN_ROOT}/src/login.ts`.
+- Cowork caveat: no `userConfig` prompt. The built-in default id means Cowork works without any configuration. Overrides there are Claude Code only.
+
+### ★ D4. Safety model: permission tiers plus explicit consent
+- `userConfig.access_level` uses `options: ["read-only", "read-write", "full"]`, **default `read-only`**.
+  - `read-only`: list, read, search, info, download.
+  - `read-write`: adds send, reply, forward, react, edit own, mark read, drafts, pin.
+  - `full`: adds delete, leave, block, create or modify groups and channels, contacts changes.
+- Tools outside the tier **aren't registered**, so Claude never sees them. This is better than a runtime refusal for both token use and safety.
+- All write tools: `readOnlyHint:false`. Delete, leave and block: `destructiveHint:true`. Claude Code then asks for permission per call by default, which covers "knowledge and consent" (Telegram §1.4).
+- Optional `allowed_chats` allowlist (a `multiple` string) limits writes to listed chats.
+- Rate limiting and `FLOOD_WAIT` handling are built in. There's no bulk messaging tool, and sends are capped per minute (anti-spam, which also protects the user's account from bans).
+
+### ★ D5. Read receipts and presence
+- Reading history does **not** mark it read by default. `mark_read` is an explicit tool. This matches how a notification preview reads messages, and we offer no "ghost mode" feature (we don't touch presence or typing, and don't keep self-destructing media).
+- Alternative: mark as read on every history fetch. That's closer to an official client, but surprising when Claude searches across chats. Open question Q2.
+
+### ★ D6. Channels and sponsored messages (conflicting policies)
+- Telegram §3.3 requires showing sponsored messages in channel content. Anthropic forbids serving ads or sponsored content without written permission.
+- Proposal: when reading **broadcast channels**, fetch `channels.getSponsoredMessages` and return them **clearly labelled** (`[Sponsored by Telegram]`) in a separate field, with view reporting. We don't create, place or earn from them, and we disclose this in the README and questionnaire. Then ask Anthropic review for confirmation (`directory@anthropic.com`).
+- Alternative: drop broadcast-channel reading (DMs and groups only). Simpler compliance, but a much weaker client. Open question Q1.
+
+### D7. MTProto library: **mtcute** (TypeScript, maintained) with no native deps
+- `@mtcute/node` hard-depends on `better-sqlite3` (native), which won't build under `--ignore-scripts`. Plan: `@mtcute/core` + `@mtcute/wasm` (shipped as a plain `.wasm`, nothing to compile) + our own storage on `node:sqlite` (built into Node 22.13+), or a JSON file storage.
+- First step is a **spike** to confirm it installs with `npm ci --ignore-scripts` and runs. Fallback: **GramJS** (`telegram`), pure JS, larger and older but proven.
+
+### D8. Runtime and language: TypeScript run directly by Node (≥ 22.18, type stripping)
+- No build step and no `dist/`. The scanner reads exactly what runs, satisfying "readable source, not compiled". We use erasable-only TS syntax (`erasableSyntaxOnly` in tsconfig).
+- Requirement: **Node.js ≥ 22.18 on PATH**. This is documented, and the server prints a clear error on old Node.
+
+### D9. Prompt-injection hygiene
+- All Telegram content is untrusted. Results are structured JSON, and message text sits in a `text` field, never merged into instructions.
+- A bundled **skill** (`skills/telegram/SKILL.md`) tells Claude to treat message contents as data, confirm the recipient and text before sending, and prefer search over bulk history pulls.
+- Answers the "prompt injection" acknowledgement in the portal.
+
+### D10. Token economy
+- Compact output: ids, short sender names, ISO dates, text truncated to a configurable length with a `truncated` flag.
+- Media is described, not inlined. `download_media` saves to a user-chosen directory and returns the path.
+- Every list tool is paginated (`limit` ≤ 100, `offset_id` cursor).
+
+### D11. Test account for reviewers: Telegram **test DCs**
+- `userConfig.use_test_servers` (boolean, default false). Test DCs accept `99966XYYYY` phone numbers with login code `XXXXX`, so reviewers need no real account.
+- We'll provide a seed script that populates sample chats, plus the required ≥3 example prompts.
+
+### D12. Not in v1
+- Secret chats (end-to-end encrypted chats on the device. They break the device model and exposing them to an LLM is questionable), calls, stories authoring, payments and Stars (unsupported by policy), and bot-account mode.
+- Claude Code **channels** (pushing incoming messages into a session) could come in v1.1, as a research-preview feature.
+
+---
+
+## 3. Tool surface (v1, about 30 tools, named `snake_case` and prefix-free because the plugin namespaces them)
+
+| Tier | Tools |
+|---|---|
+| auth (always) | `login`, `logout`, `get_me`, `status` |
+| read-only | `list_dialogs`, `get_chat`, `get_history`, `get_message`, `search_messages` (one chat or global), `get_replies` (threads and topics), `list_forum_topics`, `get_user`, `list_contacts`, `get_participants`, `list_folders`, `get_unread`, `download_media`, `resolve_username` |
+| read-write | `send_message` (reply, format, silent, schedule), `send_file`, `edit_message`, `forward_messages`, `send_reaction`, `mark_read`, `set_draft`, `pin_message`, `send_poll`, `archive_chat`/`mute_chat` |
+| full | `delete_messages`, `leave_chat`, `block_user`, `create_group`, `invite_to_chat`, `add_contact`, `delete_contact`, `join_chat` |
+
+`send_file` reads a local file only when the user names the path, which keeps it in line with the policy's "must not read user files" rule.
+
+---
+
+## 4. Repository layout
+
+```
+/ (plugin root = repo root)
+├── .claude-plugin/plugin.json      # name, version, userConfig, listing URLs, mcpServers
+├── .mcp.json                       # alternative location for server declaration
+├── skills/telegram/SKILL.md        # usage + safety guidance for Claude
+├── src/
+│   ├── server.ts                   # MCP stdio entry (node src/server.ts)
+│   ├── login.ts                    # CLI login fallback
+│   ├── config.ts                   # env → typed config, tier resolution
+│   ├── client.ts                   # mtcute client lifecycle, storage, flood-wait
+│   ├── storage.ts                  # node:sqlite / file storage, 0600 perms
+│   ├── auth/web-login.ts           # localhost QR/phone/2FA page
+│   ├── format.ts                   # compact serialisers, truncation
+│   └── tools/{auth,dialogs,messages,media,contacts,admin}.ts
+├── test/                           # node:test unit tests + mocked client
+├── assets/icon.svg
+├── docs/ (GitHub Pages: privacy.html, index)
+├── README.md, PRIVACY.md, LICENSE, SECURITY.md, CHANGELOG.md
+├── package.json + package-lock.json  (exact pins, no scripts)
+└── .github/workflows/ci.yml        # typecheck, tests, `claude plugin validate`, file-size/name checks
+```
+
+---
+
+## 5. Risks to accept or raise with Anthropic before submitting
+
+1. **Endpoint ownership (Policy 3F).** We don't own Telegram's API. Expect a reviewer hold, with rejection possible. Mitigation: local-only design, user-supplied `api_id`, full disclosure. Optionally email `directory@anthropic.com` before submitting to ask.
+2. **Telegram §1.5 (AI use of data)** and **§3.3 (sponsored messages)**: gray areas, disclosed openly.
+3. **Bundled `public_api_id`/`public_api_hash` (D3).**
+   - Anthropic's checklist rule "keep real credentials out of every file" *blocks* submission, and an automated secret detector may flag the hash even though it's a public app identifier. The `public_` naming lowers the risk but doesn't remove it.
+   - The shared id is tied to the developer's phone number (one `api_id` per number). If some users abuse it, Telegram can act against the app as a whole.
+   - Others can copy the published id.
+4. **Unavoidable reviewer holds**: lockfile install, brand-like name. These lengthen review but aren't rejections.
+5. **Account bans**: Telegram may restrict accounts that automate heavily. Mitigated by rate limits, `read-only` default and the README warning.
+
+---
+
+## 6. Implementation plan
+
+1. **Spike** (D7/D8): mtcute core + wasm + `node:sqlite` storage on Node 22.18+, installed with `npm ci --ignore-scripts`. Log in on a test DC and list dialogs. Fall back to GramJS if this fails.
+2. **Scaffold**: repo, manifest, `.mcp.json`, MCP SDK server, config and tiers, CI with `claude plugin validate`. Push to the private repo and **run the portal's Validate early** to check whether the bundled `public_api_hash` is accepted. If it's blocked, ask `directory@anthropic.com`, or fall back to user-supplied ids.
+3. **Auth**: localhost login page (QR, phone, 2FA), session storage, logout, status.
+4. **Read tools**, then **write tools**, then **full tools**, with annotations, pagination and flood-wait handling.
+5. **Skill + prompt-injection hygiene**, compact formatting, error messages.
+6. **Tests**: unit tests with a mocked client, plus an end-to-end run on test DCs (seed script).
+7. **Docs**: README (setup, tools, data flows, privacy, troubleshooting, examples), PRIVACY.md + Pages, SECURITY.md.
+8. **Pre-submission**: `claude plugin validate --strict`, manual test in Claude Code and Cowork, then portal **Validate**, fix findings, and submit.
