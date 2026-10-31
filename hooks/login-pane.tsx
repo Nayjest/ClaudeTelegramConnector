@@ -108,8 +108,17 @@ export const register: Register = (on) => {
     next.called ? { deny: 'The Telegram login pane failed. Call `status` to see whether the login finished.' } : next(e),
   )
 
-  // The pane's own channel to the server: not for Claude.
-  on('tool.call', { tool: PANE_TOOL }, async () => ({ deny: PANE_TOOL_DENIED })).catch(() => ({ deny: PANE_TOOL_DENIED }))
+  // The pane's own channel to the server: this plugin's calls go through, Claude's are refused.
+  on('tool.call', { tool: PANE_TOOL }, async ($, e, next) =>
+    next.origin.plugin === $.plugin.name ? next(e) : { deny: PANE_TOOL_DENIED },
+  ).catch(($, e, next) => (next.called ? undefined : { deny: PANE_TOOL_DENIED }))
+
+  // The pane's calls to login_pane are the person's own clicks and typing in the pane. Approve them, so
+  // permission modes that ask a classifier about each call (auto mode) don't refuse them for lacking
+  // a matching chat request. Only calls this plugin makes; Claude's are refused above.
+  on('tool.check', { tool: PANE_TOOL }, async ($, e, next) =>
+    next.origin.plugin === $.plugin.name ? { decision: 'allow' as const } : next(e),
+  ).catch(($, e, next) => (next.called ? undefined : next(e)))
 
   on('ui.close', async ($, e, next) => {
     if (e.id === PANE) {

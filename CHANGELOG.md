@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.1 (unreleased)
 
 - First version: local MCP server for a personal Telegram account (mtcute).
 - Browser login page on 127.0.0.1 (QR code or phone, code and two-step password) that keeps credentials out of the conversation.
