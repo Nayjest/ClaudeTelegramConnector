@@ -39,13 +39,21 @@ function supportedDialogs(ctx: ToolContext): Dialogs {
 }
 
 const DIALOG_TIMEOUT_MS = 10 * 60_000
+/** A decline faster than this came from the app, not from a person. */
+const AUTO_DECLINE_MS = 2_000
+
+/** Thrown when the app answers a dialog before anyone could have seen it. */
+class DialogsUnavailable extends Error {}
 
 async function formDialog(ctx: ToolContext, message: string, schema: FormSchema): Promise<Record<string, unknown> | null> {
+  const started = Date.now()
   const res = await ctx.server.server.elicitInput(
     { mode: 'form', message, requestedSchema: schema as never },
     { timeout: DIALOG_TIMEOUT_MS },
   )
-  return res.action === 'accept' ? (res.content ?? {}) : null
+  if (res.action === 'accept') return res.content ?? {}
+  if (Date.now() - started < AUTO_DECLINE_MS) throw new DialogsUnavailable()
+  return null
 }
 
 /** The connected app and the dialogs it supports, reported to help diagnose login on each surface. */
@@ -76,11 +84,15 @@ async function showPage(ctx: ToolContext, page: LoginServer, mode: 'qr' | 'passw
       : 'Scan the QR code on the page that opens with Telegram on your phone (Settings → Devices → Link Desktop Device). It runs only on this computer.'
   if (dialogs.url) {
     const elicitationId = randomUUID()
+    const started = Date.now()
     const res = await ctx.server.server
       .elicitInput({ mode: 'url', message, url: page.url, elicitationId }, { timeout: DIALOG_TIMEOUT_MS })
       .catch(() => null)
     if (res?.action === 'accept') return { shown: true as const, elicitationId }
-    if (res) return { shown: false as const, declined: true }
+    // Some apps declare URL dialogs but answer "decline" without showing anything
+    // (seen in the Claude Desktop Code tab, Claude Code 2.1.309). Nobody can read
+    // and decline a prompt that fast, so treat it as "no dialog" and open the browser.
+    if (res && Date.now() - started > AUTO_DECLINE_MS) return { shown: false as const, declined: true }
   }
   if (await openInBrowser(page.url)) return { shown: true as const }
   return { shown: false as const, declined: false }
@@ -161,12 +173,20 @@ export const authTools = [
       const page = await startPage(client, 'qr')
       const shown = await showPage(ctx, page, 'qr', dialogs)
       if (shown.shown) return waitForPage(ctx, page, shown.elicitationId)
-      if (shown.declined) return { logged_in: false, cancelled: true, note: 'The user declined to open the login page. Only try again if they ask.' }
+      if (shown.declined) {
+        return { logged_in: false, cancelled: true, login_page: page.url, note: 'The user declined the "open link" prompt. Mention that they can still open the login_page link themselves; do not retry unless they ask.' }
+      }
 
       // No way to open the page here (e.g. a remote machine). Apps with form dialogs can still log in by phone number.
       if (!dialogs.form) return linkResult(ctx, page, 'qr')
       page.stop()
-      const result = await loginInSession(client, (message, schema) => formDialog(ctx, message, schema), { allowQr: false })
+      let result
+      try {
+        result = await loginInSession(client, (message, schema) => formDialog(ctx, message, schema), { allowQr: false })
+      } catch (e) {
+        if (e instanceof DialogsUnavailable) return linkResult(ctx, await startPage(client, 'qr'), 'qr')
+        throw e
+      }
       switch (result.status) {
         case 'done':
           return accountSummary(ctx)
