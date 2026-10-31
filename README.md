@@ -156,6 +156,7 @@ Not intended for users under 18.
 |---|---|
 | `needs Node.js 22.18 or newer` | Install a current Node.js and restart Claude. |
 | Tools missing | Check the access level in `/telegram-settings` (or `access_level` in `settings.json`, path in `status`, then start a new session). |
+| A read was "denied by the Claude Code auto mode classifier" | Claude Code's auto mode reviews every tool call, and may decline reading a chat it judges sensitive. The plugin never receives that call, so its access level doesn't matter. Approve the read when asked, run the session in another permission mode, or allow the plugin's read tools in your Claude Code settings, e.g. `"permissions": { "allow": ["mcp__plugin_unofficial-telegram-client_telegram__get_history"] }` (add others, such as `list_dialogs` or `search_messages`, the same way). |
 | "Not logged in" | Ask Claude to log in again. Sessions end if you terminate them in *Settings → Devices*. |
 | "could not find that chat" | Use an @username, or call `list_dialogs` first so the chat's id is known to the session. |
 | `API_ID_PUBLISHED_FLOOD` or app id errors | Create your own app at my.telegram.org and set `api_id`/`api_hash`. |
