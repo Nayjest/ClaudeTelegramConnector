@@ -83,7 +83,7 @@ async function checkAllowed(ctx: ToolContext, refs: string[]): Promise<void> {
     const peer = await client.getPeer(parseChat(ref))
     if (!allowedIds.has(peer.id)) {
       throw new Error(
-        `"${peer.displayName}" is not in the allowed_chats setting, so this plugin will not change it. Ask the user to add it in the plugin settings if they want to allow this.`,
+        `"${peer.displayName}" is not in the allowed_chats setting, so this plugin will not change it. If the user wants to allow it, they can add it to allowed_chats in the plugin settings.json (the status tool shows where it is).`,
       )
     }
   }

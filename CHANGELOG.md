@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.2.4 (unreleased)
+## 0.2.5 (unreleased)
+
+- Settings moved from plugin settings (`userConfig`) to `settings.json` in the plugin data folder: Claude Desktop drops plugin MCP servers that use plugin settings, which made the server fail to connect there.
+- The MCP server is declared in `plugin.json`; the repo no longer has a `.mcp.json`.
+
+## 0.2.4
 
 - First version: local MCP server for a personal Telegram account (mtcute).
 - Browser login page on 127.0.0.1 (QR code or phone, code and two-step password) that keeps credentials out of the conversation.

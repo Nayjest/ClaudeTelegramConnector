@@ -22,6 +22,7 @@ async function accountSummary(ctx: ToolContext) {
     logged_in: true,
     account: formatUser(me),
     access_level: ctx.config.accessLevel,
+    settings_file: ctx.config.settingsFile,
     test_servers: ctx.config.testServers || undefined,
   }
 }
@@ -173,7 +174,7 @@ export const authTools = [
     name: 'status',
     title: 'Telegram connection status',
     description:
-      'Check whether a Telegram account is logged in, which account it is, and the access level set in the plugin settings. With wait_seconds, first waits for a login started with the `login` tool to finish.',
+      'Check whether a Telegram account is logged in, which account it is, the access level, and where the plugin settings.json is. With wait_seconds, first waits for a login started with the `login` tool to finish.',
     tier: 'always',
     annotations: { readOnlyHint: true, openWorldHint: true },
     input: {

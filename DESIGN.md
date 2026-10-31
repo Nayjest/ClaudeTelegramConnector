@@ -95,6 +95,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 - Cowork caveat: no `userConfig` prompt. The built-in default id means Cowork works without any configuration. Overrides there are Claude Code only.
 
 ### ★ D4. Safety model: permission tiers plus explicit consent
+- **Where settings live (changed 2026-10-31):** `settings.json` in the plugin data folder, read by the server; TG_* env vars override it. Not `userConfig`: Claude Desktop logs `user_config is not supported on the desktop host bridge; dropping server` and refuses to start a plugin MCP server whose config references `${user_config.*}`. The manifest therefore declares no `userConfig`, and the server needs none to start.
 - `userConfig.access_level` uses `options: ["read-only", "read-write", "full"]`, **default `full`** (changed from `read-only` on 2026-10-31, at the author's request).
   - Reason: a full-featured client works out of the box. Nobody chooses an access level at login, and few users open plugin settings.
   - Safety still comes from per-call permission prompts in Claude Code (write tools aren't read-only, and irreversible ones carry `destructiveHint`), the bundled skill's confirm-before-sending rules, the send rate limit and the optional `allowed_chats`.

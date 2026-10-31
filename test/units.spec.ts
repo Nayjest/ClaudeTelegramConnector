@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
 import { Long } from '@mtcute/core'
@@ -113,6 +116,28 @@ describe('config', () => {
     assert.throws(() => withEnv({ TG_API_ID: '1' }, loadConfig), /both api_id and api_hash/)
     assert.throws(() => withEnv({ TG_API_ID: 'x', TG_API_HASH: VALID.TG_API_HASH }, loadConfig), /api_id must be/)
     assert.throws(() => withEnv({ ...VALID, TG_ACCESS_LEVEL: 'root' }, loadConfig), /access_level/)
+  })
+
+  it('reads settings.json from the data folder, with environment variables taking precedence', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tg-settings-'))
+    try {
+      writeFileSync(
+        join(dir, 'settings.json'),
+        JSON.stringify({ access_level: 'read-only', allowed_chats: ['@a', '-100123'], sends_per_minute: 5, use_test_servers: true }),
+      )
+      const c = withEnv({ ...VALID, TG_DATA_DIR: dir }, loadConfig)
+      assert.equal(c.accessLevel, 'read-only')
+      assert.deepEqual(c.allowedChats, ['@a', '-100123'])
+      assert.equal(c.sendsPerMinute, 5)
+      assert.equal(c.testServers, true)
+      assert.equal(c.settingsFile, join(dir, 'settings.json'))
+      assert.equal(withEnv({ ...VALID, TG_DATA_DIR: dir, TG_ACCESS_LEVEL: 'full' }, loadConfig).accessLevel, 'full')
+
+      writeFileSync(join(dir, 'settings.json'), '{ not json')
+      assert.throws(() => withEnv({ ...VALID, TG_DATA_DIR: dir }, loadConfig), /not a valid JSON object/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('orders access levels', () => {

@@ -320,7 +320,7 @@ export const readTools = [
     name: 'download_media',
     title: 'Download media',
     description:
-      'Save the photo, video, document, voice note or other file attached to a message into the download folder from the plugin settings. Returns the saved file path.',
+      'Save the photo, video, document, voice note or other file attached to a message into the download folder (download_dir in the plugin settings.json). Returns the saved file path.',
     tier: 'read-only',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     input: {

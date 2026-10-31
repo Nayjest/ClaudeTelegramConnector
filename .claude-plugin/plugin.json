@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "unofficial-telegram-client",
   "displayName": "Unofficial Telegram Client",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Use your personal Telegram account from Claude: read, search and summarise chats, send and organise messages. A local MCP server that talks to the Telegram API directly from your computer. Not affiliated with Telegram.",
   "author": {
     "name": "Vitalii Stepanenko",
@@ -32,67 +32,8 @@
       ],
       "env": {
         "TG_DATA_DIR": "${CLAUDE_PLUGIN_DATA}",
-        "TG_ACCESS_LEVEL": "${user_config.access_level}",
-        "TG_ALLOWED_CHATS": "${user_config.allowed_chats}",
-        "TG_DOWNLOAD_DIR": "${user_config.download_dir}",
-        "TG_SENDS_PER_MINUTE": "${user_config.sends_per_minute}",
-        "TG_API_ID": "${user_config.api_id}",
-        "TG_API_HASH": "${user_config.api_hash}",
-        "TG_TEST_SERVERS": "${user_config.use_test_servers}",
         "NODE_NO_WARNINGS": "1"
       }
-    }
-  },
-  "userConfig": {
-    "access_level": {
-      "type": "string",
-      "title": "Access level",
-      "description": "full (default): everything, including deleting messages, joining and leaving chats, blocking users, and managing groups and contacts. read-write: read, send, edit, forward, react, mark read, pin, archive and mute, with no deleting, leaving, blocking or contact changes. read-only: read and search only. Claude Code still asks before each action unless you allow it.",
-      "options": [
-        "read-only",
-        "read-write",
-        "full"
-      ],
-      "default": "full"
-    },
-    "allowed_chats": {
-      "type": "string",
-      "title": "Allowed chats for changes",
-      "description": "Optional. Comma-separated @usernames or chat ids that sending and other changes are limited to. Leave empty to allow any chat. Reading is never limited.",
-      "default": ""
-    },
-    "download_dir": {
-      "type": "string",
-      "title": "Download folder",
-      "description": "Optional. Folder where downloaded media is saved. Default: Downloads/Telegram (Claude) in your home folder.",
-      "default": ""
-    },
-    "sends_per_minute": {
-      "type": "number",
-      "title": "Send limit per minute",
-      "description": "Maximum messages Claude may send per minute. Protects your account from Telegram's anti-spam limits.",
-      "default": 20,
-      "min": 1,
-      "max": 120
-    },
-    "api_id": {
-      "type": "string",
-      "title": "Custom api_id (optional)",
-      "description": "Leave empty to use this plugin's built-in Telegram app id. To use your own app instead, create one at https://my.telegram.org and enter its api_id and api_hash.",
-      "default": ""
-    },
-    "api_hash": {
-      "type": "string",
-      "title": "Custom api_hash (optional)",
-      "description": "The api_hash of your own Telegram app from https://my.telegram.org. Leave empty to use the built-in app id.",
-      "sensitive": true,
-      "default": ""
-    },
-    "use_test_servers": {
-      "type": "boolean",
-      "title": "Use Telegram test servers",
-      "description": "For development and review only: connect to Telegram's separate test environment instead of your real account.",
-      "default": false
     }
   }
 }

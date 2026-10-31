@@ -39,12 +39,18 @@ Command-line alternative, for headless machines: run `node src/login.ts` from th
 
 ## Settings
 
-In Claude Code: `/plugin` → *Installed* → *Unofficial Telegram Client* → *Configure*.
+Everything works without configuration. To change a setting, create `settings.json` in the plugin's data folder (ask Claude for the Telegram `status`: it shows the exact path, normally `~/.claude/plugins/data/unofficial-telegram-client-<marketplace>/settings.json`), then start a new session. For example:
+
+```json
+{ "access_level": "read-write", "allowed_chats": ["@family", "me"] }
+```
+
+Settings live in this file rather than in Claude's plugin settings dialog because Claude Desktop doesn't pass plugin settings to local MCP servers.
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `access_level` | `full` | `full`: everything below, plus delete messages, join/leave chats, block users, create groups, manage contacts. `read-write`: read, plus send, edit, forward, react, mark read, drafts, pin, archive, mute. `read-only`: read, search, download. Tools above your level aren't offered to Claude at all. |
-| `allowed_chats` | empty | Comma-separated @usernames or ids. When set, sending and other changes work only in these chats. Reading is never limited. |
+| `allowed_chats` | empty | List (or comma-separated string) of @usernames or ids. When set, sending and other changes work only in these chats. Reading is never limited. |
 | `download_dir` | `~/Downloads/Telegram (Claude)` | Where `download_media` saves files. |
 | `sends_per_minute` | `20` | Upper limit on messages Claude can send per minute. |
 | `api_id`, `api_hash` | empty | Optional: use your own Telegram app from [my.telegram.org](https://my.telegram.org) instead of the built-in one. |
@@ -107,7 +113,7 @@ Not intended for users under 18.
 | Problem | Fix |
 |---|---|
 | `needs Node.js 22.18 or newer` | Install a current Node.js and restart Claude. |
-| Tools missing | Check the access level in the plugin settings, then run `/reload-plugins`. |
+| Tools missing | Check `access_level` in `settings.json` (path in `status`), then start a new session. |
 | "Not logged in" | Ask Claude to log in again. Sessions end if you terminate them in *Settings → Devices*. |
 | "could not find that chat" | Use an @username, or call `list_dialogs` first so the chat's id is known to the session. |
 | `API_ID_PUBLISHED_FLOOD` or app id errors | Create your own app at my.telegram.org and set `api_id`/`api_hash`. |

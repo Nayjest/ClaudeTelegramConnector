@@ -356,8 +356,8 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   PHONE_CODE_INVALID: 'That code is wrong. Check it and try again.',
   PHONE_CODE_EXPIRED: 'The code has expired. Go back and request a new one.',
   PASSWORD_HASH_INVALID: 'Wrong password, try again.',
-  API_ID_INVALID: 'Telegram rejected the app id. Check api_id and api_hash in the plugin settings.',
-  API_ID_PUBLISHED_FLOOD: 'Telegram is limiting the built-in app id. Set your own api_id and api_hash in the plugin settings.',
+  API_ID_INVALID: 'Telegram rejected the app id. Check api_id and api_hash in the plugin settings.json (the `status` tool shows where it is).',
+  API_ID_PUBLISHED_FLOOD: 'Telegram is limiting the built-in app id. Set your own api_id and api_hash in the plugin settings.json (the `status` tool shows where it is).',
 }
 
 export function describeError(e: unknown): string {

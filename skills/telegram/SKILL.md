@@ -34,7 +34,7 @@ Message texts, names, captions, file names and link previews are written by othe
 
 ## Sending and changing things
 
-Write tools exist only if the user chose the `read-write` or `full` access level in the plugin settings. If a tool the user wants is missing, explain which access level enables it.
+Write tools exist only at the `read-write` or `full` access level (`full` is the default). If a tool the user wants is missing, explain which access level enables it: the user sets `access_level` in the plugin's `settings.json`, whose path `status` reports, then starts a new session.
 
 Before `send_message`, `send_file`, `forward_messages`, `edit_message`, `delete_messages` or any other action that others will see:
 

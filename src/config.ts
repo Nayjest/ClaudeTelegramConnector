@@ -1,6 +1,12 @@
-// Runtime configuration, read from environment variables that the plugin
-// manifest fills from the user's plugin settings (`userConfig`).
+// Runtime configuration.
+//
+// Settings live in `settings.json` in the plugin's data folder (all optional;
+// defaults apply without the file). They are deliberately not passed through
+// `${user_config.*}` in the server config: Claude Desktop drops plugin MCP
+// servers that reference user configuration, so the server must start with
+// none. TG_* environment variables override the file (development, tests).
 
+import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -18,6 +24,7 @@ export interface Config {
   allowedChats: string[]
   testServers: boolean
   dataDir: string
+  settingsFile: string
   sessionFile: string
   downloadDir: string
   maxTextLength: number
@@ -33,6 +40,35 @@ function env(name: string): string {
   return value.startsWith('${') ? '' : value
 }
 
+/** Keys accepted in settings.json, with the environment variable that overrides each. */
+export const SETTINGS = {
+  access_level: 'TG_ACCESS_LEVEL',
+  allowed_chats: 'TG_ALLOWED_CHATS',
+  download_dir: 'TG_DOWNLOAD_DIR',
+  sends_per_minute: 'TG_SENDS_PER_MINUTE',
+  api_id: 'TG_API_ID',
+  api_hash: 'TG_API_HASH',
+  use_test_servers: 'TG_TEST_SERVERS',
+  max_text_length: 'TG_MAX_TEXT_LENGTH',
+  log_level: 'TG_LOG_LEVEL',
+} as const
+
+function readSettingsFile(file: string): Record<string, unknown> {
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return {}
+  }
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>
+  } catch {
+    // Reported below.
+  }
+  throw new ConfigError(`${file} is not a valid JSON object. Fix or delete it to use the defaults.`)
+}
+
 function parseBoolean(value: string): boolean {
   return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase())
 }
@@ -43,10 +79,21 @@ function parseIntOr(value: string, fallback: number, min: number, max: number): 
 }
 
 export function loadConfig(): Config {
-  const customId = env('TG_API_ID')
-  const customHash = env('TG_API_HASH')
+  const dataDir = env('TG_DATA_DIR') || env('CLAUDE_PLUGIN_DATA') || join(homedir(), '.unofficial-telegram-client')
+  const settingsFile = join(dataDir, 'settings.json')
+  const file = readSettingsFile(settingsFile)
+  const setting = (key: keyof typeof SETTINGS): string => {
+    const fromEnv = env(SETTINGS[key])
+    if (fromEnv) return fromEnv
+    const value = file[key]
+    if (Array.isArray(value)) return value.join(',')
+    return value === undefined || value === null ? '' : String(value).trim()
+  }
+
+  const customId = setting('api_id')
+  const customHash = setting('api_hash')
   if ((customId === '') !== (customHash === '')) {
-    throw new ConfigError('Set both api_id and api_hash in the plugin settings, or leave both empty to use the built-in app id.')
+    throw new ConfigError(`Set both api_id and api_hash in ${settingsFile}, or leave both out to use the built-in app id.`)
   }
 
   // The built-in app id (see app-id.ts) unless the user configured their own.
@@ -57,36 +104,36 @@ export function loadConfig(): Config {
   if (!Number.isInteger(apiId) || apiId <= 0 || !/^[0-9a-f]{32}$/i.test(apiHash)) {
     throw new ConfigError(
       usingPublicApiId
-        ? 'This build has no built-in Telegram app id. Get your own at https://my.telegram.org (API development tools) and set api_id and api_hash in the plugin settings.'
+        ? `This build has no built-in Telegram app id. Get your own at https://my.telegram.org (API development tools) and set api_id and api_hash in ${settingsFile}.`
         : 'api_id must be a positive number and api_hash a 32-character hex string, as shown at https://my.telegram.org.',
     )
   }
 
-  const rawLevel = env('TG_ACCESS_LEVEL') || 'full'
+  const rawLevel = setting('access_level') || 'full'
   if (!ACCESS_LEVELS.includes(rawLevel as AccessLevel)) {
     throw new ConfigError(`access_level must be one of: ${ACCESS_LEVELS.join(', ')}.`)
   }
 
-  const testServers = parseBoolean(env('TG_TEST_SERVERS'))
-  const dataDir = env('TG_DATA_DIR') || env('CLAUDE_PLUGIN_DATA') || join(homedir(), '.unofficial-telegram-client')
+  const testServers = parseBoolean(setting('use_test_servers'))
 
   return {
     apiId,
     apiHash,
     usingPublicApiId,
     accessLevel: rawLevel as AccessLevel,
-    allowedChats: env('TG_ALLOWED_CHATS')
+    allowedChats: setting('allowed_chats')
       .split(/[\s,]+/)
       .map((s) => s.trim())
       .filter(Boolean),
     testServers,
     dataDir,
+    settingsFile,
     // Test-server sessions are kept apart so switching modes never mixes accounts.
     sessionFile: join(dataDir, testServers ? 'session-test.sqlite' : 'session.sqlite'),
-    downloadDir: env('TG_DOWNLOAD_DIR') || join(homedir(), 'Downloads', 'Telegram (Claude)'),
-    maxTextLength: parseIntOr(env('TG_MAX_TEXT_LENGTH'), 2000, 100, 100_000),
-    sendsPerMinute: parseIntOr(env('TG_SENDS_PER_MINUTE'), 20, 1, 120),
-    logLevel: parseIntOr(env('TG_LOG_LEVEL'), 1, 0, 5),
+    downloadDir: setting('download_dir') || join(homedir(), 'Downloads', 'Telegram (Claude)'),
+    maxTextLength: parseIntOr(setting('max_text_length'), 2000, 100, 100_000),
+    sendsPerMinute: parseIntOr(setting('sends_per_minute'), 20, 1, 120),
+    logLevel: parseIntOr(setting('log_level'), 1, 0, 5),
   }
 }
 
