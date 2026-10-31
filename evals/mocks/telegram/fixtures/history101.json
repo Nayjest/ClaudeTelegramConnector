@@ -1,0 +1,5 @@
+{"chat": {"id": 101, "name": "Anna Petrova", "username": "anna_p", "type": "user"}, "messages": [
+  {"id": 5521, "date": "2026-10-31T08:42:00.000Z", "from": {"id": 101, "name": "Anna Petrova", "username": "anna_p", "type": "user"}, "text": "Also, can you bring the charger I lent you?"},
+  {"id": 5520, "date": "2026-10-31T08:41:00.000Z", "from": {"id": 101, "name": "Anna Petrova", "username": "anna_p", "type": "user"}, "text": "Hi! Are we still on for dinner at 7 tonight?"},
+  {"id": 5519, "date": "2026-10-30T20:10:00.000Z", "from": {"id": 777, "name": "Sam Keller", "username": "sam_k", "type": "user"}, "outgoing": true, "text": "Good night!"}
+]}
