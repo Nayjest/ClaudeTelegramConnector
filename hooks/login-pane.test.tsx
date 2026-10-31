@@ -271,10 +271,12 @@ test("the commands' rows show the Telegram label instead of the plugin's name", 
       props: { command, args: '', text, isErrored: false },
     }) as never
 
-  const ours = await $.ui.mount(row('telegram-logout', 'unofficial-telegram-client: Logged out of Telegram account @nayjest.'))
-  const texts = (await ours.findAll({ type: 'Text' })).map((t) => t.text)
-  expect(texts).toEqual(['Telegram', 'Logged out of Telegram account @nayjest.'])
-  await ours.unmount()
+  for (const prefix of ['unofficial-telegram-client: ', 'unofficial-telegram-cli…: ']) {
+    const ours = await $.ui.mount(row('telegram-logout', `${prefix}Logged out of Telegram account @nayjest.`))
+    const texts = (await ours.findAll({ type: 'Text' })).map((t) => t.text)
+    expect(texts).toEqual(['Telegram', 'Logged out of Telegram account @nayjest.'])
+    await ours.unmount()
+  }
 
   const other = await $.ui.mount(row('help', 'Help text'))
   expect((await other.find({ type: 'Text' }))?.text).toBe('engine')

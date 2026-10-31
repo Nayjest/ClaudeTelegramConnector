@@ -165,7 +165,8 @@ export const register: Register = (on) => {
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
     if (e.props.command !== 'telegram-login' && e.props.command !== 'telegram-logout') return next(e)
     const { Box, Text } = $.ui.resolve(e)
-    const text = e.props.text.replace(/^unofficial-telegram-client:\s*/, '')
+    // The desktop app hands the name over shortened ("unofficial-telegram-cli…: ").
+    const text = e.props.text.replace(/^unofficial-telegram-[^:\s]*:\s*/, '')
     const isFailure = e.props.isErrored || text.startsWith('Logout failed')
     return (
       <Box flexDirection="row" gap={1}>
