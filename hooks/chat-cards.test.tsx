@@ -194,3 +194,91 @@ test('an unfolded row shows its result inline under the call', async ($) => {
   expect(texts.some((t) => /^Saved Messages · 2 messages/.test(t))).toBe(true)
   await ui.unmount()
 })
+
+// A 1×1 PNG and a few bytes standing for a JPEG; the cards never decode them.
+const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='
+const JPEG_DATA = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP'
+const viewed = {
+  images: [
+    { message_id: 5, kind: 'photo', width: 800, height: 600, mime_type: 'image/jpeg', size_bytes: 81_920, caption: 'Our new office' },
+    { message_id: 6, kind: 'image file', width: 400, height: 200, mime_type: 'image/png', size_bytes: 70 },
+  ],
+  skipped: [{ message_id: 7, reason: 'video; only photos and static images can be shown. download_media saves it.' }],
+  note: 'The images follow, in the order of `images`.',
+}
+
+/** The result as Claude Code holds it (API image blocks) and as MCP sends it. */
+const IMAGE_SHAPES = [
+  () => [
+    { type: 'text', text: JSON.stringify(viewed) },
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: JPEG_DATA } },
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG_1PX } },
+  ],
+  () => ({
+    content: [
+      { type: 'text', text: JSON.stringify(viewed) },
+      { type: 'image', mimeType: 'image/jpeg', data: JPEG_DATA },
+      { type: 'image', mimeType: 'image/png', data: PNG_1PX },
+    ],
+    isError: false,
+  }),
+]
+
+test('viewed images are drawn as pictures on the desktop and in VS Code, with their facts and captions', async ($) => {
+  for (const surface of ['desktop', 'vscode'] as const) {
+    for (const shape of IMAGE_SHAPES) {
+      const ui = await $.ui.mount({ ...result('view_images', shape()), surface } as never)
+      const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+      expect(texts.some((t) => /^2 images shown to Claude · 1 not shown/.test(t))).toBe(true)
+      expect(texts.some((t) => /🖼 Photo · 800×600 · 80 KB · #5/.test(t))).toBe(true)
+      expect(texts).toContain('Our new office')
+      expect(texts.some((t) => /#7 not shown: video/.test(t))).toBe(true)
+      const svgs = await ui.findAll({ type: 'Svg' })
+      expect(svgs).toHaveLength(2)
+      expect(String(svgs[0]!.props.source)).toContain(`href="data:image/jpeg;base64,${JPEG_DATA}"`)
+      expect(svgs[0]!.props.width).toBe(360)
+      expect(svgs[0]!.props.height).toBe(270)
+      expect(svgs[1]!.props.alt).toBe('Photo from message #6')
+      await ui.unmount()
+    }
+  }
+})
+
+test('the terminal draws PNG images and leaves JPEG photos to their facts line', async ($) => {
+  for (const shape of IMAGE_SHAPES) {
+    const ui = await $.ui.mount({ ...result('view_images', shape()), surface: 'terminal' } as never)
+    expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
+    const images = await ui.findAll({ type: 'Image' })
+    expect(images).toHaveLength(1)
+    expect(images[0]!.props.source).toEqual({ png: PNG_1PX })
+    expect(images[0]!.props.rows).toBe(10)
+    const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+    expect(texts.some((t) => /🖼 Photo · 800×600/.test(t))).toBe(true)
+    expect(texts.some((t) => /🖼 Image · 400×200/.test(t))).toBe(true)
+    await ui.unmount()
+  }
+})
+
+test('an image too large for the Svg element keeps its facts line only', async ($) => {
+  const big = [
+    { type: 'text', text: JSON.stringify({ images: [viewed.images[0]] }) },
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'A'.repeat(140_000) } },
+  ]
+  const ui = await $.ui.mount({ ...result('view_images', big), surface: 'desktop' } as never)
+  expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
+  const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(texts.some((t) => /^1 image shown to Claude$/.test(t))).toBe(true)
+  expect(texts.some((t) => /🖼 Photo · 800×600/.test(t))).toBe(true)
+  await ui.unmount()
+})
+
+test('nothing but an image type and base64 reaches the Svg markup', async ($) => {
+  const bad = [
+    { type: 'text', text: JSON.stringify({ images: [viewed.images[0], viewed.images[1]] }) },
+    { type: 'image', source: { type: 'base64', media_type: 'image/svg+xml', data: JPEG_DATA } },
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: '"/><script>x</script>' } },
+  ]
+  const ui = await $.ui.mount({ ...result('view_images', bad), surface: 'desktop' } as never)
+  expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
+  await ui.unmount()
+})

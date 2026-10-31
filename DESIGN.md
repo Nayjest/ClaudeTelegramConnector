@@ -137,7 +137,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 
 ### D10. Token economy
 - Compact output: ids, short sender names, ISO dates, text truncated to a configurable length with a `truncated` flag.
-- Media is described, not inlined. `download_media` saves to a user-chosen directory and returns the path.
+- Media is described, not inlined, by default. `download_media` saves to a user-chosen directory and returns the path. `view_images` is the one exception: it returns photos and static images as MCP image content, at a ready-made Telegram size (320, 800 or 1280 px), at most 1 MB each, 10 per call and 5 MB in all, so Claude can answer "what is in this picture?".
 - Every list tool is paginated (`limit` ≤ 100, `offset_id` cursor).
 
 ### D11. Test account for reviewers: Telegram **test DCs**
@@ -150,12 +150,12 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 
 ---
 
-## 3. Tool surface (v1 as built: 32 tools, named `snake_case` and prefix-free because the plugin namespaces them)
+## 3. Tool surface (as built: 33 tools, named `snake_case` and prefix-free because the plugin namespaces them)
 
 | Tier | Tools |
 |---|---|
 | auth (always) | `status` (also returns the account, replacing `get_me`), `login`, `logout` |
-| read-only | `list_dialogs` (`unread_only` replaces `get_unread`), `get_chat` (users too, and resolves @usernames and links, replacing `get_user`/`resolve_username`), `get_history` (with `thread_id`), `get_messages`, `search_messages` (one chat or global), `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media` |
+| read-only | `list_dialogs` (`unread_only` replaces `get_unread`), `get_chat` (users too, and resolves @usernames and links, replacing `get_user`/`resolve_username`), `get_history` (with `thread_id`), `get_messages`, `search_messages` (one chat or global), `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media`, `view_images` (photos as image content) |
 | read-write | `send_message` (reply, format, silent, schedule), `send_file`, `edit_message`, `forward_messages`, `react`, `mark_read`, `set_draft`, `pin_message`, `archive_chat`, `mute_chat` |
 | full | `delete_messages`, `leave_chat`, `join_chat`, `block_user`, `create_group`, `add_chat_members`, `add_contact`, `delete_contact` |
 
