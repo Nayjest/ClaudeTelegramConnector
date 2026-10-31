@@ -20,11 +20,11 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 
 ## How it looks
 
-In Claude Code, the plugin's tool calls are drawn as Telegram-style cards: here, reading Saved Messages, then looking at a photo there.
+In Claude Code, the plugin's tool calls are drawn as Telegram-style cards: here, reading Saved Messages, and Claude looking at a photo there with `view_images`.
 
 <img src="docs/screenshots/chat-cards.png" alt="A Claude desktop app session: the request to show the last 3 Saved Messages, then a Read history card with each message's sender, time, id and file, and a View images row" width="600">
 
-<img src="docs/screenshots/view-images.png" alt="Claude's reply listing the three messages and describing the photo it looked at with view_images" width="600">
+<img src="docs/screenshots/photo-card.png" alt="A View images card in the Claude desktop app: the photo from Saved Messages with its size and message id, then Claude's description of it" width="600">
 
 ## Requirements
 
