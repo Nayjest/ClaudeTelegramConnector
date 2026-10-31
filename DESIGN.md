@@ -18,7 +18,7 @@ Target: Claude directory, **Plugin bundle** submission (claude.ai/directory/mana
 | `LICENSE` file or `license` field | MIT |
 | No `.DS_Store`/`Thumbs.db`, no symlinks, submodules or LFS; Win/macOS-safe names | `.gitignore` plus a CI check |
 | Every non-image file < 256 KiB, ≤ 512 files, no binaries | Readable TS source, no bundled or minified output |
-| Local MCP server started as `node ${CLAUDE_PLUGIN_ROOT}/file`, with no shell, `npm run` or `-c` | `"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/server.ts"]` |
+| Local MCP server started as `node ${CLAUDE_PLUGIN_ROOT}/file`, with no shell, `npm run` or `-c` | `"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/server.mjs"]` |
 | No credentials in any file. Secrets come through `userConfig` with `sensitive: true` | We ship the app id **encrypted** in `src/app-id.ts`, so it isn't plain text for scrapers or secret scanners. The scheme is documented in the code and README. We still validate early (see D3, §5) |
 | Must not read credentials from the user's env (`$TELEGRAM_*`) | Only `${user_config.*}` is passed into `env` |
 | `package.json` + lockfile means auto-install with `--ignore-scripts`, registry-only, exact pins, 60 s timeout. This is **always held for a reviewer** | Accepted. **No native modules**, because they won't compile under `--ignore-scripts` |
@@ -123,7 +123,9 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 - The small Node platform glue (TCP transport, crypto provider) is adapted from `@mtcute/node` (MIT) in `src/telegram/platform.ts`. One deliberate change: mtcute's default logger writes to **stdout**, which would corrupt the MCP stdio channel, so ours logs to stderr.
 
 ### D8. Runtime and language: TypeScript run directly by Node (≥ 22.18, type stripping)
-- No build step and no `dist/`. The scanner reads exactly what runs, satisfying "readable source, not compiled". We use erasable-only TS syntax (`erasableSyntaxOnly` in tsconfig).
+- ~~No build step~~ **Changed 2026-10-31: the server ships bundled as `dist/server.mjs`.** Claude Desktop (and Cowork) run an account-installed plugin's local server from their own copy of the plugin files and do not install npm dependencies; the server crashed with `ERR_MODULE_NOT_FOUND`. So `scripts/build.ts` (esbuild, pinned) bundles `src/` plus the locked packages into one unminified ES module with a generated-file header and the bundled licenses at the end. CI fails if it's out of date. Development still runs `src/` directly (`npm run start:src`, tests).
+- The bundle is ~4 MB: under the directory's 5 MiB hard limit, over the 256 KiB soft limit (reviewer hold, accepted). All npm packages are now devDependencies, so no lockfile install happens at plugin install time.
+- mtcute's wasm AES-IGE was replaced by AES-IGE on `node:crypto` AES-ECB (`aesIge` in `src/telegram/platform.ts`), verified against the wasm output, so the plugin ships no binary files.
 - Requirement: **Node.js ≥ 22.18 on PATH**. This is documented, and the server prints a clear error on old Node.
 
 ### D9. Prompt-injection hygiene
@@ -169,7 +171,7 @@ Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has
 ├── (mcpServers in plugin.json)     # no .mcp.json: the repo must not also look like a project MCP server
 ├── skills/telegram/SKILL.md        # usage + safety guidance for Claude
 ├── src/
-│   ├── server.ts                   # MCP stdio entry (node src/server.ts)
+│   ├── server.ts                   # MCP stdio entry (bundled to dist/server.mjs)
 │   ├── login.ts                    # CLI login fallback
 │   ├── config.ts                   # env → typed config, tier resolution
 │   ├── client.ts                   # mtcute client lifecycle, storage, flood-wait

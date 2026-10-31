@@ -26,7 +26,11 @@ for (const file of files) {
   const stat = lstatSync(file, { throwIfNoEntry: false })
   if (!stat) continue
   if (stat.isSymbolicLink()) fail(`${file}: symbolic links are not accepted.`)
-  if (!IMAGE.test(file) && stat.size > 256 * 1024) fail(`${file}: ${(stat.size / 1024).toFixed(0)} KiB, over the 256 KiB limit.`)
+  // The generated server bundle (dist/server.mjs) is knowingly over 256 KiB, which holds a version for a
+  // reviewer; the hard limit for any file is 5 MiB.
+  if (file === 'dist/server.mjs') {
+    if (stat.size > 5 * 1024 * 1024) fail(`${file}: ${(stat.size / 1024 / 1024).toFixed(1)} MiB, over the 5 MiB limit.`)
+  } else if (!IMAGE.test(file) && stat.size > 256 * 1024) fail(`${file}: ${(stat.size / 1024).toFixed(0)} KiB, over the 256 KiB limit.`)
 
   for (const part of file.split('/')) {
     if (SYSTEM_FILES.has(part) || part === '__MACOSX') fail(`${file}: system file must not be committed.`)
@@ -57,7 +61,7 @@ if (words < 40) fail(`README.md has ${words} words outside code blocks; at least
 if (!/^#+\s*Privacy Policy/im.test(readme)) fail('README.md needs a "Privacy Policy" section.')
 
 // Versions must agree.
-const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; dependencies: Record<string, string> }
+const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
 const manifest = JSON.parse(readFileSync('.claude-plugin/plugin.json', 'utf8')) as { version: string; name: string }
 const versionTs = /VERSION = '([^']+)'/.exec(readFileSync('src/version.ts', 'utf8'))?.[1]
 if (pkg.version !== manifest.version || manifest.version !== versionTs) {
@@ -65,7 +69,7 @@ if (pkg.version !== manifest.version || manifest.version !== versionTs) {
 }
 
 // Dependencies must be pinned to exact versions.
-for (const [name, range] of Object.entries(pkg.dependencies)) {
+for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
   if (!/^\d+\.\d+\.\d+$/.test(range)) fail(`package.json: dependency ${name} must be pinned to an exact version, not "${range}".`)
 }
 

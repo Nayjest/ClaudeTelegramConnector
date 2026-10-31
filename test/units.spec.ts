@@ -10,6 +10,7 @@ import { decryptAppId, encryptAppId } from '../src/app-id.ts'
 import { loadConfig, tierAllows } from '../src/config.ts'
 import { decodeCursor, encodeCursor } from '../src/cursor.ts'
 import { compact, truncate } from '../src/format.ts'
+import { aesIge } from '../src/telegram/platform.ts'
 import { authTools } from '../src/tools/auth.ts'
 import { fullTools } from '../src/tools/full.ts'
 import { readTools } from '../src/tools/read.ts'
@@ -69,6 +70,24 @@ describe('built-in app id', () => {
 
   it('ships a built-in id that decrypts', () => {
     assert.ok(decryptAppId(), 'src/app-id.ts should hold a valid encrypted app id')
+  })
+})
+
+describe('AES-IGE', () => {
+  // Known answer produced by mtcute's own wasm implementation, which this replaces.
+  const key = new Uint8Array(32).map((_, i) => i)
+  const iv = new Uint8Array(32).map((_, i) => 255 - i)
+  const data = new Uint8Array(48).map((_, i) => (i * 7) & 255)
+  const expected = '5cff1e5895f610e3408cb47a82a158e51fd8ea9f0b0791d1e2a9683ee2c2d03991d41b104fc1f128e84ebbb93b17adab'
+
+  it('matches the MTProto reference output and decrypts back', () => {
+    const encrypted = aesIge(key, iv, data, true)
+    assert.equal(Buffer.from(encrypted).toString('hex'), expected)
+    assert.deepEqual([...aesIge(key, iv, encrypted, false)], [...data])
+  })
+
+  it('rejects data that is not whole blocks', () => {
+    assert.throws(() => aesIge(key, iv, new Uint8Array(15), true), /multiple of 16/)
   })
 })
 

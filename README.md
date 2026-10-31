@@ -20,12 +20,12 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 
 ## Requirements
 
-- **Node.js 22.18 or newer** on your `PATH` ([nodejs.org](https://nodejs.org)). The server is plain TypeScript that Node runs directly, with no build step.
+- **Node.js 22.18 or newer** on your `PATH` ([nodejs.org](https://nodejs.org)). The server ships as one self-contained file, `dist/server.mjs`, so nothing is installed from npm.
 - A Telegram account.
 
 ## Install and log in
 
-1. Install **Unofficial Telegram Client** from the Claude plugin directory, or in Claude Code run `/plugin` and pick it. Claude Code installs the npm dependencies listed in `package-lock.json`.
+1. Install **Unofficial Telegram Client** from the Claude plugin directory, or in Claude Code run `/plugin` and pick it.
 2. Optionally adjust the settings (see below). The default access level is **full**: Claude can do everything a Telegram app can. Choose `read-only` or `read-write` if you want less.
 3. Ask Claude: "Log me in to Telegram", or run `/telegram-login`. In Claude Code (terminal, desktop Code tab, VS Code) a **Telegram login** pane opens beside the conversation with a live QR code. In other apps, such as Cowork, a login page opens in your browser instead (`http://127.0.0.1:…`).
 4. Scan the QR code with Telegram on your phone: *Settings → Devices → Link Desktop Device*. There's nothing to type. If your account has two-step verification, the same page then asks for that password.
@@ -71,7 +71,7 @@ Every tool declares MCP annotations: `readOnlyHint` for reads, and `destructiveH
 
 ## What runs, what is sent, what is stored
 
-Everything happens in one local process started by Claude: `node <plugin>/src/server.ts`.
+Everything happens in one local process started by Claude: `node <plugin>/dist/server.mjs`. That file is generated from the readable source in [`src/`](src/) by `npm run build`, with the exact npm packages pinned in `package-lock.json` bundled in (their licenses are listed at its end); it isn't minified.
 
 | What | Where it goes |
 |---|---|
@@ -84,7 +84,7 @@ Everything happens in one local process started by Claude: `node <plugin>/src/se
 | Downloaded media | Your `download_dir`, only when you ask for a download. |
 | Files you ask Claude to send | Read from the path you gave and uploaded to Telegram. |
 
-The plugin has **no analytics, telemetry, logging of message content or server of its own**. Dependencies are installed by Claude Code from npm, pinned by `package-lock.json`, with install scripts disabled.
+The plugin has **no analytics, telemetry, logging of message content or server of its own**. Nothing is downloaded or installed when the plugin runs: its dependencies are bundled into `dist/server.mjs` at build time.
 
 **Built-in app id.** Every Telegram client identifies itself with an app id (`api_id`/`api_hash`). This plugin ships its own in [`src/app-id.ts`](src/app-id.ts). They identify the *application*, not you, and give no access to any account. The value is stored encrypted (AES-256-GCM, with the key split between two source files), which stops bots that scrape public repositories for app ids; Telegram blocks ids that leak that way. It's not a security boundary: the plugin decrypts it locally, the same way an official app carries its id inside its binary, and the decryption code is in that file. You can use your own app id instead (see Settings).
 
@@ -118,7 +118,6 @@ Not intended for users under 18.
 | "could not find that chat" | Use an @username, or call `list_dialogs` first so the chat's id is known to the session. |
 | `API_ID_PUBLISHED_FLOOD` or app id errors | Create your own app at my.telegram.org and set `api_id`/`api_hash`. |
 | Login page link expired | Ask Claude to log in again for a fresh link. |
-| Packages missing after install | Run `npm ci --ignore-scripts` in the plugin folder, or reinstall the plugin. |
 
 Logs go to stderr, which Claude Code shows with `claude --debug`. Set `TG_LOG_LEVEL` (0-5) for more detail.
 
@@ -126,6 +125,7 @@ Logs go to stderr, which Claude Code shows with `claude --debug`. Set `TG_LOG_LE
 
 ```bash
 npm ci --ignore-scripts
+npm run build          # regenerate dist/server.mjs after changing src/ (CI checks it's current)
 npm run typecheck
 npm test
 npm run check          # repository rules from the directory checklist

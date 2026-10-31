@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.2.5 (unreleased)
+## 0.2.6 (unreleased)
 
 - Settings moved from plugin settings (`userConfig`) to `settings.json` in the plugin data folder: Claude Desktop drops plugin MCP servers that use plugin settings, which made the server fail to connect there.
 - The MCP server is declared in `plugin.json`; the repo no longer has a `.mcp.json`.
+- The server ships bundled as `dist/server.mjs` with no npm install: Claude Desktop and Cowork don't install plugin dependencies, so the server failed with `ERR_MODULE_NOT_FOUND` there.
+- AES-IGE now uses Node's built-in AES instead of a wasm module; the plugin contains no binary files.
 
 ## 0.2.4
 

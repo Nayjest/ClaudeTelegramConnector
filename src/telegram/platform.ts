@@ -8,10 +8,9 @@
 //  - the device model names this connector, so the session is recognisable
 //    in Telegram's "Active sessions" list.
 
-import { createCipheriv, createHash, createHmac, pbkdf2, randomFillSync } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, pbkdf2, randomFillSync } from 'node:crypto'
 import { createReadStream, ReadStream } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { stat } from 'node:fs/promises'
 import * as os from 'node:os'
 import { basename } from 'node:path'
 import { Readable } from 'node:stream'
@@ -22,7 +21,6 @@ import { IntermediatePacketCodec } from '@mtcute/core'
 import type { ICorePlatform, ITelegramConnection, TelegramTransport, UploadFileLike } from '@mtcute/core'
 import { BaseCryptoProvider } from '@mtcute/core/utils.js'
 import type { IAesCtr, ICryptoProvider, IEncryptionScheme } from '@mtcute/core/utils.js'
-import { ige256Decrypt, ige256Encrypt, initSync, SIMD_AVAILABLE } from '@mtcute/wasm'
 
 const LEVEL_NAMES = ['', 'ERR', 'WRN', 'INF', 'DBG', 'VRB']
 
@@ -122,15 +120,47 @@ export class NodeCryptoProvider extends BaseCryptoProvider implements ICryptoPro
   }
 
   async initialize(): Promise<void> {
-    const require = createRequire(import.meta.url)
-    const wasmFile = require.resolve(`@mtcute/wasm/${SIMD_AVAILABLE ? 'mtcute-simd.wasm' : 'mtcute.wasm'}`)
-    initSync(await readFile(wasmFile))
+    // Nothing to load: AES-IGE below uses Node's own AES instead of mtcute's wasm module,
+    // so the server ships as plain JavaScript with no binary files.
   }
 
   createAesIge(key: Uint8Array, iv: Uint8Array): IEncryptionScheme {
     return {
-      encrypt: (data: Uint8Array) => ige256Encrypt(data, key, iv),
-      decrypt: (data: Uint8Array) => ige256Decrypt(data, key, iv),
+      encrypt: (data: Uint8Array) => aesIge(key, iv, data, true),
+      decrypt: (data: Uint8Array) => aesIge(key, iv, data, false),
     }
   }
+}
+
+/**
+ * AES-256 in IGE mode, as MTProto uses it, built on AES-ECB from node:crypto.
+ * iv is 32 bytes: the first half chains ciphertext, the second plaintext.
+ * Encrypt: c = E(p xor x) xor y; then x = c, y = p.
+ * Decrypt: p = D(c xor y) xor x; then x = c, y = p.
+ */
+export function aesIge(key: Uint8Array, iv: Uint8Array, data: Uint8Array, encrypt: boolean): Uint8Array {
+  if (data.length % 16 !== 0) throw new Error('AES-IGE data length must be a multiple of 16')
+  const cipher = encrypt ? createCipheriv('aes-256-ecb', key, null) : createDecipheriv('aes-256-ecb', key, null)
+  cipher.setAutoPadding(false)
+  const out = new Uint8Array(data.length)
+  let x = Buffer.from(iv.subarray(0, 16))
+  let y = Buffer.from(iv.subarray(16, 32))
+  const block = Buffer.alloc(16)
+  for (let off = 0; off < data.length; off += 16) {
+    const input = data.subarray(off, off + 16)
+    const pre = encrypt ? x : y
+    const post = encrypt ? y : x
+    for (let i = 0; i < 16; i++) block[i] = input[i]! ^ pre[i]!
+    const processed = cipher.update(block)
+    for (let i = 0; i < 16; i++) out[off + i] = processed[i]! ^ post[i]!
+    const result = out.subarray(off, off + 16)
+    if (encrypt) {
+      x = Buffer.from(result)
+      y = Buffer.from(input)
+    } else {
+      y = Buffer.from(result)
+      x = Buffer.from(input)
+    }
+  }
+  return out
 }

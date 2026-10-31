@@ -1,6 +1,6 @@
 {
   "name": "unofficial-telegram-client",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Unofficial Telegram Client for Claude: a local MCP server that lets Claude use your personal Telegram account through the Telegram API (MTProto).",
   "license": "MIT",
@@ -15,15 +15,17 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "start": "node src/server.ts",
+    "start": "node dist/server.mjs",
     "login": "node src/login.ts",
     "test": "node --test \"test/**/*.spec.ts\"",
     "test:mod": "claude plugin test .",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check-repo.ts",
-    "set-app-id": "node scripts/set-app-id.ts"
+    "set-app-id": "node scripts/set-app-id.ts",
+    "build": "node scripts/build.ts",
+    "start:src": "node src/server.ts"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fuman/net": "0.0.23",
     "@fuman/node": "0.0.23",
     "@fuman/utils": "0.0.23",
@@ -31,12 +33,10 @@
     "@mtcute/core": "0.32.7",
     "@mtcute/html-parser": "0.32.7",
     "@mtcute/markdown-parser": "0.32.7",
-    "@mtcute/wasm": "0.32.6",
-    "qrcode-generator": "2.0.4",
-    "zod": "4.6.7"
-  },
-  "devDependencies": {
     "@types/node": "24.19.2",
-    "typescript": "7.0.2"
+    "esbuild": "0.25.10",
+    "qrcode-generator": "2.0.4",
+    "typescript": "7.0.2",
+    "zod": "4.6.7"
   }
 }
