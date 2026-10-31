@@ -3,7 +3,7 @@
 
 import { existsSync } from 'node:fs'
 
-import { tl } from '@mtcute/core'
+import { networkMiddlewares, tl } from '@mtcute/core'
 import { TelegramClient } from '@mtcute/core/client.js'
 import type { User } from '@mtcute/core'
 
@@ -18,6 +18,12 @@ export class NotLoggedInError extends Error {
     super('Not logged in to Telegram. Call the `login` tool; the user logs in by scanning a QR code with Telegram on their phone.')
   }
 }
+
+/** The longest flood wait a request waits out before failing. */
+export const FLOOD_WAIT_MS = 10_000
+
+/** How long the account's own profile (getMe) is reused before asking Telegram again. */
+const ME_TTL_MS = 5 * 60_000
 
 export interface LogoutResult {
   /** The session on Telegram's side. `unreachable`: Telegram didn't confirm, so it may still be listed under Devices. */
@@ -38,6 +44,7 @@ export class TelegramService {
   #starting: Promise<TelegramClient> | null = null
   #loggingOut: Promise<LogoutResult> | null = null
   #sendTimes: number[] = []
+  #me: { userId: number; user: User; at: number } | null = null
   /** The open client takes the account's update stream, for a QR login (see loginClient). */
   #updatesForLogin = false
 
@@ -77,6 +84,9 @@ export class TelegramService {
       disableUpdates: !this.#updatesForLogin,
       updates: false,
       initConnectionOptions: { appVersion: VERSION },
+      // A flood wait of up to 10 s is waited out and the request sent once more; a longer one, or a
+      // second one, is returned to Claude as an error (explainError) instead of holding the call.
+      network: { middlewares: networkMiddlewares.basic({ floodWaiter: { maxWait: FLOOD_WAIT_MS, maxRetries: 1 } }) },
     })
     this.#connecting = client
     try {
@@ -134,8 +144,15 @@ export class TelegramService {
     return client
   }
 
+  /** The logged-in account, asked of Telegram at most every 5 minutes (status and the pane ask often). */
   async me(): Promise<User> {
-    return (await this.authorized()).getMe()
+    const client = await this.authorized()
+    const self = await client.storage.self.fetch()
+    const cached = this.#me
+    if (cached && cached.userId === self?.userId && Date.now() - cached.at < ME_TTL_MS) return cached.user
+    const user = await client.getMe()
+    this.#me = { userId: user.id, user, at: Date.now() }
+    return user
   }
 
   /**
@@ -208,6 +225,7 @@ export class TelegramService {
     this.#connecting = null
     this.#starting = null
     this.#updatesForLogin = false
+    this.#me = null
     await Promise.all(clients.map((client) => client?.destroy()))
   }
 }

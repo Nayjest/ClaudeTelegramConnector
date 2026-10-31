@@ -384,7 +384,7 @@ function chatList(ui: Ui, chats: Json[], more: boolean): Card {
             {last ? (
               <Text dimColor wrap="truncate-end">
                 {'  '}
-                {last.from ? `${String(last.from)}: ` : ''}
+                {last.outgoing ? 'You: ' : last.from ? `${String(last.from)}: ` : ''}
                 {last.text ? oneLine(String(last.text)) : 'no text'}
                 {last.date ? ` · ${when(String(last.date))}` : ''}
               </Text>
@@ -410,7 +410,7 @@ function messageList(ui: Ui, messages: Json[], title: string, data: Json): Card 
         {data.next_cursor ? ' · more available' : ''}
       </Text>
       {ordered.length === 0 ? <Text dimColor>No messages.</Text> : null}
-      {ordered.map((m) => messageCard(ui, m))}
+      {ordered.map((m) => messageCard(ui, m, (data.peers ?? {}) as Peers, title))}
       {Array.isArray(data.sponsored_messages) && data.sponsored_messages.length ? (
         <Text dimColor>Sponsored by Telegram: {String((data.sponsored_messages[0] as Json).title ?? '')}</Text>
       ) : null}
@@ -418,24 +418,41 @@ function messageList(ui: Ui, messages: Json[], title: string, data: Json): Card 
   )
 }
 
-function messageCard(ui: Ui, m: Json): Card {
+/** A result's `peers`: each sender or chat once, by id. */
+type Peers = Record<string, Json>
+
+/** A sender's or chat's name: from `peers` by id, or from the object older results inlined. */
+export function peerName(ref: unknown, peers: Peers): string | undefined {
+  if (ref && typeof ref === 'object') {
+    const o = ref as Json
+    return String(o.name ?? o.id)
+  }
+  if (typeof ref !== 'number' && typeof ref !== 'string') return undefined
+  const peer = peers[String(ref)]
+  return peer?.name ? String(peer.name) : String(ref)
+}
+
+/** `chatTitle`: the sender of a message with no `from`, a channel's own post. */
+function messageCard(ui: Ui, m: Json, peers: Peers = {}, chatTitle = ''): Card {
   const { Box, Text } = ui
-  const from = m.from as Json | undefined
-  const chat = m.chat as Json | undefined
-  const media = m.media as Json | undefined
-  const sender = m.outgoing ? 'You' : String(from?.name ?? 'Unknown')
+  const media = m.media as Json | string | undefined
+  const chat = peerName(m.chat, peers)
+  const sender = m.outgoing ? 'You' : (peerName(m.from, peers) ?? (chatTitle || chat || 'Unknown'))
   const meta = [
     m.date ? when(String(m.date)) : '',
-    chat ? `in ${String(chat.name ?? chat.id)}` : '',
+    chat ? `in ${chat}` : '',
     m.reply_to ? `↩ #${String(m.reply_to)}` : '',
     m.forwarded_from ? `fwd from ${String(m.forwarded_from)}` : '',
     m.edited ? 'edited' : '',
     m.pinned ? 'pinned' : '',
     `#${String(m.id)}`,
   ].filter(Boolean)
+  // `{ "👍": 3 }`, or the list of older results.
   const reactions = Array.isArray(m.reactions)
     ? (m.reactions as Json[]).map((r) => `${String(r.reaction)} ${String(r.count)}`).join('  ')
-    : ''
+    : m.reactions && typeof m.reactions === 'object'
+      ? Object.entries(m.reactions as Json).map(([emoji, count]) => `${emoji} ${String(count)}`).join('  ')
+      : ''
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={1}>
@@ -603,7 +620,9 @@ const MEDIA_ICONS: Record<string, string> = {
   dice: '🎲 Dice',
 }
 
-function mediaLabel(media: Json): string {
+/** What a message holds: its kind alone (`"photo"`), or an object with the kind and details. */
+function mediaLabel(media: Json | string): string {
+  if (typeof media === 'string') return MEDIA_ICONS[media] ?? media
   const kind = String(media.type ?? 'media')
   const label = MEDIA_ICONS[kind] ?? kind
   const detail = [media.file_name, media.title, media.question, media.name].find((v) => typeof v === 'string' && v)

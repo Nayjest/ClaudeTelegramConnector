@@ -2,6 +2,10 @@
 
 ## 0.2.8 (unreleased)
 
+- Cheaper for Claude: the tool definitions take about 30% fewer tokens (shorter descriptions and schemas, and no `$schema` URLs, integer bounds or repeated titles in tools/list), and message lists about 20% fewer: each sender is named once in `peers` with `from` as its id, times are to the minute, a photo is just `"photo"`, and empty fields are left out. `get_history` reads 20 messages by default (was 30). Sends and edits no longer repeat the text back. `get_messages` returns full texts, also those cut short in a list.
+- Fewer Telegram requests: chats seen before are resolved from the session's cache, so `get_history` and `get_chat` make one request instead of two; the account is asked for once every 5 minutes, and the folder list once a minute. A flood wait up to 10 s is waited out and the request sent once more (mtcute retried up to 5 times); a longer one says how long to wait instead.
+- `node scripts/measure-tokens.ts` measures what the plugin costs in context (tools, instructions, skills, typical results).
+
 - `/telegram-settings` in Claude Code: a pane with the logged-in account (Log in, Log out) and the settings as a form: access level, allowed chats, download folder, send limit and message text length. Save checks the values by the same rules as at startup, writes `settings.json` (keeping its other keys) and applies it at once, with no new session; a changed access level adds or removes Claude's tools. Settings are saved only over the mod's local channel: there is no tool for Claude to change them.
 - At a glance in Claude Code: a band above the prompt reads "Telegram · @you · 12 unread in 3 chats", with Catch up and, when logged out, Log in. Hide turns it off; `/telegram-settings` turns it on again or moves it to the status line. "Unread" counts unread messages in the 100 most recent chats, without archived or muted ones. The server asks Telegram at most about once a minute.
 - The mod's local channel to the server now runs in the terminal too; there the mod asks the server where its file is.

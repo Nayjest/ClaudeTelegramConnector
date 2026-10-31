@@ -179,6 +179,8 @@ claude plugin eval .   # skill evals against mocked Telegram tools (costs model 
 
 The evals in `evals/` answer Telegram tool calls from canned chats, so they need no login. After changing tools, run `npm run build` and then `node scripts/save-tools-list.ts` to refresh the tool schemas they use.
 
+`node scripts/measure-tokens.ts` reports what the plugin costs Claude in context: the tool definitions, the server instructions, the skills' descriptions and typical results, on canned chats. `--save` and `--compare` show the change a branch makes.
+
 Built with [mtcute](https://mtcute.dev) (MIT) and the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) (MIT).
 
 ## License

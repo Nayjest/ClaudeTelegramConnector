@@ -1,9 +1,10 @@
 // Tool definition helper: access tiers, chat allowlist, uniform results and errors.
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
-import { tl } from '@mtcute/core'
-import type { InputPeerLike } from '@mtcute/core'
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult, Tool, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
+import { Chat, getMarkedPeerId, tl, User } from '@mtcute/core'
+import type { InputPeerLike, Peer } from '@mtcute/core'
 import type { TelegramClient } from '@mtcute/core/client.js'
 import { z } from 'zod'
 
@@ -70,7 +71,42 @@ export function registerTools(ctx: ToolContext, defs: ToolDef<any>[]): string[] 
     // Tools above the configured access level are not registered at all, so Claude never sees them.
     if (allowedNow(ctx, def)) registration.handles.set(def.name, registerTool(ctx, def))
   }
+  // Replaces the SDK's tools/list answer (set up by the first registerTool) with a leaner one. The SDK
+  // sets its handler only once, so this one stays when tools are added or removed later.
+  ctx.server.server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: registration.defs.filter((def) => registration.handles.has(def.name)).map(listedTool),
+  }))
   return [...registration.handles.keys()]
+}
+
+const listed = new WeakMap<ToolDef<any>, Tool>()
+
+/**
+ * A tool as tools/list shows it. The model reads the name, description and input schema of every
+ * tool it is given, so the schema leaves out what tells it nothing: the `$schema` URL, the
+ * safe-integer bounds zod adds to every integer, the title repeated in the annotations, and the
+ * SDK's `execution` field.
+ */
+export function listedTool(def: ToolDef<any>): Tool {
+  let tool = listed.get(def)
+  if (!tool) {
+    const { $schema: _url, ...schema } = z.toJSONSchema(z.object(def.input), { io: 'input', target: 'draft-7' }) as Record<string, unknown>
+    tool = { name: def.name, title: def.title, description: def.description, inputSchema: slimSchema(schema) as Tool['inputSchema'], annotations: def.annotations }
+    listed.set(def, tool)
+  }
+  return tool
+}
+
+function slimSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(slimSchema)
+  if (!node || typeof node !== 'object') return node
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(node)) {
+    if ((key === 'maximum' || key === 'minimum') && Math.abs(value as number) === Number.MAX_SAFE_INTEGER) continue
+    if (key === 'additionalProperties' && value === false) continue
+    out[key] = slimSchema(value)
+  }
+  return out
 }
 
 /**
@@ -132,18 +168,39 @@ export function parseChat(ref: string): InputPeerLike {
   return s
 }
 
+/** The id of a resolved peer; "me" resolves to inputPeerSelf, which carries none. */
+async function markedId(client: TelegramClient, input: tl.TypeInputPeer): Promise<number> {
+  if (input._ === 'inputPeerSelf') return (await client.storage.self.fetch())?.userId ?? 0
+  return getMarkedPeerId(input)
+}
+
+/** The chat's id, from the session's cache where it can: a chat seen before costs no request. */
+export async function peerId(client: TelegramClient, ref: string): Promise<number> {
+  return markedId(client, await client.resolvePeer(parseChat(ref)))
+}
+
+/**
+ * The user or chat behind a reference. One the session has seen comes from its cache; only an
+ * unknown one costs a request (mtcute's getPeer asks Telegram every time).
+ */
+export async function peerOf(client: TelegramClient, ref: string | InputPeerLike): Promise<Peer> {
+  const input = await client.resolvePeer(typeof ref === 'string' ? parseChat(ref) : ref)
+  const cached = await client.storage.peers.getCompleteById(await markedId(client, input))
+  if (cached) return cached._ === 'user' || cached._ === 'userEmpty' ? new User(cached) : new Chat(cached)
+  return client.getPeer(input)
+}
+
 async function checkAllowed(ctx: ToolContext, refs: string[]): Promise<void> {
   const allowed = ctx.config.allowedChats
   if (allowed.length === 0) return
   const client = await ctx.tg.authorized()
   const allowedIds = await resolveAllowed(client, allowed)
   for (const ref of refs) {
-    const peer = await client.getPeer(parseChat(ref))
-    if (!allowedIds.has(peer.id)) {
-      throw new Error(
-        `"${peer.displayName}" is not in the allowed_chats setting, so this plugin will not change it. If the user wants to allow it, they can add it to allowed_chats in the plugin settings.json (the status tool shows where it is).`,
-      )
-    }
+    if (allowedIds.has(await peerId(client, ref))) continue
+    const peer = await peerOf(client, ref)
+    throw new Error(
+      `"${peer.displayName}" is not in the allowed_chats setting, so this plugin will not change it. If the user wants to allow it, they can add it to allowed_chats in the plugin settings.json (the status tool shows where it is).`,
+    )
   }
 }
 
@@ -157,7 +214,7 @@ function resolveAllowed(client: TelegramClient, allowed: string[]): Promise<Set<
       ids: Promise.all(
         allowed.map(async (ref) => {
           try {
-            return (await client.getPeer(parseChat(ref))).id
+            return await peerId(client, ref)
           } catch {
             return null
           }
@@ -169,6 +226,11 @@ function resolveAllowed(client: TelegramClient, allowed: string[]): Promise<Set<
 }
 
 export function explainError(e: unknown): string {
+  // Waits up to 10 s were already waited out once (TelegramService); a longer one is the user's to hear about.
+  if (tl.RpcError.is(e, 'FLOOD_WAIT_%d') || tl.RpcError.is(e, 'FLOOD_PREMIUM_WAIT_%d')) {
+    return `Telegram is rate-limiting this account and asks to wait ${waitText(e.seconds)} before this kind of request (${e.text}). Don't retry before then; tell the user.`
+  }
+  if (tl.RpcError.is(e, 'SLOWMODE_WAIT_%d')) return `This chat has slow mode: the next message can be sent in ${waitText(e.seconds)}.`
   if (tl.RpcError.is(e)) {
     if (e.is('PEER_ID_INVALID') || e.text === 'USERNAME_NOT_OCCUPIED' || e.text === 'USERNAME_INVALID') {
       return `Telegram could not find that chat (${e.text}). Use an @username, or an id returned by list_dialogs or search results.`
@@ -189,13 +251,18 @@ export function explainError(e: unknown): string {
   return msg
 }
 
-/** Shared schema pieces. */
-export const chatArg = z
-  .string()
-  .min(1)
-  .describe('Chat, user or channel: "@username", a t.me link, a numeric id from previous results, or "me" for Saved Messages.')
+function waitText(seconds: number): string {
+  return seconds < 120 ? `${seconds} s` : seconds < 7200 ? `${Math.ceil(seconds / 60)} min` : `${Math.ceil(seconds / 3600)} h`
+}
 
-export const limitArg = (max: number, dflt: number) =>
-  z.number().int().min(1).max(max).default(dflt).describe(`How many items to return (1-${max}).`)
+/** Shared schema pieces: one short description each, since every tool repeats them. */
+export const chatArg = z.string().min(1).describe('@username, t.me link, id, or "me" (Saved Messages).')
 
-export const cursorArg = z.string().optional().describe('Pagination cursor: the next_cursor value from a previous result.')
+export const limitArg = (max: number, dflt: number) => z.number().int().min(1).max(max).default(dflt)
+
+export const cursorArg = z.string().optional().describe('next_cursor of the previous page.')
+
+// No lower bound in the schema: Telegram answers a bad id with MESSAGE_ID_INVALID, which explainError words.
+export const msgId = z.number().int()
+
+export const msgIds = (max: number) => z.array(msgId).min(1).max(max)

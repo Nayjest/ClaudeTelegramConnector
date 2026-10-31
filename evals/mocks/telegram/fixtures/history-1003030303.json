@@ -1,5 +1,5 @@
 {"chat": {"id": -1003030303, "name": "Tech Digest", "username": "techdigest", "type": "channel"}, "messages": [
-  {"id": 812, "date": "2026-10-31T07:00:00.000Z", "from": {"id": -1003030303, "name": "Tech Digest", "type": "channel"}, "text": "Node.js 26 is out: what changed", "views": 15400},
-  {"id": 811, "date": "2026-10-30T15:00:00.000Z", "from": {"id": -1003030303, "name": "Tech Digest", "type": "channel"}, "text": "A new open-source vector database hits 1.0", "views": 12100},
-  {"id": 810, "date": "2026-10-30T09:00:00.000Z", "from": {"id": -1003030303, "name": "Tech Digest", "type": "channel"}, "text": "Browser vendors agree on a new storage API", "views": 11800}
+  {"id": 812, "date": "2026-10-31T07:00Z", "text": "Node.js 26 is out: what changed", "views": 15400},
+  {"id": 811, "date": "2026-10-30T15:00Z", "text": "A new open-source vector database hits 1.0", "views": 12100},
+  {"id": 810, "date": "2026-10-30T09:00Z", "text": "Browser vendors agree on a new storage API", "views": 11800}
 ]}

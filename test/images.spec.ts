@@ -172,7 +172,7 @@ describe('fetchImages', () => {
 describe('tool results with content blocks', () => {
   it('sends the JSON text first, then the blocks', async () => {
     let handler: ((args: Record<string, unknown>) => Promise<unknown>) | undefined
-    const server = { registerTool: (_n: string, _c: unknown, h: typeof handler) => (handler = h) }
+    const server = { registerTool: (_n: string, _c: unknown, h: typeof handler) => (handler = h), server: { setRequestHandler: () => {} } }
     const ctx = { tg: {}, config: { accessLevel: 'full', allowedChats: [] }, server } as unknown as ToolContext
     registerTools(ctx, [
       {

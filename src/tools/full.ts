@@ -4,23 +4,23 @@
 import { z } from 'zod'
 
 import { formatUser, peerRef } from '../format.ts'
-import { chatArg, defineTool, parseChat } from './registry.ts'
+import { chatArg, defineTool, msgIds, parseChat } from './registry.ts'
 
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: true } as const
 const ADDITIVE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const
 
-const ONLY_ON_REQUEST = 'Only when the user explicitly asked for this exact action.'
+const ONLY_ON_REQUEST = 'Only on an explicit request for this exact action.'
 
 export const fullTools = [
   defineTool({
     name: 'delete_messages',
     title: 'Delete messages',
-    description: `Delete messages in a chat, for everyone (default, where Telegram allows it) or only for the user. Cannot be undone. ${ONLY_ON_REQUEST}`,
+    description: `Delete messages in a chat, for everyone (default, where allowed) or only for the user. Cannot be undone. ${ONLY_ON_REQUEST}`,
     tier: 'full',
     annotations: { ...DESTRUCTIVE, idempotentHint: true },
     input: {
       chat: chatArg,
-      message_ids: z.array(z.number().int().positive()).min(1).max(100),
+      message_ids: msgIds(100),
       for_everyone: z.boolean().default(true),
     },
     targets: (a) => [a.chat],
@@ -49,7 +49,7 @@ export const fullTools = [
   defineTool({
     name: 'join_chat',
     title: 'Join group or channel',
-    description: `Join a public group or channel by @username or t.me link, or a private one by invite link (t.me/+...). ${ONLY_ON_REQUEST}`,
+    description: `Join a group or channel by @username, t.me link or invite link (t.me/+...). ${ONLY_ON_REQUEST}`,
     tier: 'full',
     annotations: { ...ADDITIVE, idempotentHint: true },
     input: { chat: z.string().min(1).describe('@username, t.me link or invite link.') },
@@ -66,10 +66,10 @@ export const fullTools = [
   defineTool({
     name: 'block_user',
     title: 'Block or unblock user',
-    description: `Block a user (they can no longer message or call the user), or unblock them. ${ONLY_ON_REQUEST}`,
+    description: `Block a user (no more messages or calls from them), or unblock them. ${ONLY_ON_REQUEST}`,
     tier: 'full',
     annotations: { ...DESTRUCTIVE, idempotentHint: true },
-    input: { user: chatArg, unblock: z.boolean().default(false) },
+    input: { user: chatArg, unblock: z.boolean().optional() },
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       if (a.unblock) await client.unblockUser(parseChat(a.user))
@@ -110,14 +110,14 @@ export const fullTools = [
   defineTool({
     name: 'add_contact',
     title: 'Add contact',
-    description: `Add a Telegram user to the user's contacts under the given name. ${ONLY_ON_REQUEST}`,
+    description: `Add a user to the contacts under the given name. ${ONLY_ON_REQUEST}`,
     tier: 'full',
     annotations: { ...ADDITIVE, idempotentHint: true },
     input: {
       user: chatArg,
       first_name: z.string().min(1).max(64),
       last_name: z.string().max(64).optional(),
-      share_phone: z.boolean().default(false).describe('Also share the user\'s own phone number with this contact.'),
+      share_phone: z.boolean().optional().describe("Share the user's own phone number with them."),
     },
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
@@ -129,7 +129,7 @@ export const fullTools = [
   defineTool({
     name: 'delete_contact',
     title: 'Delete contact',
-    description: `Remove users from the user's contacts. ${ONLY_ON_REQUEST}`,
+    description: `Remove users from the contacts. ${ONLY_ON_REQUEST}`,
     tier: 'full',
     annotations: { ...DESTRUCTIVE, idempotentHint: true },
     input: { users: z.array(chatArg).min(1).max(50) },
