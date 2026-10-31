@@ -80,7 +80,12 @@ export class LoginServer {
     return this.#done
   }
 
-  async start(): Promise<void> {
+  /**
+   * Starts the page. `qr` offers the whole login (QR code or phone); `password`
+   * only asks for the two-step verification password, for a login that began
+   * in Claude's own dialogs and already passed the code step.
+   */
+  async start(mode: 'qr' | 'password' = 'qr'): Promise<void> {
     const server = createServer((req, res) => {
       this.#handle(req, res).catch((e: unknown) => this.#json(res, 500, { error: describeError(e) }))
     })
@@ -92,7 +97,8 @@ export class LoginServer {
     this.#origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
     this.#timer = setTimeout(() => this.stop('expired'), LIFETIME_MS)
     this.#timer.unref()
-    this.#startQr()
+    if (mode === 'password') await this.#enterPasswordStage()
+    else this.#startQr()
   }
 
   stop(stage: Stage = 'expired'): void {
@@ -287,7 +293,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   }
 }
 
-function describeCodeType(type: string): string {
+export function describeCodeType(type: string): string {
   switch (type) {
     case 'app':
       return 'a Telegram message on your other devices'
