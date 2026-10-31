@@ -5,12 +5,13 @@ import { TelegramClient } from '@mtcute/core/client.js'
 import type { User } from '@mtcute/core'
 
 import type { Config } from '../config.ts'
+import { VERSION } from '../version.ts'
 import { NodeCryptoProvider, NodePlatform, tcpTransport } from './platform.ts'
 import { deleteSessionFiles, SessionStorage } from './storage.ts'
 
 export class NotLoggedInError extends Error {
   constructor() {
-    super('Not logged in to Telegram. Call the `login` tool and finish the login in the browser page it opens.')
+    super('Not logged in to Telegram. Call the `login` tool; the user logs in by scanning a QR code with Telegram on their phone.')
   }
 }
 
@@ -46,7 +47,7 @@ export class TelegramService {
       testMode: config.testServers,
       // We only answer requests; we never listen to the account's live update stream.
       disableUpdates: true,
-      initConnectionOptions: { appVersion: '0.1.0' },
+      initConnectionOptions: { appVersion: VERSION },
     })
     await client.connect()
     this.#client = client

@@ -1,6 +1,6 @@
 {
   "name": "unofficial-telegram-client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Unofficial Telegram Client for Claude: a local MCP server that lets Claude use your personal Telegram account through the Telegram API (MTProto).",
   "license": "MIT",
