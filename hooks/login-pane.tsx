@@ -100,7 +100,8 @@ export const register: Register = (on) => {
   on('tool.call', { tool: LOGIN_TOOL }, async ($, e, next) => {
     if (!(await openLogin($))) return next(e)
     const result = await next({ ...e, pane: true })
-    stopPolling()
+    // Keep refreshing while the pane is open: the login may finish after the tool stopped waiting.
+    // step() stops the polling once the login is done or has ended.
     await step($, 'state').catch(() => null)
     return result
   }).catch(($, e, next) =>
