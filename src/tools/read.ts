@@ -41,11 +41,12 @@ function messages(ctx: ToolContext, list: (Message | null)[], withChat = false) 
   return list.filter((m): m is Message => m !== null).map((m) => formatMessage(m, ctx.config, withChat))
 }
 
-function toUnix(iso: string | undefined): number | undefined {
+// mtcute reads numeric dates as milliseconds, so dates are passed as Date objects.
+function toDate(iso: string | undefined): Date | undefined {
   if (!iso) return undefined
   const t = Date.parse(iso)
   if (Number.isNaN(t)) throw new Error(`Invalid date "${iso}". Use ISO 8601, for example 2026-10-31 or 2026-10-31T18:00:00Z.`)
-  return Math.floor(t / 1000)
+  return new Date(t)
 }
 
 const dateArg = (what: string) => z.string().optional().describe(`${what} (ISO 8601 date or date-time).`)
@@ -85,7 +86,7 @@ export const readTools = [
     },
     async run(ctx, { limit, folder, unread_only, cursor }) {
       const client = await ctx.tg.authorized()
-      const offset = decodeCursor<{ date: number; id: number; peer: tl.TypeInputPeer }>(cursor)
+      const offset = decodeCursor<{ date: number; id: number; peer: tl.TypeInputPeer }>(cursor) // date in ms
       const result: Record<string, unknown>[] = []
       let last: { date: number; id: number; peer: tl.TypeInputPeer } | undefined
       let scanned = 0
@@ -98,7 +99,7 @@ export const readTools = [
         pinned: offset ? 'exclude' : 'include',
       })) {
         scanned++
-        if (d.lastMessage) last = { date: Math.floor(d.lastMessage.date.getTime() / 1000), id: d.lastMessage.id, peer: d.peer.inputPeer }
+        if (d.lastMessage) last = { date: d.lastMessage.date.getTime(), id: d.lastMessage.id, peer: d.peer.inputPeer }
         if (!unread_only || d.unreadCount > 0 || d.unreadMentionsCount > 0 || d.isManuallyUnread) result.push(formatDialog(d))
         if (result.length >= limit || scanned >= 500) {
           exhausted = false
@@ -202,12 +203,14 @@ export const readTools = [
     },
     async run(ctx, { query, chat, from, filter, since, until, limit, cursor }) {
       const client = await ctx.tg.authorized()
-      const common = { query, limit, filter: SEARCH_FILTERS[filter], minDate: toUnix(since), maxDate: toUnix(until) }
+      const common = { query, limit, filter: SEARCH_FILTERS[filter], minDate: toDate(since), maxDate: toDate(until) }
       if (from && !chat) throw new Error('`from` works only together with `chat`.')
       const page = chat
         ? await client.searchMessages({ ...common, chatId: parseChat(chat), fromUser: from ? parseChat(from) : undefined, offset: decodeCursor(cursor) })
         : await client.searchGlobal({ ...common, offset: decodeCursor(cursor) })
-      return compact({ total: page.total, messages: messages(ctx, page, !chat), next_cursor: encodeCursor(page.next) })
+      // Telegram's total ignores date limits, so it would mislead when they are set.
+      const total = since || until ? undefined : page.total
+      return compact({ total, messages: messages(ctx, page, !chat), next_cursor: encodeCursor(page.next) })
     },
   }),
 
