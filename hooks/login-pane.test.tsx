@@ -1,0 +1,145 @@
+// Tests for the login pane mod (claude plugin test .). A fake login_pane tool
+// stands in for the plugin's MCP server.
+
+import { expect, mock, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+const LOGIN_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login'
+const PANE_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login_pane'
+const SERVER = 'plugin:unofficial-telegram-client:telegram'
+
+const QR = {
+  svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><rect width="1" height="1"/></svg>',
+  rows: ['10', '01'],
+}
+
+const PANE = {
+  plugin: 'unofficial-telegram-client',
+  component: 'Pane',
+  requestId: 'telegram-login',
+  props: {
+    title: 'Telegram login',
+    isFocused: true,
+    bodyColumns: 60,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 40 },
+    view: {},
+  },
+} as const
+
+type Call = { action: string; value?: string }
+
+/** A fake server: answers each login_pane action from a small state machine and records the calls. */
+function fakeServer(on: On, opts: { isPlaced?: boolean; loggedIn?: boolean; onOpen?: () => void } = {}) {
+  const calls: Call[] = []
+  let stage = opts.loggedIn ? 'done' : 'qr'
+  mock.clock(on)
+  on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
+  on('mcp.call', (_, e) => {
+    const args = e.args as Call
+    calls.push(args)
+    if (args.action === 'use_phone') stage = 'phone'
+    if (args.action === 'phone') stage = 'code'
+    if (args.action === 'code') stage = 'done'
+    if (args.action === 'cancel') stage = 'expired'
+    const state =
+      stage === 'qr'
+        ? { stage, qr: QR }
+        : stage === 'code'
+          ? { stage, codeSentVia: 'SMS' }
+          : stage === 'done'
+            ? { stage, account: 'Test User (@tester)' }
+            : { stage }
+    return { value: { content: [{ type: 'text', text: JSON.stringify(state) }], isError: false } } as never
+  })
+  on('ui.open', () => {
+    opts.onOpen?.()
+    return { value: { isPlaced: opts.isPlaced ?? true } } as never
+  })
+  on('ui.close', () => ({ value: undefined }) as never)
+  return calls
+}
+
+test("Claude's login call opens the pane and tells the tool to wait for it", async ($, on) => {
+  const calls = fakeServer(on)
+  let seen: Record<string, unknown> | undefined
+  on('tool.call', (_, e) => {
+    seen = e as Record<string, unknown>
+    return { result: {} }
+  })
+
+  await $.tool.call({ tool: LOGIN_TOOL, tool_use_id: 't1' })
+
+  expect(seen?.pane).toBe(true)
+  expect(calls[0]).toEqual({ action: 'start' })
+})
+
+test('the QR code is an SVG on the desktop and block characters in the terminal', async ($, on) => {
+  fakeServer(on)
+  on('tool.call', () => ({ result: {} }))
+  await $.tool.call({ tool: LOGIN_TOOL, tool_use_id: 't1' })
+
+  const desktop = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await desktop.find({ type: 'Text', text: /Scan with Telegram/ }), 'heading').toBeTruthy()
+  expect(await desktop.find({ type: 'Svg' }), 'svg').toBeTruthy()
+  await desktop.unmount()
+
+  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await terminal.find({ type: 'Text', text: /Scan with Telegram/ }), 'terminal heading').toBeTruthy()
+  expect(await terminal.find({ type: 'Text', text: /[█▀▄]/ }), 'blocks').toBeTruthy()
+  await terminal.unmount()
+})
+
+test('the phone number and code go from the pane to the server, not to Claude', async ($, on) => {
+  const calls = fakeServer(on)
+  on('tool.call', () => ({ result: {} }))
+  await $.tool.call({ tool: LOGIN_TOOL, tool_use_id: 't1' })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await $.ui.press({ plugin: 'unofficial-telegram-client', key: 'to-phone' })
+  await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'phone', text: '+999 66 012345' })
+  expect(await ui.find({ type: 'Text', text: /sent it via SMS/ })).toBeTruthy()
+  await $.ui.input({ plugin: 'unofficial-telegram-client', key: 'code', text: '12345' })
+  expect(await ui.find({ type: 'Text', text: /Logged in as Test User/ })).toBeTruthy()
+  await ui.unmount()
+
+  expect(calls.map((c) => c.action)).toEqual(expect.arrayContaining(['use_phone', 'phone', 'code']))
+  expect(calls.find((c) => c.action === 'phone')?.value).toBe('+999 66 012345')
+})
+
+test('where no pane can be shown, the login call runs unchanged', async ($, on) => {
+  fakeServer(on, { isPlaced: false })
+  let seen: Record<string, unknown> | undefined
+  on('tool.call', (_, e) => {
+    seen = e as Record<string, unknown>
+    return { result: {} }
+  })
+
+  await $.tool.call({ tool: LOGIN_TOOL, tool_use_id: 't1' })
+
+  expect(seen?.pane).toBe(undefined)
+})
+
+test('an account that is already logged in opens no pane', async ($, on) => {
+  let opened = false
+  fakeServer(on, { loggedIn: true, onOpen: () => (opened = true) })
+  on('tool.call', () => ({ result: {} }))
+
+  await $.tool.call({ tool: LOGIN_TOOL, tool_use_id: 't1' })
+
+  expect(opened).toBe(false)
+})
+
+test('Claude cannot call the internal login_pane tool', async ($, on) => {
+  fakeServer(on)
+  let ran = false
+  on('tool.call', () => {
+    ran = true
+    return { result: {} }
+  })
+
+  const result = await $.tool.call({ tool: PANE_TOOL, tool_use_id: 't2', action: 'state' })
+
+  expect(ran).toBe(false)
+  expect(result).toEqual(expect.objectContaining({ deny: expect.stringContaining('internal') }))
+})

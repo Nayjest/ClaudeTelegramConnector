@@ -17,7 +17,8 @@
   "scripts": {
     "start": "node src/server.ts",
     "login": "node src/login.ts",
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --test \"test/**/*.spec.ts\"",
+    "test:mod": "claude plugin test .",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check-repo.ts",
     "set-app-id": "node scripts/set-app-id.ts"

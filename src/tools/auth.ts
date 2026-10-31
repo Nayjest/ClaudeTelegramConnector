@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { TelegramClient } from '@mtcute/core/client.js'
+import qrcode from 'qrcode-generator'
 import { z } from 'zod'
 
 import { loginInSession } from '../auth/in-session.ts'
@@ -73,6 +74,34 @@ async function startPage(client: TelegramClient, mode: 'qr' | 'password'): Promi
   return loginServer
 }
 
+/** The login flow behind the in-session login pane: no web page, driven through `login_pane`. */
+async function paneFlow(client: TelegramClient): Promise<LoginServer> {
+  if (loginServer?.active) return loginServer
+  loginServer = new LoginServer(client)
+  await loginServer.start('qr', { http: false })
+  return loginServer
+}
+
+/** The QR code both as SVG (desktop) and as rows of 0/1 modules (terminal block characters). */
+function qrImage(url: string): { svg: string; rows: string[] } {
+  const qr = qrcode(0, 'M')
+  qr.addData(url)
+  qr.make()
+  const n = qr.getModuleCount()
+  const rows: string[] = []
+  for (let r = 0; r < n; r++) {
+    let row = ''
+    for (let c = 0; c < n; c++) row += qr.isDark(r, c) ? '1' : '0'
+    rows.push(row)
+  }
+  return { svg: qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true }), rows }
+}
+
+async function paneState(page: LoginServer) {
+  const { qrUrl, qrSvg: _pageSvg, ...state } = page.snapshot()
+  return { ...state, qr: qrUrl ? qrImage(qrUrl) : undefined }
+}
+
 /**
  * Puts the login page in front of the user: through the app's own "open
  * link?" dialog where supported, otherwise by opening the default browser.
@@ -100,8 +129,11 @@ async function showPage(ctx: ToolContext, page: LoginServer, mode: 'qr' | 'passw
 
 /** Waits for the user to finish on the page, so the login tool itself returns the result. */
 async function waitForPage(ctx: ToolContext, page: LoginServer, elicitationId?: string) {
-  const finished = await Promise.race([page.done.then(() => true), sleep(PAGE_WAIT_MS).then(() => false)])
-  if (!finished) {
+  const outcome = await Promise.race([page.ended, sleep(PAGE_WAIT_MS).then(() => 'waiting' as const)])
+  if (outcome === 'expired') {
+    return { logged_in: false, cancelled: true, note: 'The user closed the login without finishing. Only try again if they ask.' }
+  }
+  if (outcome === 'waiting') {
     return {
       logged_in: false,
       login_page: page.url,
@@ -161,9 +193,17 @@ export const authTools = [
       'Log in to the user\'s Telegram account. Opens a one-time login page on this computer, through the app\'s "open link" dialog or the default browser. The user scans a QR code with Telegram on their phone, or uses their phone number there. Waits for the login and returns the account. Never ask the user to type a phone number, code or password into the chat.',
     tier: 'always',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    input: {},
-    async run(ctx) {
+    input: {
+      pane: z.boolean().optional().describe("Set by the plugin's login pane in Claude Code. Do not set it yourself."),
+    },
+    async run(ctx, { pane }) {
       if (await ctx.tg.self()) return { ...(await accountSummary(ctx)), note: 'Already logged in.' }
+
+      // The plugin's mod shows the login inside Claude Code's own window and set `pane`.
+      if (pane) {
+        const page = await paneFlow(await ctx.tg.client())
+        return waitForPage(ctx, page)
+      }
 
       const dialogs = supportedDialogs(ctx)
       const client = await ctx.tg.client()
@@ -201,6 +241,32 @@ export const authTools = [
           return linkResult(ctx, passwordPage, 'password')
         }
       }
+    },
+  }),
+
+  defineTool({
+    name: 'login_pane',
+    title: 'Telegram login pane (internal)',
+    description:
+      "Internal: called only by this plugin's login pane in Claude Code to show the QR code and pass on what the user types there. Never call it yourself; use `login`.",
+    tier: 'always',
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    input: {
+      action: z.enum(['start', 'state', 'use_phone', 'use_qr', 'phone', 'code', 'password', 'cancel']),
+      value: z.string().max(256).optional(),
+    },
+    async run(ctx, { action, value }) {
+      if (await ctx.tg.self()) {
+        const me = await ctx.tg.me()
+        return { stage: 'done', account: me.username ? `${me.displayName} (@${me.username})` : me.displayName }
+      }
+      if (action === 'cancel') {
+        loginServer?.stop()
+        return { stage: 'expired' }
+      }
+      const page = action === 'start' || !loginServer?.active ? await paneFlow(await ctx.tg.client()) : loginServer
+      if (action !== 'start' && action !== 'state') await page.act(action, value)
+      return paneState(page)
     },
   }),
 

@@ -24,9 +24,9 @@ import { renderLoginPage } from './login-page.ts'
 
 const LIFETIME_MS = 15 * 60_000
 
-type Stage = 'qr' | 'phone' | 'code' | 'password' | 'done' | 'expired'
+export type Stage = 'qr' | 'phone' | 'code' | 'password' | 'done' | 'expired'
 
-interface PublicState {
+export interface PublicState {
   stage: Stage
   qrSvg?: string
   codeSentVia?: string
@@ -34,6 +34,8 @@ interface PublicState {
   error?: string
   account?: string
 }
+
+export type LoginAction = 'use_phone' | 'use_qr' | 'phone' | 'code' | 'password'
 
 export interface LoginResult {
   name: string
@@ -47,6 +49,8 @@ export class LoginServer {
   #server: Server | null = null
   #origin = ''
   #timer: NodeJS.Timeout | null = null
+  #running = false
+  #qrUrl = ''
 
   #state: PublicState = { stage: 'qr' }
   #qrAbort: AbortController | null = null
@@ -55,11 +59,16 @@ export class LoginServer {
   #pendingPassword: ((password: string) => void) | null = null
   #done: Promise<LoginResult>
   #resolveDone!: (r: LoginResult) => void
+  #ended: Promise<Stage>
+  #resolveEnded!: (stage: Stage) => void
 
   constructor(client: TelegramClient) {
     this.#client = client
     this.#done = new Promise((resolve) => {
       this.#resolveDone = resolve
+    })
+    this.#ended = new Promise((resolve) => {
+      this.#resolveEnded = resolve
     })
   }
 
@@ -68,11 +77,21 @@ export class LoginServer {
   }
 
   get active(): boolean {
-    return this.#server !== null
+    return this.#running
+  }
+
+  /** Current state for the login pane, including the raw tg:// login URL behind the QR code. */
+  snapshot(): PublicState & { qrUrl?: string } {
+    return this.#state.stage === 'qr' && this.#qrUrl ? { ...this.#state, qrUrl: this.#qrUrl } : { ...this.#state }
   }
 
   get stage(): Stage {
     return this.#state.stage
+  }
+
+  /** Resolves with the final stage when the flow stops: logged in, closed or expired. */
+  get ended(): Promise<Stage> {
+    return this.#ended
   }
 
   /** Resolves when the user has logged in. */
@@ -85,16 +104,20 @@ export class LoginServer {
    * only asks for the two-step verification password, for a login that began
    * in Claude's own dialogs and already passed the code step.
    */
-  async start(mode: 'qr' | 'password' = 'qr'): Promise<void> {
-    const server = createServer((req, res) => {
-      this.#handle(req, res).catch((e: unknown) => this.#json(res, 500, { error: describeError(e) }))
-    })
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', () => resolve())
-    })
-    this.#server = server
-    this.#origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  async start(mode: 'qr' | 'password' = 'qr', opts: { http?: boolean } = {}): Promise<void> {
+    // Without http, only the login pane in Claude Code drives the flow (through act()).
+    if (opts.http ?? true) {
+      const server = createServer((req, res) => {
+        this.#handle(req, res).catch((e: unknown) => this.#json(res, 500, { error: describeError(e) }))
+      })
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject)
+        server.listen(0, '127.0.0.1', () => resolve())
+      })
+      this.#server = server
+      this.#origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    }
+    this.#running = true
     this.#timer = setTimeout(() => this.stop('expired'), LIFETIME_MS)
     this.#timer.unref()
     if (mode === 'password') await this.#enterPasswordStage()
@@ -105,6 +128,8 @@ export class LoginServer {
     if (this.#state.stage !== 'done') this.#state = { stage }
     this.#qrAbort?.abort()
     if (this.#timer) clearTimeout(this.#timer)
+    this.#running = false
+    this.#resolveEnded(this.#state.stage)
     const server = this.#server
     this.#server = null
     // Let the page fetch its final state before the server goes away.
@@ -122,6 +147,7 @@ export class LoginServer {
         abortSignal: abort.signal,
         onUrlUpdated: (url) => {
           if (abort.signal.aborted || this.#state.stage !== 'qr') return
+          this.#qrUrl = url
           const qr = qrcode(0, 'M')
           qr.addData(url)
           qr.make()
@@ -190,27 +216,37 @@ export class LoginServer {
     const body = await readJson(req)
     const field = (name: string) => (typeof body[name] === 'string' ? (body[name] as string).trim() : '')
 
+    const routes: Record<string, () => Promise<void>> = {
+      '/use-phone': () => this.act('use_phone'),
+      '/use-qr': () => this.act('use_qr'),
+      '/phone': () => this.act('phone', field('phone')),
+      '/code': () => this.act('code', field('code')),
+      '/password': () => this.act('password', body.password),
+    }
+    const route = routes[action]
+    if (!route) return this.#json(res, 404, { error: 'Not found' })
+    await route()
+    this.#json(res, 200, this.#state)
+  }
+
+  /** One step of the login, from the page or from the login pane. */
+  async act(action: LoginAction, value?: unknown): Promise<void> {
+    const text = typeof value === 'string' ? value.trim() : ''
     switch (action) {
-      case '/use-phone':
+      case 'use_phone':
         this.#qrAbort?.abort()
         this.#state = { stage: 'phone' }
-        break
-      case '/use-qr':
+        return
+      case 'use_qr':
         this.#startQr()
-        break
-      case '/phone':
-        await this.#submitPhone(field('phone'))
-        break
-      case '/code':
-        await this.#submitCode(field('code'))
-        break
-      case '/password':
-        await this.#submitPassword(body.password)
-        break
-      default:
-        return this.#json(res, 404, { error: 'Not found' })
+        return
+      case 'phone':
+        return this.#submitPhone(text)
+      case 'code':
+        return this.#submitCode(text)
+      case 'password':
+        return this.#submitPassword(value)
     }
-    this.#json(res, 200, this.#state)
   }
 
   async #submitPhone(phone: string): Promise<void> {

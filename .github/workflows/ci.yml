@@ -33,4 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - run: npx -y @anthropic-ai/claude-code@2.1.303 plugin validate .
+      - run: npm ci --ignore-scripts
+      - run: npx -y @anthropic-ai/claude-code@2.1.309 plugin validate .
+      # The login pane mod's tests (hooks/*.test.tsx).
+      - run: npx -y @anthropic-ai/claude-code@2.1.309 plugin test .

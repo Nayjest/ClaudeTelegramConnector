@@ -27,7 +27,7 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 
 1. Install **Unofficial Telegram Client** from the Claude plugin directory, or in Claude Code run `/plugin` and pick it. Claude Code installs the npm dependencies listed in `package-lock.json`.
 2. Optionally adjust the settings (see below). The default access level is **full**: Claude can do everything a Telegram app can. Choose `read-only` or `read-write` if you want less.
-3. Ask Claude: "Log me in to Telegram". A login page opens on your computer (`http://127.0.0.1:…`). Claude Code first asks whether to open it; other apps open it in your default browser directly.
+3. Ask Claude: "Log me in to Telegram", or run `/telegram-login`. In Claude Code (terminal, desktop Code tab, VS Code) a **Telegram login** pane opens beside the conversation with a live QR code. In other apps, such as Cowork, a login page opens in your browser instead (`http://127.0.0.1:…`).
 4. Scan the QR code with Telegram on your phone: *Settings → Devices → Link Desktop Device*. There's nothing to type. If your account has two-step verification, the same page then asks for that password.
 5. Claude confirms "Logged in as …" by itself. The session appears in Telegram under *Settings → Devices* as "Unofficial Telegram Client for Claude".
 
@@ -56,7 +56,7 @@ Claude Code also asks for permission before each tool call, unless you allow a t
 
 | Access level | Tools |
 |---|---|
-| always | `status`, `login`, `logout` |
+| always | `status`, `login`, `logout` (plus `login_pane`, used only by the login pane; Claude's own calls to it are refused) |
 | read-only | `list_dialogs`, `get_chat`, `get_history`, `get_messages`, `search_messages`, `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media` |
 | read-write | `send_message`, `send_file`, `edit_message`, `forward_messages`, `react`, `mark_read`, `set_draft`, `pin_message`, `archive_chat`, `mute_chat` |
 | full | `delete_messages`, `leave_chat`, `join_chat`, `block_user`, `create_group`, `add_chat_members`, `add_contact`, `delete_contact` |
@@ -70,7 +70,8 @@ Everything happens in one local process started by Claude: `node <plugin>/src/se
 | What | Where it goes |
 |---|---|
 | Telegram API requests (MTProto over TCP, encrypted) | **Telegram's servers only**. No other network destination is contacted. |
-| Login page | Local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
+| Login pane (Claude Code) | A small mod (`hooks/login-pane.tsx`): code that runs inside Claude Code and only opens the "Telegram login" pane, adds `/telegram-login`, watches calls to this plugin's own `login` tools, and passes what you enter in the pane to this plugin's own MCP server. It reads no files and starts no processes or network requests of its own (`claude plugin validate` lists its calls). |
+| Login page | Fallback where no pane can be shown: local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
 | Opening the login page | If the app can't offer to open it, the plugin opens your default browser with the page's 127.0.0.1 address, nothing else. On machines without a page (SSH), Claude Code asks for phone and code in its input dialogs, which go straight to the plugin. |
 | Results of the tools you call | Returned to Claude in your conversation, like any other tool result. |
 | Session (Telegram authorization key, account id, cached chat ids) | `session.sqlite` in the plugin's data folder (`~/.claude/plugins/data/…`), owner-only permissions. Kept until you log out or uninstall. |

@@ -12,17 +12,28 @@
   "homepage": "https://github.com/Nayjest/ClaudeTelegramConnector#readme",
   "repository": "https://github.com/Nayjest/ClaudeTelegramConnector",
   "license": "MIT",
-  "keywords": ["telegram", "messaging", "chat", "mtproto", "productivity"],
+  "keywords": [
+    "telegram",
+    "messaging",
+    "chat",
+    "mtproto",
+    "productivity"
+  ],
   "icon": "./assets/icon.svg",
   "documentationUrl": "https://github.com/Nayjest/ClaudeTelegramConnector#readme",
   "supportUrl": "https://github.com/Nayjest/ClaudeTelegramConnector/issues",
   "privacyPolicyUrl": "https://nayjest.github.io/ClaudeTelegramConnector/privacy.html",
+  "types": "./types/index.d.ts",
   "userConfig": {
     "access_level": {
       "type": "string",
       "title": "Access level",
       "description": "full (default): everything, including deleting messages, joining and leaving chats, blocking users, and managing groups and contacts. read-write: read, send, edit, forward, react, mark read, pin, archive and mute, with no deleting, leaving, blocking or contact changes. read-only: read and search only. Claude Code still asks before each action unless you allow it.",
-      "options": ["read-only", "read-write", "full"],
+      "options": [
+        "read-only",
+        "read-write",
+        "full"
+      ],
       "default": "full"
     },
     "allowed_chats": {

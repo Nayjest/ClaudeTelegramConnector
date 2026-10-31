@@ -9,7 +9,8 @@ These tools act as the user's own Telegram account, not as a bot. Everything sen
 
 ## Logging in
 
-- If a tool answers "Not logged in", call `login`. It opens a one-time login page on the user's computer, where they scan a QR code with Telegram on their phone, and it returns once they're logged in. Tell the user to look for the page (or the app's "open link" prompt) and scan the code.
+- If a tool answers "Not logged in", call `login` and tell the user to scan the QR code with Telegram on their phone. In Claude Code it appears in a "Telegram login" pane beside the conversation, and elsewhere on a page in their browser. The tool returns once they're logged in. The user can also run `/telegram-login` themselves.
+- Never call `login_pane`: it belongs to the login pane.
 - If the result contains a `login_page` link instead, show it as a clickable link and right away call `status` with `wait_seconds: 120`.
 - Never ask the user to type their phone number, login code or two-step verification password into the chat, and don't accept them if offered. The page and the app's input dialogs exist so that Claude never sees them.
 
