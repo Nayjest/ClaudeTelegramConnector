@@ -19,6 +19,7 @@ const PANE = 'telegram-login'
 const TITLE = 'Telegram login'
 const LOGIN_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login'
 const PANE_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__login_pane'
+const LOGOUT_TOOL = 'mcp__plugin_unofficial-telegram-client_telegram__logout'
 const POLL_MS = 1500
 const PANE_TOOL_DENIED = 'login_pane is internal to the Telegram login pane. Call `login` instead.'
 
@@ -141,6 +142,12 @@ export const register: Register = (on) => {
   // permission modes that ask a classifier about each call (auto mode) don't refuse them for lacking
   // a matching chat request. Only calls this plugin makes; Claude's are refused above.
   on('tool.check', { tool: PANE_TOOL }, async ($, e, next) =>
+    next.origin.plugin === $.plugin.name ? { decision: 'allow' as const } : next(e),
+  ).catch(($, e, next) => (next.called ? undefined : next(e)))
+
+  // Likewise the logout call of /telegram-logout, which the person typed: auto mode's classifier finds no
+  // chat request for it and refuses. Claude's own logout calls still go through the usual checks.
+  on('tool.check', { tool: LOGOUT_TOOL }, async ($, e, next) =>
     next.origin.plugin === $.plugin.name ? { decision: 'allow' as const } : next(e),
   ).catch(($, e, next) => (next.called ? undefined : next(e)))
 

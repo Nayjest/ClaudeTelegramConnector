@@ -160,6 +160,16 @@ test('/telegram-logout logs out through the server and shows what happened', asy
   expect(text).toContain("ended on Telegram's side")
 })
 
+// The approval of /telegram-logout's own call is checked in the desktop app: the test kit doesn't send a
+// mod's $.mcp.call through tool.check. What it can check is the other side: Claude's calls stay checked.
+test("Claude's logout calls keep the permission mode's verdict", async ($, on) => {
+  on('tool.check', () => ({ decision: 'deny' as const }))
+
+  const { decision } = await $.tool.check({ tool: 'mcp__plugin_unofficial-telegram-client_telegram__logout', input: {} })
+
+  expect(decision).toBe('deny')
+})
+
 test('/telegram-logout reports a failed logout instead of claiming success', async ($, on) => {
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
   on('mcp.call', () => ({ value: { content: [{ type: 'text', text: 'The session file could not be removed.' }], isError: true } }) as never)
