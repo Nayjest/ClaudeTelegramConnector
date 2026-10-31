@@ -108517,11 +108517,17 @@ function formatDialog(d) {
       id: d.lastMessage.id,
       date: d.lastMessage.date.toISOString(),
       from: d.lastMessage.sender.displayName,
-      text: truncate(d.lastMessage.text || (d.lastMessage.media ? `[${d.lastMessage.media.type}]` : ""), 120).text
+      text: truncate(lastMessageText(d.lastMessage), 120).text
     }) : void 0
   });
 }
 __name(formatDialog, "formatDialog");
+function lastMessageText(m3) {
+  if (m3.text) return m3.text;
+  if (m3.media) return `[${m3.media.type}]`;
+  return m3.action ? `[${m3.action.type}]` : "";
+}
+__name(lastMessageText, "lastMessageText");
 function formatUser(u) {
   return compact({
     id: u.id,

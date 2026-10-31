@@ -275,7 +275,7 @@ function chatList(ui: Ui, chats: Json[], more: boolean): Card {
               <Text dimColor wrap="truncate-end">
                 {'  '}
                 {last.from ? `${String(last.from)}: ` : ''}
-                {oneLine(String(last.text ?? ''))}
+                {last.text ? oneLine(String(last.text)) : 'no text'}
                 {last.date ? ` · ${when(String(last.date))}` : ''}
               </Text>
             ) : null}

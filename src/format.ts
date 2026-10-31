@@ -116,10 +116,17 @@ export function formatDialog(d: Dialog): Record<string, unknown> {
           id: d.lastMessage.id,
           date: d.lastMessage.date.toISOString(),
           from: d.lastMessage.sender.displayName,
-          text: truncate(d.lastMessage.text || (d.lastMessage.media ? `[${d.lastMessage.media.type}]` : ''), 120).text,
+          text: truncate(lastMessageText(d.lastMessage), 120).text,
         })
       : undefined,
   })
+}
+
+/** A dialog's last message as one line: its text, else what it holds (`[photo]`) or what happened (`[user_joined_link]`). */
+function lastMessageText(m: Message): string {
+  if (m.text) return m.text
+  if (m.media) return `[${m.media.type}]`
+  return m.action ? `[${m.action.type}]` : ''
 }
 
 export function formatUser(u: User): Record<string, unknown> {
