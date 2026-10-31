@@ -32,7 +32,7 @@ function session(on: On, answer: () => Summary = () => LOGGED_IN, store: Record<
     store[e.key] = e.value
     return { value: undefined } as never
   })
-  mock.env(on, { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc', USERPROFILE: 'C:/Users/me' })
+  mock.env(on, { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc', USERPROFILE: '/Users/me' })
   on('fs.read', () => ({ value: JSON.stringify({ port: 4567, token: 'tok', pid: 1 }) }) as never)
   on('http.fetch', (_, e) => {
     const path = new URL(e.url).pathname

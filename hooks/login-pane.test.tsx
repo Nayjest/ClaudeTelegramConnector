@@ -202,11 +202,14 @@ test('/telegram-logout reports a failed logout instead of claiming success', asy
  */
 function desktopSession(on: On, answer: (path: string, body: Record<string, unknown>) => unknown) {
   const posts: { url: string; auth?: string; body: Record<string, unknown> }[] = []
-  const env: Record<string, string> = { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc-123', USERPROFILE: 'C:/Users/me' }
+  const env: Record<string, string> = { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc-123', USERPROFILE: '/Users/me' }
   on('env.get', (_, e) => ({ value: env[e.name] }) as never)
   on('fs.read', (_, e) => {
-    // The engine hands the path over in the platform's own spelling.
-    if (e.path.replaceAll('\\', '/') !== 'C:/Users/me/.unofficial-telegram-client/pane/local_abc-123.json') throw new Error(`unexpected read: ${e.path}`)
+    // A home that is absolute on every platform (C:/Users/me would be read relative to the checkout
+    // on Linux and macOS). The engine hands the path over in the platform's own spelling: on Windows
+    // with a drive letter and backslashes.
+    const path = e.path.replaceAll('\\', '/').replace(/^[A-Za-z]:/, '')
+    if (path !== '/Users/me/.unofficial-telegram-client/pane/local_abc-123.json') throw new Error(`unexpected read: ${e.path}`)
     return { value: JSON.stringify({ port: 4567, token: 'tok', pid: 1 }) } as never
   })
   on('http.fetch', (_, e) => {
@@ -309,7 +312,8 @@ test("the commands' rows show the Telegram label instead of the plugin's name", 
 test('in the terminal the server says where its channel is, and the steps go there', async ($, on) => {
   mock.clock(on)
   noHostSession(on)
-  const file = 'C:/Users/me/.unofficial-telegram-client/pane/pid-4242.json'
+  // Absolute on every platform; on Windows the engine adds a drive letter (see desktopSession).
+  const file = '/Users/me/.unofficial-telegram-client/pane/pid-4242.json'
   const mcpCalls: unknown[] = []
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
   on('mcp.call', (_, e) => {
@@ -317,7 +321,7 @@ test('in the terminal the server says where its channel is, and the steps go the
     return { value: { content: [{ type: 'text', text: JSON.stringify({ channel_file: file }) }], isError: false } } as never
   })
   on('fs.read', (_, e) => {
-    if (e.path.replaceAll('\\', '/') !== file) throw new Error(`unexpected read: ${e.path}`)
+    if (e.path.replaceAll('\\', '/').replace(/^[A-Za-z]:/, '') !== file) throw new Error(`unexpected read: ${e.path}`)
     return { value: JSON.stringify({ port: 4568, token: 'tok', pid: 4242 }) } as never
   })
   const urls: string[] = []

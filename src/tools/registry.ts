@@ -39,6 +39,20 @@ export function defineTool<S extends z.ZodRawShape>(def: ToolDef<S>): ToolDef<S>
   return def
 }
 
+/** What `run` returns for a result with content blocks after its JSON text, such as images. */
+export class WithContent {
+  readonly data: unknown
+  readonly blocks: CallToolResult['content']
+  constructor(data: unknown, blocks: CallToolResult['content']) {
+    this.data = data
+    this.blocks = blocks
+  }
+}
+
+function textBlock(result: unknown): CallToolResult['content'][number] {
+  return { type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result) }
+}
+
 interface Registration {
   defs: ToolDef<any>[]
   /** The tools registered now, by name; `remove` takes one off the server's list. */
@@ -96,7 +110,8 @@ function registerTool(ctx: ToolContext, def: ToolDef<any>): { remove: () => void
       try {
         if (def.targets) await checkAllowed(ctx, def.targets(args))
         const result = await def.run(ctx, args)
-        return { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result) }] }
+        if (result instanceof WithContent) return { content: [textBlock(result.data), ...result.blocks] }
+        return { content: [textBlock(result)] }
       } catch (e) {
         return { isError: true, content: [{ type: 'text', text: explainError(e) }] }
       } finally {

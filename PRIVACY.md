@@ -21,7 +21,8 @@ The author collects no data. The plugin contains no analytics, telemetry, crash 
 
 ## Use and storage
 
-- **Tool results** go back to Claude in your conversation. How Anthropic processes conversation content is described in [Anthropic's Privacy Policy](https://www.anthropic.com/legal/privacy).
+- **Tool results** go back to Claude in your conversation.
+- **Images:** when Claude looks at a photo with the `view_images` tool, a reduced copy of the image (at most 1 MB each, 10 per call) is returned to Claude in your conversation, and so goes to Anthropic like any other conversation content. It isn't saved on your computer. Videos, animations and self-destructing photos are never sent this way. How Anthropic processes conversation content is described in [Anthropic's Privacy Policy](https://www.anthropic.com/legal/privacy).
 - **Session data:** to stay logged in, the plugin stores a Telegram authorization key, your account id and a cache of chat identifiers in a SQLite file in `~/.unofficial-telegram-client` on your computer. On macOS and Linux the file is readable only by your user account.
 - **Login details:** your phone number, login code and two-step verification password are typed into a page served by the plugin on `127.0.0.1` and sent directly to Telegram. They aren't stored, logged, or shown to Claude.
 - **Downloads:** files you ask Claude to download are saved to the download folder you configured.

@@ -15,8 +15,8 @@ const PANE = {
 } as const
 
 const VIEW = {
-  settings_file: 'C:/Users/me/.unofficial-telegram-client/settings.json',
-  values: { access_level: 'full', allowed_chats: ['@friends'], download_dir: 'C:/Users/me/Downloads/Telegram (Claude)', sends_per_minute: 20, max_text_length: 2000 },
+  settings_file: '/Users/me/.unofficial-telegram-client/settings.json',
+  values: { access_level: 'full', allowed_chats: ['@friends'], download_dir: '/Users/me/Downloads/Telegram (Claude)', sends_per_minute: 20, max_text_length: 2000 },
   access_levels: ['read-only', 'read-write', 'full'],
   limits: { sends_per_minute: { min: 1, max: 120, default: 20 }, max_text_length: { min: 100, max: 100000, default: 2000 } },
   overridden: {},
@@ -36,7 +36,7 @@ function session(
   const posts: Post[] = []
   const opened: string[] = []
   mock.clock(on)
-  mock.env(on, { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc', USERPROFILE: 'C:/Users/me' })
+  mock.env(on, { CLAUDE_CODE_HOST_SESSION_ID: 'local_abc', USERPROFILE: '/Users/me' })
   on('fs.read', () => ({ value: JSON.stringify({ port: 4567, token: 'tok', pid: 1 }) }) as never)
   let view = opts.view ?? VIEW
   const settings =

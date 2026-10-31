@@ -43,7 +43,7 @@ describe('bundled server', { timeout: 30_000 }, () => {
       await rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'bundle-test', version: '1' } })
       proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
       const list = await rpc(2, 'tools/list', {})
-      assert.equal(list.result?.tools?.length, 33, stderr)
+      assert.equal(list.result?.tools?.length, 34, stderr)
     } finally {
       // Wait for the exit: Windows keeps a live process's folder from being deleted.
       const exited = new Promise((resolve) => proc.once('exit', resolve))
