@@ -1,0 +1,40 @@
+{
+  "name": "unofficial-telegram-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unofficial Telegram Client for Claude: a local MCP server that lets Claude use your personal Telegram account through the Telegram API (MTProto).",
+  "license": "MIT",
+  "author": "Vitalii Stepanenko <mail@vitaliy.in>",
+  "homepage": "https://github.com/Nayjest/ClaudeTelegramConnector",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nayjest/ClaudeTelegramConnector.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "login": "node src/login.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check-repo.ts"
+  },
+  "dependencies": {
+    "@fuman/net": "0.0.23",
+    "@fuman/node": "0.0.23",
+    "@fuman/utils": "0.0.23",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@mtcute/core": "0.32.7",
+    "@mtcute/html-parser": "0.32.7",
+    "@mtcute/markdown-parser": "0.32.7",
+    "@mtcute/wasm": "0.32.6",
+    "qrcode-generator": "2.0.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}

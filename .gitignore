@@ -1,0 +1,10 @@
+node_modules/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.session
+.env
+.DS_Store
+Thumbs.db
+desktop.ini
+coverage/

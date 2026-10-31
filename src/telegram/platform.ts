@@ -1,0 +1,133 @@
+// Node.js platform glue for @mtcute/core.
+//
+// Adapted from @mtcute/node (MIT, (c) alina sireneva, https://github.com/mtcute/mtcute).
+// We don't depend on @mtcute/node itself because it pulls in the native
+// `better-sqlite3` module, which cannot be built when Claude Code installs
+// plugin dependencies with `--ignore-scripts`. Two deliberate differences:
+//  - logs go to stderr, because stdout carries the MCP protocol;
+//  - the device model names this connector, so the session is recognisable
+//    in Telegram's "Active sessions" list.
+
+import { createCipheriv, createHash, createHmac, pbkdf2, randomFillSync } from 'node:crypto'
+import { createReadStream, ReadStream } from 'node:fs'
+import { readFile, stat } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import * as os from 'node:os'
+import { basename } from 'node:path'
+import { Readable } from 'node:stream'
+import { deflateSync, gunzipSync } from 'node:zlib'
+
+import { connectTcp, nodeReadableToFuman } from '@fuman/node'
+import { IntermediatePacketCodec } from '@mtcute/core'
+import type { ICorePlatform, ITelegramConnection, TelegramTransport, UploadFileLike } from '@mtcute/core'
+import { BaseCryptoProvider } from '@mtcute/core/utils.js'
+import type { IAesCtr, ICryptoProvider, IEncryptionScheme } from '@mtcute/core/utils.js'
+import { ige256Decrypt, ige256Encrypt, initSync, SIMD_AVAILABLE } from '@mtcute/wasm'
+
+const LEVEL_NAMES = ['', 'ERR', 'WRN', 'INF', 'DBG', 'VRB']
+
+export const DEVICE_MODEL = `Unofficial Telegram Client for Claude (${os.type()} ${os.arch()})`
+
+export class NodePlatform implements ICorePlatform {
+  readonly logLevel: number
+
+  constructor(logLevel: number) {
+    this.logLevel = logLevel
+  }
+
+  getDeviceModel(): string {
+    return DEVICE_MODEL
+  }
+
+  getDefaultLogLevel(): number {
+    return this.logLevel
+  }
+
+  log(_color: number, level: number, tag: string, fmt: string, args: unknown[]): void {
+    console.error(`%s [%s] [%s] ${fmt}`, new Date().toISOString(), LEVEL_NAMES[level], tag, ...args)
+  }
+
+  beforeExit(fn: () => void): () => void {
+    process.once('beforeExit', fn)
+    return () => process.off('beforeExit', fn)
+  }
+
+  async normalizeFile(file: UploadFileLike) {
+    if (typeof file === 'string') {
+      file = createReadStream(file)
+    }
+    if (file instanceof ReadStream) {
+      const path = file.path.toString()
+      return { file: nodeReadableToFuman(file), fileName: basename(path), fileSize: (await stat(path)).size }
+    }
+    if (file instanceof Readable) {
+      return { file: nodeReadableToFuman(file) }
+    }
+    return null
+  }
+}
+
+export const tcpTransport: TelegramTransport = {
+  async connect(dc, abortSignal): Promise<ITelegramConnection> {
+    const conn = await connectTcp({ address: dc.ipAddress, port: dc.port }, abortSignal)
+    conn.setNoDelay(true)
+    conn.setKeepAlive(true)
+    return conn
+  },
+  packetCodec: () => new IntermediatePacketCodec(),
+}
+
+export class NodeCryptoProvider extends BaseCryptoProvider implements ICryptoProvider {
+  createAesCtr(key: Uint8Array, iv: Uint8Array): IAesCtr {
+    const cipher = createCipheriv(`aes-${key.length * 8}-ctr`, key, iv)
+    return { process: (data: Uint8Array) => cipher.update(data) }
+  }
+
+  pbkdf2(password: Uint8Array, salt: Uint8Array, iterations: number, keylen = 64, algo = 'sha512'): Promise<Uint8Array> {
+    return new Promise((resolve, reject) =>
+      pbkdf2(password, salt, iterations, keylen, algo, (err, buf) => (err !== null ? reject(err) : resolve(buf))),
+    )
+  }
+
+  sha1(data: Uint8Array): Uint8Array {
+    return createHash('sha1').update(data).digest()
+  }
+
+  sha256(data: Uint8Array): Uint8Array {
+    return createHash('sha256').update(data).digest()
+  }
+
+  hmacSha256(data: Uint8Array, key: Uint8Array): Uint8Array {
+    return createHmac('sha256', key).update(data).digest()
+  }
+
+  gzip(data: Uint8Array, maxSize: number): Uint8Array | null {
+    try {
+      return deflateSync(data, { maxOutputLength: maxSize })
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') return null
+      throw e
+    }
+  }
+
+  gunzip(data: Uint8Array): Uint8Array {
+    return gunzipSync(data)
+  }
+
+  randomFill(buf: Uint8Array): void {
+    randomFillSync(buf)
+  }
+
+  async initialize(): Promise<void> {
+    const require = createRequire(import.meta.url)
+    const wasmFile = require.resolve(`@mtcute/wasm/${SIMD_AVAILABLE ? 'mtcute-simd.wasm' : 'mtcute.wasm'}`)
+    initSync(await readFile(wasmFile))
+  }
+
+  createAesIge(key: Uint8Array, iv: Uint8Array): IEncryptionScheme {
+    return {
+      encrypt: (data: Uint8Array) => ige256Encrypt(data, key, iv),
+      decrypt: (data: Uint8Array) => ige256Decrypt(data, key, iv),
+    }
+  }
+}
