@@ -49,7 +49,7 @@ Settings live in this file rather than in Claude's plugin settings dialog becaus
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `access_level` | `full` | `full`: everything below, plus delete messages, join/leave chats, block users, create groups, manage contacts. `read-write`: read, plus send, edit, forward, react, mark read, drafts, pin, archive, mute. `read-only`: read, search, download. Tools above your level aren't offered to Claude at all. |
+| `access_level` | `full` | `full`: everything below, plus delete messages, join/leave chats, block users, create groups, manage contacts. `read-write`: read, plus send, edit, forward, react, mark read, drafts, pin, archive, mute. `read-only`: read, search, view photos, download. Tools above your level aren't offered to Claude at all. |
 | `allowed_chats` | empty | List (or comma-separated string) of @usernames or ids. When set, sending and other changes work only in these chats. Reading is never limited. |
 | `download_dir` | `~/Downloads/Telegram (Claude)` | Where `download_media` saves files. |
 | `sends_per_minute` | `20` | Upper limit on messages Claude can send per minute. |
@@ -63,7 +63,7 @@ Claude Code also asks for permission before each tool call, unless you allow a t
 | Access level | Tools |
 |---|---|
 | always | `status`, `login`, `logout` (plus `login_pane`, used only by the login pane; Claude's own calls to it are refused) |
-| read-only | `list_dialogs`, `get_chat`, `get_history`, `get_messages`, `search_messages`, `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media` |
+| read-only | `list_dialogs`, `get_chat`, `get_history`, `get_messages`, `search_messages`, `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media`, `view_images` |
 | read-write | `send_message`, `send_file`, `edit_message`, `forward_messages`, `react`, `mark_read`, `set_draft`, `pin_message`, `archive_chat`, `mute_chat` |
 | full | `delete_messages`, `leave_chat`, `join_chat`, `block_user`, `create_group`, `add_chat_members`, `add_contact`, `delete_contact` |
 
@@ -78,10 +78,11 @@ Everything happens in one local process started by Claude: `node <plugin>/dist/s
 | Telegram API requests (MTProto over TCP, encrypted) | **Telegram's servers only**. No other network destination is contacted. |
 | Login pane (Claude Code) | A small mod (`hooks/login-pane.tsx`): code that runs inside Claude Code and only opens the "Telegram login" pane, adds `/telegram-login` and `/telegram-logout`, watches calls to this plugin's own `login` tools, and passes what you enter in the pane to this plugin's own MCP server. It starts no processes. Its only file read and network requests are the pane channel's, below (`claude plugin validate` lists its calls). |
 | Pane channel (Claude Desktop) | The desktop app has auto mode review even the plugin's own calls from the pane, and refuses them, so there the pane reaches the server over a local channel instead: the server listens on `127.0.0.1` (random port, not reachable from other computers) and writes the port and a random token to `~/.unofficial-telegram-client/pane/<session>.json`, readable only by your user. It answers only login pane steps and logout, only with that token, and refuses browsers. The file is removed when the server stops. |
-| Chat cards (Claude Code) | The same mod (`hooks/chat-cards.tsx`) redraws this plugin's tool calls in the transcript as Telegram-style cards: chats with unread counts, messages with sender, time and media, and a preview of any message before it's sent. Drawing only: it reads nothing and calls nothing. |
+| Chat cards (Claude Code) | The same mod (`hooks/chat-cards.tsx`) redraws this plugin's tool calls in the transcript as Telegram-style cards: chats with unread counts, messages with sender, time and media, the photos `view_images` showed Claude, and a preview of any message before it's sent. Drawing only: it reads nothing and calls nothing. |
 | Login page | Fallback where no pane can be shown: local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
 | Opening the login page | If the app can't offer to open it, the plugin opens your default browser with the page's 127.0.0.1 address, nothing else. On machines without a page (SSH), Claude Code asks for phone and code in its input dialogs, which go straight to the plugin. |
 | Results of the tools you call | Returned to Claude in your conversation, like any other tool result. |
+| Photos Claude views (`view_images`) | A reduced copy (at most 1 MB each, 10 per call) is returned to Claude in your conversation as an image, so it goes to Anthropic with the rest of the conversation. Nothing is saved to disk. Videos, GIFs and self-destructing photos are never sent. |
 | Session (Telegram authorization key, account id, cached chat ids) | `~/.unofficial-telegram-client/session.sqlite`, owner-only permissions, shared by every Claude app on this computer. Kept until you log out; uninstalling the plugin leaves the folder, so delete it yourself if you want it gone. |
 | Downloaded media | Your `download_dir`, only when you ask for a download. |
 | Files you ask Claude to send | Read from the path you gave and uploaded to Telegram. |
@@ -97,7 +98,7 @@ The plugin has **no analytics, telemetry, logging of message content or server o
 The full policy is in [PRIVACY.md](PRIVACY.md) and at <https://nayjest.github.io/ClaudeTelegramConnector/privacy.html>. In short:
 
 - **Data collection:** the plugin's author collects nothing. The plugin accesses your Telegram data (chats, messages, contacts, media) only when Claude calls a tool you allowed, and only to answer that call.
-- **Use and storage:** results go to your Claude conversation. Locally the plugin stores only the Telegram session file and files you choose to download. Claude's handling of conversation content is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
+- **Use and storage:** results go to your Claude conversation, including the photos Claude views with `view_images`. Locally the plugin stores only the Telegram session file and files you choose to download. Claude's handling of conversation content is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
 - **Third-party sharing:** data is exchanged only with Telegram, as needed to run the requests you make. Nothing is sold or shared with anyone else.
 - **Retention:** the session file stays until you log out (ask Claude, or run `/telegram-logout` in Claude Code). Logout ends the session on Telegram's side and deletes the file; if another Claude app still has it open, it erases the file's contents, including the authorization key, instead. Uninstalling the plugin doesn't delete `~/.unofficial-telegram-client`; remove that folder yourself if you uninstall without logging out. Downloads stay until you delete them.
 - **Contact:** <mail@vitaliy.in> or [GitHub issues](https://github.com/Nayjest/ClaudeTelegramConnector/issues).
