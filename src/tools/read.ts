@@ -12,6 +12,7 @@ import { z } from 'zod'
 
 import { decodeCursor, encodeCursor } from '../cursor.ts'
 import { compact, formatDialog, formatMessage, formatUser, peerRef, truncate } from '../format.ts'
+import { viewImagesTool } from './images.ts'
 import { chatArg, cursorArg, defineTool, limitArg, parseChat } from './registry.ts'
 import type { ToolContext } from './registry.ts'
 
@@ -320,7 +321,7 @@ export const readTools = [
     name: 'download_media',
     title: 'Download media',
     description:
-      'Save the photo, video, document, voice note or other file attached to a message into the download folder (download_dir in the plugin settings.json). Returns the saved file path.',
+      'Save the photo, video, document, voice note or other file attached to a message into the download folder (download_dir in the plugin settings.json). Returns the saved file path. To look at a photo yourself, use view_images instead.',
     tier: 'read-only',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     input: {
@@ -348,6 +349,8 @@ export const readTools = [
       return { saved_to: path, size_bytes: (await stat(path)).size, type: media.type }
     },
   }),
+
+  viewImagesTool,
 ]
 
 function fileNameFor(msg: Message): string {

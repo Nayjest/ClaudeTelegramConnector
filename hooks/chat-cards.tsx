@@ -5,19 +5,28 @@
 //   Messages"). For calls that send or change something, the exact recipient
 //   and text as a message bubble, visible while the permission prompt asks.
 // - Result (ToolResult): chats with unread badges, messages with sender, time,
-//   media and replies, account and chat details.
+//   media and replies, account and chat details, and the pictures view_images
+//   showed Claude (an Svg on the desktop and in VS Code, an Image in a terminal
+//   that draws pictures, which takes PNG only; a text line elsewhere).
 //
 // Pure drawing: no network, files or tool calls. Expanded views (ctrl+o,
 // --verbose) keep Claude Code's own raw rendering, and anything this module
 // doesn't recognise is passed through unchanged.
 
-import type { BoxProps, ElementConstructor, On, RenderElement, TextProps } from 'claude-code'
+import type { BoxProps, ElementConstructor, ImageProps, On, RenderElement, SvgProps, TextProps } from 'claude-code'
 
 const PREFIX = 'mcp__plugin_unofficial-telegram-client_telegram__'
 
 type Json = Record<string, unknown>
-// The element table of the surface being drawn on; every surface has Box and Text.
-type Ui = { Box: ElementConstructor<BoxProps>; Text: ElementConstructor<TextProps> }
+// The element table of the surface being drawn on; every surface has Box and Text. Pictures are an
+// Image on the terminal and an Svg elsewhere; a table names every element, drawing a fragment for one
+// its surface lacks, so pictures() keeps only the one the surface draws.
+type Ui = {
+  Box: ElementConstructor<BoxProps>
+  Text: ElementConstructor<TextProps>
+  Image?: ElementConstructor<ImageProps>
+  Svg?: ElementConstructor<SvgProps>
+}
 type Card = RenderElement | null
 
 /** One-line descriptions of each tool for the call row. */
@@ -36,6 +45,7 @@ const ACTIONS: Record<string, string> = {
   list_contacts: 'List contacts',
   list_folders: 'List folders',
   download_media: 'Download media',
+  view_images: 'View images',
   send_message: 'Send message',
   send_file: 'Send file',
   edit_message: 'Edit message',
@@ -83,14 +93,14 @@ export function registerChatCards(on: On): void {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const name = toolName(e.props.tool)
     if (!name || name === 'login_pane') return next(e)
-    const ui: Ui = $.ui.resolve(e)
+    const ui = pictures($.ui.resolve(e), e.surface)
     const row = callRow(ui, name, (e.props.input ?? {}) as Json, e.props.isErrored, e.props.isRunning)
     // A row unfolded from a group (or the ctrl+o view) draws its result inline; a standalone row's
     // result is its own ToolResult, drawn below.
     const isFull = e.props.isExpanded ?? grouped.has(e.props.tool_use_id)
     if (!isFull || e.props.isRunning || e.props.isErrored) return row
     const data = parseResult(e.props.output)
-    const card = data ? resultCard(ui, name, data, (e.props.input ?? {}) as Json) : null
+    const card = data ? resultCard(ui, name, data, (e.props.input ?? {}) as Json, imagesOf(e.props.output)) : null
     return card ? (
       <ui.Box flexDirection="column">
         {row}
@@ -106,10 +116,15 @@ export function registerChatCards(on: On): void {
     if (!name || e.props.isErrored || e.props.isExpanded) return next(e)
     const data = parseResult(e.props.output)
     if (!data) return next(e)
-    const ui: Ui = $.ui.resolve(e)
-    const card = resultCard(ui, name, data)
+    const ui = pictures($.ui.resolve(e), e.surface)
+    const card = resultCard(ui, name, data, {}, imagesOf(e.props.output))
     return card ?? next(e)
   }).catch(($, e, next) => (next.called ? undefined : next(e)))
+}
+
+function pictures(table: Ui, surface: string): Ui {
+  const { Box, Text } = table
+  return surface === 'terminal' ? { Box, Text, Image: table.Image } : { Box, Text, Svg: table.Svg }
 }
 
 function toolName(tool: unknown): string | null {
@@ -134,6 +149,31 @@ export function parseResult(output: unknown): Json | null {
   } catch {
     return null
   }
+}
+
+/** A picture of the result: base64 bytes and their type. */
+export type Picture = { data: string; mimeType: string }
+
+/**
+ * The image blocks of the result, in order: MCP's `{ type, data, mimeType }`, or the API's
+ * `{ type, source: { data, media_type } }` that Claude Code turns them into.
+ */
+export function imagesOf(output: unknown): Picture[] {
+  const blocks = Array.isArray(output)
+    ? output
+    : output && typeof output === 'object' && Array.isArray((output as Json).content)
+      ? ((output as Json).content as unknown[])
+      : []
+  const out: Picture[] = []
+  for (const b of blocks) {
+    if (!b || typeof b !== 'object' || (b as Json).type !== 'image') continue
+    const block = b as Json
+    const source = (block.source ?? block) as Json
+    const data = source.data
+    const mimeType = source.media_type ?? source.mimeType
+    if (typeof data === 'string' && typeof mimeType === 'string') out.push({ data, mimeType })
+  }
+  return out
 }
 
 function textOf(blocks: unknown[]): string {
@@ -225,8 +265,10 @@ function outgoingPreview(ui: Ui, name: string, input: Json): Card {
 
 // ---- result cards ------------------------------------------------------------
 
-function resultCard(ui: Ui, name: string, data: Json, input: Json = {}): Card {
+function resultCard(ui: Ui, name: string, data: Json, input: Json = {}, images: Picture[] = []): Card {
   switch (name) {
+    case 'view_images':
+      return Array.isArray(data.images) ? imageList(ui, data.images as Json[], images, data.skipped as Json[] | undefined) : null
     case 'list_dialogs':
       return Array.isArray(data.chats) ? chatList(ui, data.chats as Json[], Boolean(data.next_cursor)) : null
     case 'get_history':
@@ -340,6 +382,66 @@ function messageCard(ui: Ui, m: Json): Card {
       {reactions ? <Text dimColor>{reactions}</Text> : null}
     </Box>
   )
+}
+
+function imageList(ui: Ui, shown: Json[], images: Picture[], skipped: Json[] = []): Card {
+  const { Box, Text } = ui
+  return (
+    <Box flexDirection="column" gap={1}>
+      <Text dimColor>
+        {shown.length === 1 ? '1 image' : `${shown.length} images`} shown to Claude
+        {skipped.length ? ` · ${skipped.length} not shown` : ''}
+      </Text>
+      {shown.map((info, i) => {
+        const facts = [
+          info.kind === 'sticker' ? MEDIA_ICONS.sticker : info.kind === 'image file' ? '🖼 Image' : MEDIA_ICONS.photo,
+          typeof info.width === 'number' && typeof info.height === 'number' ? `${info.width}×${info.height}` : '',
+          typeof info.size_bytes === 'number' ? humanSize(info.size_bytes) : '',
+          `#${String(info.message_id)}`,
+        ].filter(Boolean)
+        const alt = `Photo from message #${String(info.message_id)}`
+        const pic = images[i] ? picture(ui, images[i], info, alt) : null
+        return (
+          <Box flexDirection="column">
+            <Text color="subtle">{facts.join(' · ')}</Text>
+            {pic}
+            {info.caption ? <Text>{clip(String(info.caption), 400)}</Text> : null}
+          </Box>
+        )
+      })}
+      {skipped.map((s) => (
+        <Text dimColor>
+          #{String(s.message_id)} not shown: {String(s.reason ?? '')}
+        </Text>
+      ))}
+    </Box>
+  )
+}
+
+/** Longest the Svg's markup may be (SvgProps), and the most a terminal Image takes (ImageSource). */
+const SVG_MAX_CHARS = 131072
+const IMAGE_MAX_BASE64 = Math.floor((2 * 1024 * 1024 * 4) / 3)
+
+/** The picture itself where the surface can draw it, else nothing: the facts line stands for it. */
+function picture(ui: Ui, pic: Picture, info: Json, alt: string): Card {
+  const pw = typeof info.width === 'number' && info.width > 0 ? info.width : 320
+  const ph = typeof info.height === 'number' && info.height > 0 ? info.height : 320
+  // Only an image type and base64 go into the markup.
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(pic.mimeType) || !/^[A-Za-z0-9+/]+=*$/.test(pic.data)) return null
+  if (ui.Svg) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}" viewBox="0 0 ${pw} ${ph}"><image width="${pw}" height="${ph}" href="data:${pic.mimeType};base64,${pic.data}"/></svg>`
+    if (svg.length > SVG_MAX_CHARS) return null
+    const width = Math.min(pw, 360)
+    return <ui.Svg source={svg} alt={alt} width={width} height={Math.max(1, Math.round((ph * width) / pw))} />
+  }
+  // The terminal decodes PNG only; Telegram's photos are JPEG, so most show as their facts line.
+  if (ui.Image && pic.mimeType === 'image/png' && pic.data.length <= IMAGE_MAX_BASE64) {
+    const columns = 40
+    // A cell is about twice as tall as it is wide.
+    const rows = Math.min(30, Math.max(1, Math.round((columns * ph) / pw / 2)))
+    return <ui.Image source={{ png: pic.data }} columns={columns} rows={rows} alt={alt} />
+  }
+  return null
 }
 
 function chatCard(ui: Ui, c: Json): Card {
