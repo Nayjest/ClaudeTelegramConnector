@@ -37983,10 +37983,10 @@ var StdioServerTransport = class {
 
 // src/auth/pane-channel.ts
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
-var MAX_BODY = 4096;
+var MAX_BODY = 16384;
 function hostSessionId(env2 = process.env) {
   const id = env2.CLAUDE_CODE_HOST_SESSION_ID;
   return id && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : null;
@@ -38019,6 +38019,7 @@ var PaneChannel = class {
     const { port } = server.address();
     this.#host = `127.0.0.1:${port}`;
     mkdirSync(join(this.#file, ".."), { recursive: true, mode: 448 });
+    sweepStale(join(this.#file, ".."));
     writeFileSync(this.#file, JSON.stringify({ port, token: this.#token, pid: process.pid }), { mode: 384 });
   }
   /** Stops listening and removes the file, unless a newer server of the same session has replaced it. */
@@ -38047,6 +38048,18 @@ var PaneChannel = class {
     json2(res, 200, reply);
   }
 };
+function sweepStale(dir) {
+  for (const name of readdirSync(dir)) {
+    const pid = /^pid-(\d+)\.json$/.exec(name)?.[1];
+    if (!pid || Number(pid) === process.pid) continue;
+    try {
+      process.kill(Number(pid), 0);
+    } catch (e) {
+      if (e.code === "ESRCH") rmSync(join(dir, name), { force: true });
+    }
+  }
+}
+__name(sweepStale, "sweepStale");
 function json2(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
@@ -38073,7 +38086,7 @@ async function readJson(req) {
 __name(readJson, "readJson");
 
 // src/config.ts
-import { readFileSync as readFileSync2 } from "node:fs";
+import { mkdirSync as mkdirSync2, readFileSync as readFileSync2, renameSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir } from "node:os";
 import { join as join2 } from "node:path";
 
@@ -96440,7 +96453,13 @@ function parseBoolean(value) {
   return ["1", "true", "yes", "on"].includes(value.toLowerCase());
 }
 __name(parseBoolean, "parseBoolean");
-function parseIntOr(value, fallback, min3, max3) {
+var LIMITS = {
+  sends_per_minute: { min: 1, max: 120, default: 20 },
+  max_text_length: { min: 100, max: 1e5, default: 2e3 },
+  log_level: { min: 0, max: 5, default: 1 }
+};
+function parseIntOr(value, key2) {
+  const { min: min3, max: max3, default: fallback } = LIMITS[key2];
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) ? Math.min(max3, Math.max(min3, n)) : fallback;
 }
@@ -96448,7 +96467,10 @@ __name(parseIntOr, "parseIntOr");
 function loadConfig() {
   const dataDir = env("TG_DATA_DIR") || join2(homedir(), ".unofficial-telegram-client");
   const settingsFile = join2(dataDir, "settings.json");
-  const file2 = readSettingsFile(settingsFile);
+  return buildConfig(readSettingsFile(settingsFile), dataDir, settingsFile);
+}
+__name(loadConfig, "loadConfig");
+function buildConfig(file2, dataDir, settingsFile) {
   const setting = /* @__PURE__ */ __name((key2) => {
     const fromEnv = env(SETTINGS[key2]);
     if (fromEnv) return fromEnv;
@@ -96487,16 +96509,73 @@ function loadConfig() {
     // Test-server sessions are kept apart so switching modes never mixes accounts.
     sessionFile: join2(dataDir, testServers ? "session-test.sqlite" : "session.sqlite"),
     downloadDir: setting("download_dir") || join2(homedir(), "Downloads", "Telegram (Claude)"),
-    maxTextLength: parseIntOr(setting("max_text_length"), 2e3, 100, 1e5),
-    sendsPerMinute: parseIntOr(setting("sends_per_minute"), 20, 1, 120),
-    logLevel: parseIntOr(setting("log_level"), 1, 0, 5)
+    maxTextLength: parseIntOr(setting("max_text_length"), "max_text_length"),
+    sendsPerMinute: parseIntOr(setting("sends_per_minute"), "sends_per_minute"),
+    logLevel: parseIntOr(setting("log_level"), "log_level")
   };
 }
-__name(loadConfig, "loadConfig");
+__name(buildConfig, "buildConfig");
 function tierAllows(level, tier) {
   return ACCESS_LEVELS.indexOf(level) >= ACCESS_LEVELS.indexOf(tier);
 }
 __name(tierAllows, "tierAllows");
+var EDITABLE = ["access_level", "allowed_chats", "download_dir", "sends_per_minute", "max_text_length"];
+var LIVE_FIELDS = ["accessLevel", "allowedChats", "downloadDir", "sendsPerMinute", "maxTextLength"];
+var RESTART_FIELDS = { apiId: "api_id", apiHash: "api_hash", testServers: "use_test_servers", logLevel: "log_level" };
+function overriddenSettings() {
+  const out = {};
+  for (const key2 of EDITABLE) if (env(SETTINGS[key2])) out[key2] = SETTINGS[key2];
+  return out;
+}
+__name(overriddenSettings, "overriddenSettings");
+function checkSettingsChange(change) {
+  if (!change || typeof change !== "object" || Array.isArray(change)) throw new ConfigError("Expected an object of settings.");
+  const out = {};
+  const fromEnv = overriddenSettings();
+  for (const [key2, value] of Object.entries(change)) {
+    if (!EDITABLE.includes(key2)) throw new ConfigError(`${key2} can't be changed here.`);
+    const k = key2;
+    if (fromEnv[k]) throw new ConfigError(`${k} is set by the ${fromEnv[k]} environment variable, so the file's value would have no effect.`);
+    if (value === null) {
+      out[k] = null;
+    } else if (k === "access_level") {
+      if (!ACCESS_LEVELS.includes(value)) throw new ConfigError(`access_level must be one of: ${ACCESS_LEVELS.join(", ")}.`);
+      out[k] = value;
+    } else if (k === "allowed_chats") {
+      const list = typeof value === "string" ? value.split(/[\s,]+/) : value;
+      if (!Array.isArray(list) || list.length > 500 || list.some((c) => typeof c !== "string" || c.length > 256)) {
+        throw new ConfigError("allowed_chats must be a list of up to 500 chats (@username, t.me link or numeric id).");
+      }
+      out[k] = [...new Set(list.map((c) => c.trim()).filter(Boolean))];
+    } else if (k === "download_dir") {
+      if (typeof value !== "string" || value.length > 1024) throw new ConfigError("download_dir must be a folder path.");
+      out[k] = value.trim() || null;
+    } else {
+      const { min: min3, max: max3 } = LIMITS[k];
+      const n = typeof value === "number" ? value : typeof value === "string" && /^\s*\d+\s*$/.test(value) ? Number(value) : Number.NaN;
+      if (!Number.isInteger(n) || n < min3 || n > max3) throw new ConfigError(`${k} must be a whole number from ${min3} to ${max3}.`);
+      out[k] = n;
+    }
+  }
+  return out;
+}
+__name(checkSettingsChange, "checkSettingsChange");
+function saveSettings(running, change) {
+  const file2 = readSettingsFile(running.settingsFile);
+  for (const [key2, value] of Object.entries(change)) {
+    if (value === null) delete file2[key2];
+    else file2[key2] = value;
+  }
+  const config2 = buildConfig(file2, running.dataDir, running.settingsFile);
+  mkdirSync2(running.dataDir, { recursive: true, mode: 448 });
+  const tmp = `${running.settingsFile}.${process.pid}.tmp`;
+  writeFileSync2(tmp, `${JSON.stringify(file2, null, 2)}
+`);
+  renameSync(tmp, running.settingsFile);
+  const restartNeeded = Object.entries(RESTART_FIELDS).filter(([field]) => config2[field] !== running[field]).map(([, name]) => name);
+  return { config: config2, restartNeeded };
+}
+__name(saveSettings, "saveSettings");
 
 // src/telegram/client.ts
 import { existsSync as existsSync2 } from "node:fs";
@@ -106082,7 +106161,7 @@ TelegramClient.prototype.recreateDc = function(...args) {
 var VERSION = "0.2.8";
 
 // src/telegram/storage.ts
-import { chmodSync, closeSync, existsSync, mkdirSync as mkdirSync2, openSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync as mkdirSync3, openSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -106128,7 +106207,7 @@ var NodeSqliteDriver = class extends BaseSqliteStorageDriver {
   }
 };
 function ensurePrivateFile(filename) {
-  mkdirSync2(dirname(filename), { recursive: true, mode: 448 });
+  mkdirSync3(dirname(filename), { recursive: true, mode: 448 });
   if (!existsSync(filename)) {
     closeSync(openSync(filename, "a", 384));
   }
@@ -106267,6 +106346,10 @@ var TelegramService = class {
     this.#starting = null;
     setTimeout(() => void client?.destroy().catch(() => {
     }), 1e4).unref();
+  }
+  /** False when no account can be logged in: no client is open and there is no session file. No network call. */
+  hasSession() {
+    return Boolean(this.#client || this.#starting) || existsSync2(this.config.sessionFile);
   }
   /** Current account, or null when not logged in. Uses cached state, no network call. */
   async self() {
@@ -108678,38 +108761,149 @@ function compact(obj) {
 }
 __name(compact, "compact");
 
+// src/telegram/summary.ts
+var FETCH_INTERVAL_MS = 6e4;
+var AFTER_ACTIVITY_MS = 2e4;
+var CHATS = 100;
+var UnreadSummary = class {
+  static {
+    __name(this, "UnreadSummary");
+  }
+  #tg;
+  #now;
+  #last = null;
+  #account = null;
+  #lastAttempt = Number.NEGATIVE_INFINITY;
+  #notBefore = 0;
+  #stale = false;
+  #lastError = "";
+  #fetching = null;
+  constructor(tg, now = Date.now) {
+    this.#tg = tg;
+    this.#now = now;
+  }
+  /** A tool call ran: ask Telegram again sooner than the minute. */
+  markStale() {
+    this.#stale = true;
+  }
+  /** The cached summary, refreshed when it is due. Never throws for what Telegram answers. */
+  async get() {
+    if (!this.#tg.hasSession()) return { logged_in: false };
+    const self = await this.#tg.self();
+    if (!self) return { logged_in: false };
+    const last = this.#last?.userId === self.userId ? this.#last.value : null;
+    const now = this.#now();
+    const age = now - this.#lastAttempt;
+    const due = !last || age >= FETCH_INTERVAL_MS || this.#stale && age >= AFTER_ACTIVITY_MS;
+    if (this.#fetching) return this.#fetching;
+    if (!due || now < this.#notBefore) return last ?? this.#failed(self.userId, this.#lastError);
+    this.#fetching = this.#fetch(self.userId).catch((e) => {
+      if (inner_tl_exports.RpcError.is(e, "FLOOD_WAIT_%d")) this.#notBefore = this.#now() + e.seconds * 1e3;
+      const error62 = e instanceof Error ? e.message : String(e);
+      this.#lastError = error62;
+      return last ? { ...last, stale: true, error: error62 } : this.#failed(self.userId, error62);
+    }).finally(() => {
+      this.#fetching = null;
+    });
+    return this.#fetching;
+  }
+  #failed(userId, error62) {
+    return { logged_in: true, account: this.#account?.userId === userId ? this.#account.name : void 0, stale: true, error: error62 };
+  }
+  async #fetch(userId) {
+    this.#lastAttempt = this.#now();
+    this.#stale = false;
+    const client = await this.#tg.authorized();
+    if (this.#account?.userId !== userId) {
+      const me = await client.getMe();
+      this.#account = { userId, name: me.username ? `@${me.username}` : me.displayName };
+    }
+    let messages2 = 0;
+    let chats = 0;
+    for await (const d of client.iterDialogs({ archived: "exclude", limit: CHATS })) {
+      if (d.isMuted) continue;
+      if (d.unreadCount > 0 || d.isManuallyUnread) {
+        chats++;
+        messages2 += d.unreadCount;
+      }
+    }
+    const value = {
+      logged_in: true,
+      account: this.#account.name,
+      unread_messages: messages2,
+      unread_chats: chats,
+      checked_at: new Date(this.#lastAttempt).toISOString()
+    };
+    this.#last = { userId, value };
+    return value;
+  }
+};
+var summaries = /* @__PURE__ */ new WeakMap();
+function unreadSummary(tg) {
+  let summary = summaries.get(tg);
+  if (!summary) summaries.set(tg, summary = new UnreadSummary(tg));
+  return summary;
+}
+__name(unreadSummary, "unreadSummary");
+
 // src/tools/registry.ts
 function defineTool(def) {
   return def;
 }
 __name(defineTool, "defineTool");
+var registrations = /* @__PURE__ */ new WeakMap();
+var allowedNow = /* @__PURE__ */ __name((ctx, def) => def.tier === "always" || tierAllows(ctx.config.accessLevel, def.tier), "allowedNow");
 function registerTools(ctx, defs) {
-  const registered = [];
+  const registration = { defs, handles: /* @__PURE__ */ new Map() };
+  registrations.set(ctx.server, registration);
   for (const def of defs) {
-    if (def.tier !== "always" && !tierAllows(ctx.config.accessLevel, def.tier)) continue;
-    ctx.server.registerTool(
-      def.name,
-      {
-        title: def.title,
-        description: def.description,
-        inputSchema: def.input,
-        annotations: { title: def.title, ...def.annotations }
-      },
-      async (args) => {
-        try {
-          if (def.targets) await checkAllowed(ctx, def.targets(args));
-          const result = await def.run(ctx, args);
-          return { content: [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result) }] };
-        } catch (e) {
-          return { isError: true, content: [{ type: "text", text: explainError(e) }] };
-        }
-      }
-    );
-    registered.push(def.name);
+    if (allowedNow(ctx, def)) registration.handles.set(def.name, registerTool(ctx, def));
   }
-  return registered;
+  return [...registration.handles.keys()];
 }
 __name(registerTools, "registerTools");
+function applyAccessLevel(ctx) {
+  const registration = registrations.get(ctx.server);
+  const added = [];
+  const removed = [];
+  if (!registration) return { added, removed };
+  for (const def of registration.defs) {
+    const has = registration.handles.has(def.name);
+    if (allowedNow(ctx, def) && !has) {
+      registration.handles.set(def.name, registerTool(ctx, def));
+      added.push(def.name);
+    } else if (!allowedNow(ctx, def) && has) {
+      registration.handles.get(def.name)?.remove();
+      registration.handles.delete(def.name);
+      removed.push(def.name);
+    }
+  }
+  return { added, removed };
+}
+__name(applyAccessLevel, "applyAccessLevel");
+function registerTool(ctx, def) {
+  return ctx.server.registerTool(
+    def.name,
+    {
+      title: def.title,
+      description: def.description,
+      inputSchema: def.input,
+      annotations: { title: def.title, ...def.annotations }
+    },
+    async (args) => {
+      try {
+        if (def.targets) await checkAllowed(ctx, def.targets(args));
+        const result = await def.run(ctx, args);
+        return { content: [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result) }] };
+      } catch (e) {
+        return { isError: true, content: [{ type: "text", text: explainError(e) }] };
+      } finally {
+        unreadSummary(ctx.tg).markStale();
+      }
+    }
+  );
+}
+__name(registerTool, "registerTool");
 function parseChat(ref) {
   let s = ref.trim();
   if (/^-?\d+$/.test(s)) return Number(s);
@@ -108778,6 +108972,40 @@ __name(explainError, "explainError");
 var chatArg = external_exports.string().min(1).describe('Chat, user or channel: "@username", a t.me link, a numeric id from previous results, or "me" for Saved Messages.');
 var limitArg = /* @__PURE__ */ __name((max3, dflt) => external_exports.number().int().min(1).max(max3).default(dflt).describe(`How many items to return (1-${max3}).`), "limitArg");
 var cursorArg = external_exports.string().optional().describe("Pagination cursor: the next_cursor value from a previous result.");
+
+// src/tools/settings.ts
+function settingsView(ctx) {
+  const c = ctx.config;
+  return {
+    settings_file: c.settingsFile,
+    values: {
+      access_level: c.accessLevel,
+      allowed_chats: c.allowedChats,
+      download_dir: c.downloadDir,
+      sends_per_minute: c.sendsPerMinute,
+      max_text_length: c.maxTextLength
+    },
+    access_levels: ACCESS_LEVELS,
+    limits: { sends_per_minute: LIMITS.sends_per_minute, max_text_length: LIMITS.max_text_length },
+    /** Settings an environment variable sets, by the variable's name: the pane doesn't offer them. */
+    overridden: overriddenSettings()
+  };
+}
+__name(settingsView, "settingsView");
+function saveSettingsChange(ctx, change) {
+  const { config: config2, restartNeeded } = saveSettings(ctx.config, checkSettingsChange(change));
+  const levelChanged = config2.accessLevel !== ctx.config.accessLevel;
+  Object.assign(ctx.config, Object.fromEntries(LIVE_FIELDS.map((field) => [field, config2[field]])));
+  const tools = levelChanged ? applyAccessLevel(ctx) : { added: [], removed: [] };
+  return {
+    ...settingsView(ctx),
+    saved: true,
+    tools_added: tools.added.length ? tools.added : void 0,
+    tools_removed: tools.removed.length ? tools.removed : void 0,
+    restart_needed: restartNeeded.length ? restartNeeded : void 0
+  };
+}
+__name(saveSettingsChange, "saveSettingsChange");
 
 // src/tools/auth.ts
 var loginServer = null;
@@ -108946,8 +109174,9 @@ async function accountName(ctx) {
   }
 }
 __name(accountName, "accountName");
-var PANE_ACTIONS = ["start", "state", "use_phone", "use_qr", "phone", "code", "password", "cancel"];
+var PANE_ACTIONS = ["start", "state", "use_phone", "use_qr", "phone", "code", "password", "cancel", "channel"];
 async function paneStep(ctx, action, value) {
+  if (action === "channel") return { channel_file: ctx.channelFile ?? null };
   if (await ctx.tg.self()) {
     const me = await ctx.tg.me();
     return { stage: "done", account: me.username ? `${me.displayName} (@${me.username})` : me.displayName };
@@ -108977,6 +109206,12 @@ async function paneRequest(ctx, path, body) {
     run = /* @__PURE__ */ __name(() => paneStep(ctx, action, value), "run");
   } else if (path === "/logout") {
     run = /* @__PURE__ */ __name(() => logOut2(ctx), "run");
+  } else if (path === "/settings") {
+    const { set: set2 } = body;
+    if (set2 !== void 0 && (!set2 || typeof set2 !== "object" || Array.isArray(set2))) return { isError: true, text: "set must be an object of settings" };
+    run = /* @__PURE__ */ __name(async () => set2 === void 0 ? settingsView(ctx) : saveSettingsChange(ctx, set2), "run");
+  } else if (path === "/summary") {
+    run = /* @__PURE__ */ __name(() => unreadSummary(ctx.tg).get(), "run");
   } else {
     return null;
   }
@@ -113003,11 +113238,11 @@ async function main() {
 }
 __name(main, "main");
 async function startPaneChannel(ctx) {
-  const id = hostSessionId();
-  if (!id) return null;
+  const id = hostSessionId() ?? `pid-${process.pid}`;
   const channel = new PaneChannel(ctx.config.dataDir, id, (path, body) => paneRequest(ctx, path, body));
   try {
     await channel.start();
+    ctx.channelFile = channel.file;
     return channel;
   } catch (e) {
     console.error("The login pane channel did not start; the pane falls back to MCP calls:", e);

@@ -13,8 +13,10 @@ import { openInBrowser } from '../auth/open-browser.ts'
 import type { PaneReply } from '../auth/pane-channel.ts'
 import { formatUser } from '../format.ts'
 import type { LogoutResult } from '../telegram/client.ts'
+import { unreadSummary } from '../telegram/summary.ts'
 import { defineTool, explainError } from './registry.ts'
 import type { ToolContext } from './registry.ts'
+import { saveSettingsChange, settingsView } from './settings.ts'
 
 let loginServer: LoginServer | null = null
 
@@ -215,11 +217,13 @@ async function accountName(ctx: ToolContext): Promise<string | undefined> {
   }
 }
 
-export const PANE_ACTIONS = ['start', 'state', 'use_phone', 'use_qr', 'phone', 'code', 'password', 'cancel'] as const
+// 'channel' answers where this server's pane channel file is, for a host that names no session (the terminal).
+export const PANE_ACTIONS = ['start', 'state', 'use_phone', 'use_qr', 'phone', 'code', 'password', 'cancel', 'channel'] as const
 export type PaneAction = (typeof PANE_ACTIONS)[number]
 
 /** One step of the login pane: `login_pane`'s body, also reached through the pane channel. */
 export async function paneStep(ctx: ToolContext, action: PaneAction, value?: string) {
+  if (action === 'channel') return { channel_file: ctx.channelFile ?? null }
   if (await ctx.tg.self()) {
     const me = await ctx.tg.me()
     return { stage: 'done', account: me.username ? `${me.displayName} (@${me.username})` : me.displayName }
@@ -251,6 +255,12 @@ export async function paneRequest(ctx: ToolContext, path: string, body: Record<s
     run = () => paneStep(ctx, action as PaneAction, value as string | undefined)
   } else if (path === '/logout') {
     run = () => logOut(ctx)
+  } else if (path === '/settings') {
+    const { set } = body
+    if (set !== undefined && (!set || typeof set !== 'object' || Array.isArray(set))) return { isError: true, text: 'set must be an object of settings' }
+    run = async () => (set === undefined ? settingsView(ctx) : saveSettingsChange(ctx, set))
+  } else if (path === '/summary') {
+    run = () => unreadSummary(ctx.tg).get()
   } else {
     return null
   }

@@ -2,6 +2,10 @@
 
 ## 0.2.8 (unreleased)
 
+- `/telegram` in Claude Code: a pane with the logged-in account (Log in, Log out) and the settings as a form: access level, allowed chats, download folder, send limit and message text length. Save checks the values by the same rules as at startup, writes `settings.json` (keeping its other keys) and applies it at once, with no new session; a changed access level adds or removes Claude's tools. Settings are saved only over the mod's local channel: there is no tool for Claude to change them.
+- At a glance in Claude Code: a band above the prompt reads "Telegram · @you · 12 unread in 3 chats", with Catch up and, when logged out, Log in. Hide turns it off; `/telegram` turns it on again or moves it to the status line. "Unread" counts unread messages in the 100 most recent chats, without archived or muted ones. The server asks Telegram at most about once a minute.
+- The mod's local channel to the server now runs in the terminal too; there the mod asks the server where its file is.
+- `max_text_length` is documented in the README.
 - Chat cards in Claude Code (terminal, Desktop, VS Code): Telegram calls and results are drawn as cards instead of raw JSON, folded runs of Telegram calls are unfolded, and outgoing messages are previewed (recipient and text) while the permission prompt asks. In the desktop app, which keeps such runs under its own toggle, each call opened from the run shows its result card.
 - Logout no longer fails on Windows when another Claude app or window has the session file open. It ends the session on Telegram's side (within 15 seconds, or says it couldn't), then deletes the session file, or erases its contents, including the authorization key, when the file can't be deleted. The result says what happened on each side. Calls that arrive during logout wait for it instead of reopening the file.
 - `/telegram-logout` in Claude Code logs out without asking Claude, also in auto mode, whose classifier refused the command's call for lacking a chat request.

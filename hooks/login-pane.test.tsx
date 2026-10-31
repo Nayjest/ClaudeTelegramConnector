@@ -34,6 +34,10 @@ function noHostSession(on: On) {
   on('env.get', () => ({ value: undefined }) as never)
 }
 
+/** The server's answer when the mod asks where its channel is: it has none (an older server). */
+const NO_CHANNEL = { value: { content: [{ type: 'text', text: JSON.stringify({ channel_file: null }) }], isError: false } } as never
+const isChannelQuestion = (args: unknown) => (args as Call | undefined)?.action === 'channel'
+
 /** A fake server: answers each login_pane action from a small state machine and records the calls. */
 function fakeServer(on: On, opts: { isPlaced?: boolean; loggedIn?: boolean; onOpen?: () => void } = {}) {
   const calls: Call[] = []
@@ -42,6 +46,7 @@ function fakeServer(on: On, opts: { isPlaced?: boolean; loggedIn?: boolean; onOp
   noHostSession(on)
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
   on('mcp.call', (_, e) => {
+    if (isChannelQuestion(e.args)) return NO_CHANNEL
     const args = e.args as Call
     calls.push(args)
     if (args.action === 'use_phone') stage = 'phone'
@@ -155,6 +160,7 @@ test('/telegram-logout logs out through the server and shows what happened', asy
   noHostSession(on)
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
   on('mcp.call', (_, e) => {
+    if (isChannelQuestion(e.args)) return NO_CHANNEL
     tools.push(e.tool)
     const result = { logged_in: false, summary: "The session has ended on Telegram's side. The session file was deleted from this computer." }
     return { value: { content: [{ type: 'text', text: JSON.stringify(result) }], isError: false } } as never
@@ -180,7 +186,9 @@ test("Claude's logout calls keep the permission mode's verdict", async ($, on) =
 test('/telegram-logout reports a failed logout instead of claiming success', async ($, on) => {
   noHostSession(on)
   on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
-  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: 'The session file could not be removed.' }], isError: true } }) as never)
+  on('mcp.call', (_, e) =>
+    isChannelQuestion(e.args) ? NO_CHANNEL : ({ value: { content: [{ type: 'text', text: 'The session file could not be removed.' }], isError: true } } as never),
+  )
   on('ui.close', () => ({ value: undefined }) as never)
 
   const { text } = await $.command.run({ command: 'telegram-logout' })
@@ -236,7 +244,8 @@ test('in the desktop app /telegram-logout goes over the channel too', async ($, 
 
   const { text } = await $.command.run({ command: 'telegram-logout' })
 
-  expect(posts.map((p) => p.url)).toEqual(['http://127.0.0.1:4567/logout'])
+  // Then the status band asks for the account again.
+  expect(posts.map((p) => p.url)).toEqual(['http://127.0.0.1:4567/logout', 'http://127.0.0.1:4567/summary'])
   expect(text).toContain("ended on Telegram's side")
 })
 
@@ -295,4 +304,31 @@ test("the commands' rows show the Telegram label instead of the plugin's name", 
   const other = await $.ui.mount(row('help', 'Help text'))
   expect((await other.find({ type: 'Text' }))?.text).toBe('engine')
   await other.unmount()
+})
+
+test('in the terminal the server says where its channel is, and the steps go there', async ($, on) => {
+  mock.clock(on)
+  noHostSession(on)
+  const file = 'C:/Users/me/.unofficial-telegram-client/pane/pid-4242.json'
+  const mcpCalls: unknown[] = []
+  on('mcp.connect', () => ({ value: { isConnected: true, server: SERVER } }) as never)
+  on('mcp.call', (_, e) => {
+    mcpCalls.push(e.args)
+    return { value: { content: [{ type: 'text', text: JSON.stringify({ channel_file: file }) }], isError: false } } as never
+  })
+  on('fs.read', (_, e) => {
+    if (e.path.replaceAll('\\', '/') !== file) throw new Error(`unexpected read: ${e.path}`)
+    return { value: JSON.stringify({ port: 4568, token: 'tok', pid: 4242 }) } as never
+  })
+  const urls: string[] = []
+  on('http.fetch', (_, e) => {
+    urls.push(e.url)
+    return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ isError: false, text: JSON.stringify({ stage: 'qr', qr: QR }) }) } } as never
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }) as never)
+
+  await $.command.run({ command: 'telegram-login' })
+
+  expect(mcpCalls).toEqual([{ action: 'channel' }])
+  expect(urls).toEqual(['http://127.0.0.1:4568/login_pane'])
 })
