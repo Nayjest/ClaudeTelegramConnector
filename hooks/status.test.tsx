@@ -18,7 +18,7 @@ type Summary = { logged_in: boolean; account?: string; unread_messages?: number;
 const LOGGED_IN: Summary = { logged_in: true, account: '@tester', unread_messages: 12, unread_chats: 3 }
 
 /**
- * A desktop session whose server answers /summary over its channel. Returns the paths posted and the
+ * A desktop session whose server answers /dashboard over its channel. Returns the paths posted and the
  * status lines and toasts shown; the engine draws "engine" where the mod draws nothing.
  */
 function session(on: On, answer: () => Summary = () => LOGGED_IN, store: Record<string, unknown> = {}) {

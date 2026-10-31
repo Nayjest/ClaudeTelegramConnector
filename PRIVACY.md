@@ -5,7 +5,7 @@ title: Privacy Policy
 
 # Privacy Policy: Unofficial Telegram Client for Claude
 
-Last updated: 2026-10-31
+Last updated: 2026-11-01
 
 This policy covers the "Unofficial Telegram Client" plugin for Claude ("the plugin"), published at <https://github.com/Nayjest/ClaudeTelegramConnector> by Vitalii Stepanenko ("the author"). The plugin is not affiliated with Telegram or Anthropic.
 
@@ -23,8 +23,10 @@ The author collects no data. The plugin contains no analytics, telemetry, crash 
 
 - **Tool results** go back to Claude in your conversation.
 - **Images:** when Claude looks at a photo with the `view_images` tool, a reduced copy of the image (at most 1 MB each, 10 per call) is returned to Claude in your conversation, and so goes to Anthropic like any other conversation content. It isn't saved on your computer. Videos, animations and self-destructing photos are never sent this way. How Anthropic processes conversation content is described in [Anthropic's Privacy Policy](https://www.anthropic.com/legal/privacy).
-- **Session data:** to stay logged in, the plugin stores a Telegram authorization key, your account id and a cache of chat identifiers in a SQLite file in `~/.unofficial-telegram-client` on your computer. On macOS and Linux the file is readable only by your user account.
-- **Login details:** your phone number, login code and two-step verification password are typed into a page served by the plugin on `127.0.0.1` and sent directly to Telegram. They aren't stored, logged, or shown to Claude.
+- **Session data:** to stay logged in, the plugin stores a Telegram authorization key, your account id and a cache of chat identifiers in a SQLite file in `~/.unofficial-telegram-client` on your computer. On macOS and Linux the file is readable only by your user account. The plugin refuses to send any file from that folder to Telegram.
+- **Login details:** you log in by scanning a QR code. If you choose phone login, your phone number, login code and two-step verification password are typed into the login pane in Claude Code, a page the plugin serves on `127.0.0.1`, or, on a machine where neither can be shown, Claude Code's own input dialogs (never the two-step password), and go from there to the plugin's local process and on to Telegram. They aren't stored, logged, or shown to Claude.
+- **Dashboard and at-a-glance line (Claude Code):** your @username, unread counts and the first eight unread chats, with their last message cut to one line, are drawn on your computer. They reach Claude only when you press a button that asks Claude something, and then only as the chat's @username or id.
+- **Settings and local channel:** `settings.json` and, while the plugin runs, a file with a local port and a random token (`pane/<id>.json`, removed when the plugin stops) are kept in the same folder. The token lets the plugin's own panes in Claude Code reach its process.
 - **Downloads:** files you ask Claude to download are saved to the download folder you configured.
 - The plugin doesn't store message content, build profiles, or keep any record of your conversations with Claude.
 
@@ -46,7 +48,7 @@ The plugin is not intended for people under 18.
 
 ## Security
 
-Telegram traffic is encrypted with MTProto. The login page accepts only local connections through a one-time link that expires after 15 minutes. Security issues can be reported as described in [SECURITY.md](SECURITY.md).
+Telegram traffic is encrypted with MTProto. The login page and the panes' local channel listen only on `127.0.0.1`. The login page needs a one-time link that expires after 15 minutes, and the channel needs a random token that only your user account can read. Security issues can be reported as described in [SECURITY.md](SECURITY.md).
 
 ## Changes
 

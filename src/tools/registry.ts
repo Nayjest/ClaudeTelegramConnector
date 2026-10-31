@@ -198,9 +198,7 @@ async function checkAllowed(ctx: ToolContext, refs: string[]): Promise<void> {
   for (const ref of refs) {
     if (allowedIds.has(await peerId(client, ref))) continue
     const peer = await peerOf(client, ref)
-    throw new Error(
-      `"${peer.displayName}" is not in the allowed_chats setting, so this plugin will not change it. If the user wants to allow it, they can add it to allowed_chats in the plugin settings.json (the status tool shows where it is).`,
-    )
+    throw new Error(`"${peer.displayName}" isn't in allowed_chats, so this plugin won't change it. The user can add it in /telegram-settings or settings.json.`)
   }
 }
 

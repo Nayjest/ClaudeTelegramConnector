@@ -75,7 +75,7 @@ describe('TelegramService.logout against the test servers', { timeout: 60_000 },
   it('stops waiting for a Telegram that never answers, and still removes the local session', async () => {
     const tg = service(500)
     pretendLoggedIn(await tg.client(), () => new Promise(() => {}))
-    assert.deepEqual(await tg.logout(), { telegram: 'unreachable', telegramError: 'Telegram did not answer within 0.5s.', local: 'deleted' })
+    assert.deepEqual(await tg.logout(), { telegram: 'unreachable', telegramError: 'Telegram did not answer within 0.5 s.', local: 'deleted' })
     assert.ok(!existsSync(tg.config.sessionFile))
   })
 

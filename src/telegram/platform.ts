@@ -5,7 +5,7 @@
 // `better-sqlite3` module, which cannot be built when Claude Code installs
 // plugin dependencies with `--ignore-scripts`. Two deliberate differences:
 //  - logs go to stderr, because stdout carries the MCP protocol;
-//  - the device model names this connector, so the session is recognisable
+//  - the device model names this plugin, so the session is recognisable
 //    in Telegram's "Active sessions" list.
 
 import { createCipheriv, createDecipheriv, createHash, createHmac, pbkdf2, randomFillSync } from 'node:crypto'

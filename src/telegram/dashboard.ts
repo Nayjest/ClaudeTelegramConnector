@@ -88,7 +88,7 @@ export function chatPreview(d: Dialog, now: Date = new Date()): ChatPreview {
 
 /** Marks a chat the dashboard lists as read, mentions included, and takes it off the list. */
 export async function markChatRead(ctx: ToolContext, chat: unknown): Promise<{ marked_read: true }> {
-  if (typeof chat !== 'number' || !Number.isSafeInteger(chat)) throw new Error('chat must be a numeric chat id')
+  if (typeof chat !== 'number' || !Number.isSafeInteger(chat)) throw new Error('chat must be a numeric chat id.')
   const client = await ctx.tg.authorized()
   await client.readHistory(parseChat(String(chat)), { clearMentions: true })
   // Reading the history leaves a chat marked unread by hand marked.

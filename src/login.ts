@@ -1,7 +1,8 @@
-// Command-line login, for machines where the browser login page is not
-// convenient. Uses the same configuration and session file as the server:
+// Command-line login, for machines where neither the login pane nor the login
+// page can be shown. Uses the same settings and session file as the server.
+// Run from a clone of the repository, after `npm ci --ignore-scripts`:
 //
-//   TG_DATA_DIR=<plugin data dir> node src/login.ts
+//   npm run login
 //
 // Prompts in the terminal; nothing passes through Claude.
 

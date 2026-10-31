@@ -1,8 +1,8 @@
 // Tools that act as the user: send, edit, react, mark read, organise chats.
 // Registered only when access_level is read-write or full.
 
-import { stat } from 'node:fs/promises'
-import { isAbsolute } from 'node:path'
+import { realpath, stat } from 'node:fs/promises'
+import { isAbsolute, relative } from 'node:path'
 
 import { InputMedia } from '@mtcute/core'
 import type { InputText } from '@mtcute/core'
@@ -34,6 +34,13 @@ function scheduleDate(iso: string | undefined): Date | undefined {
   if (Number.isNaN(date.getTime())) throw new Error(`Invalid schedule_at "${iso}". Use ISO 8601 date-time.`)
   if (date.getTime() < Date.now() + 10_000) throw new Error('schedule_at must be in the future.')
   return date
+}
+
+/** Whether a file lies in the plugin's data folder, which holds the session's authorization key. */
+export async function inDataDir(path: string, dataDir: string): Promise<boolean> {
+  const [file, dir] = await Promise.all([realpath(path).catch(() => path), realpath(dataDir).catch(() => dataDir)])
+  const rel = process.platform === 'win32' ? relative(dir.toLowerCase(), file.toLowerCase()) : relative(dir, file)
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
 // The text Claude just wrote is not echoed back: the id, time and chat say it went where it should.
@@ -94,6 +101,7 @@ export const writeTools = [
       if (!isAbsolute(a.path)) throw new Error('path must be absolute.')
       const info = await stat(a.path).catch(() => null)
       if (!info?.isFile()) throw new Error(`No file at ${a.path}.`)
+      if (await inDataDir(a.path, ctx.config.dataDir)) throw new Error("Files in the plugin's data folder (the Telegram session) can't be sent.")
       const client = await ctx.tg.authorized()
       ctx.tg.checkSendRate()
       const media = a.send_as === 'document' ? InputMedia.document(a.path) : a.send_as === 'photo' ? InputMedia.photo(a.path) : InputMedia.auto(a.path)
@@ -231,6 +239,7 @@ export const writeTools = [
     tier: 'read-write',
     annotations: { ...WRITE, idempotentHint: true, openWorldHint: false },
     input: { chat: chatArg, archived: z.boolean().default(true) },
+    targets: (a) => [a.chat],
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       if (a.archived) await client.archiveChats(parseChat(a.chat))
@@ -249,6 +258,7 @@ export const writeTools = [
       chat: chatArg,
       mute_hours: z.number().min(0).optional().describe('0 unmutes; omit for forever.'),
     },
+    targets: (a) => [a.chat],
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       const peer = await client.resolvePeer(parseChat(a.chat))

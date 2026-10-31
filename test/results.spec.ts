@@ -63,6 +63,17 @@ describe('get_history', () => {
     assert.equal(typeof Object.values(reacted.reactions)[0], 'number')
   })
 
+  it('reads the messages before max_id, also far back in the chat', async () => {
+    const { fixtures, run } = setup()
+    const all = await run('get_history', { chat: String(fixtures.group.id), limit: 100 })
+    const old = all.messages[60].id
+    const res = await run('get_history', { chat: String(fixtures.group.id), max_id: old + 1, limit: 3 })
+    assert.deepEqual(
+      res.messages.map((m: Json) => m.id),
+      all.messages.slice(60, 63).map((m: Json) => m.id),
+    )
+  })
+
   it("gives a channel's posts no sender: they come from the channel", async () => {
     const { fixtures, run } = setup()
     const res = await run('get_history', { chat: String(fixtures.channel.id), limit: 10 })
@@ -149,7 +160,7 @@ describe('chats by reference', () => {
     assert.equal((await draft('@anna_p')).isError, undefined)
     const refused = await draft('@alexkim')
     assert.equal(refused.isError, true)
-    assert.match(JSON.stringify(refused.content), /Alex Kim.*not in the allowed_chats/)
+    assert.match(JSON.stringify(refused.content), /Alex Kim.*isn.t in allowed_chats/)
     assert.equal(client.calls.saveDraft, 2)
     assert.equal(client.calls.getPeer, undefined)
     await mcp.close()

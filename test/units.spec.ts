@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -13,10 +13,12 @@ import { compact, truncate } from '../src/format.ts'
 import { aesIge } from '../src/telegram/platform.ts'
 import { authTools } from '../src/tools/auth.ts'
 import { fullTools } from '../src/tools/full.ts'
-import { readTools } from '../src/tools/read.ts'
+import { readTools, safeFileName } from '../src/tools/read.ts'
 import { parseChat, registerTools } from '../src/tools/registry.ts'
 import type { ToolContext } from '../src/tools/registry.ts'
-import { writeTools } from '../src/tools/write.ts'
+import { TelegramService } from '../src/telegram/client.ts'
+import type { Config } from '../src/config.ts'
+import { inDataDir, writeTools } from '../src/tools/write.ts'
 
 // Obviously fake app id, built at runtime so it can't be mistaken for a real credential.
 const VALID = { TG_API_ID: '12345', TG_API_HASH: 'ab'.repeat(16) }
@@ -202,10 +204,60 @@ describe('tool registration', () => {
     }
   })
 
+  it('checks allowed_chats on every change that names a chat or user', () => {
+    for (const def of [...writeTools, ...fullTools]) {
+      const names = Object.keys(def.input)
+      if (names.some((n) => ['chat', 'to_chat', 'user', 'users'].includes(n))) assert.ok(def.targets, `${def.name} declares targets`)
+    }
+  })
+
   it('marks irreversible tools destructive', () => {
     const tools = new Map(registered('full').map((t) => [t.name, t.config.annotations!]))
     for (const name of ['delete_messages', 'leave_chat', 'block_user', 'delete_contact', 'logout']) {
       assert.equal(tools.get(name)!.destructiveHint, true, name)
     }
+  })
+})
+
+describe('local files', () => {
+  it("never sends a file from the plugin's data folder", async () => {
+    const root = mkdtempSync(join(tmpdir(), 'tg-files-'))
+    try {
+      const data = join(root, '.unofficial-telegram-client')
+      mkdirSync(join(data, 'pane'), { recursive: true })
+      writeFileSync(join(data, 'session.sqlite'), '')
+      writeFileSync(join(data, 'pane', 'pid-1.json'), '')
+      writeFileSync(join(root, 'invoice.pdf'), '')
+      assert.equal(await inDataDir(join(data, 'session.sqlite'), data), true)
+      assert.equal(await inDataDir(join(data, 'pane', '..', 'pane', 'pid-1.json'), data), true)
+      assert.equal(await inDataDir(join(root, 'invoice.pdf'), data), false)
+      assert.equal(await inDataDir(join(root, '.unofficial-telegram-client-old', 'x'), data), false)
+    } finally {
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    }
+  })
+
+  it("saves a sender's file name only in a safe form", () => {
+    assert.equal(safeFileName('report.pdf'), 'report.pdf')
+    assert.equal(safeFileName('../../.ssh/id_rsa'), '.._.._.ssh_id_rsa')
+    assert.equal(safeFileName('invoice‮gnp.exe'), 'invoicegnp.exe')
+    assert.equal(safeFileName('CON.txt'), '_CON.txt')
+    assert.equal(safeFileName('notes. . '), 'notes')
+    assert.equal(safeFileName('..'), '')
+  })
+})
+
+describe('send limit', () => {
+  it('counts sends per minute and says when the next one fits', () => {
+    const tg = new TelegramService({ sendsPerMinute: 3 } as Config)
+    tg.checkSendRate()
+    tg.checkSendRate(2)
+    assert.throws(() => tg.checkSendRate(), /Send limit reached \(3 a minute.*Try again in 60 s/)
+  })
+
+  it('refuses a batch larger than the limit outright, rather than a wait that never helps', () => {
+    const tg = new TelegramService({ sendsPerMinute: 5 } as Config)
+    assert.throws(() => tg.checkSendRate(20), /At most 5 messages a minute/)
+    tg.checkSendRate(5)
   })
 })

@@ -231,7 +231,7 @@ export function saveSettings(running: Config, change: SettingsChange): SavedSett
   mkdirSync(running.dataDir, { recursive: true, mode: 0o700 })
   // Written whole, then renamed over the old file, so a reader never sees half of it.
   const tmp = `${running.settingsFile}.${process.pid}.tmp`
-  writeFileSync(tmp, `${JSON.stringify(file, null, 2)}\n`)
+  writeFileSync(tmp, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 })
   renameSync(tmp, running.settingsFile)
   const restartNeeded = Object.entries(RESTART_FIELDS)
     .filter(([field]) => config[field as keyof typeof RESTART_FIELDS] !== running[field as keyof typeof RESTART_FIELDS])

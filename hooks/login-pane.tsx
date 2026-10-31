@@ -4,18 +4,19 @@
 // /telegram-login, a pane opens beside the conversation with a live QR code
 // to scan in Telegram on the phone, or fields for the phone number, login code
 // and two-step password. Everything the user enters goes from this pane to the
-// plugin's own MCP server (`login_pane` tool) and on to Telegram; none of it
-// enters the conversation.
+// plugin's own MCP server, over its pane channel (hooks/server.ts; the
+// `login_pane` tool where the channel can't be reached), and on to Telegram;
+// none of it enters the conversation.
 //
 // Where nothing draws panes (claude -p, Cowork, other apps), the `login` tool
-// runs unchanged and falls back to its browser page.
+// runs unchanged and shows its local login page instead.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { LoginView } from '../types'
 import { brand, hint, placeholder } from './kit'
-import { callServer, canReachServer, refreshSummary } from './server'
+import { callServer, canReachServer, NOT_RUNNING, refreshSummary } from './server'
 
 const PANE = 'telegram-login'
 const TITLE = 'Telegram login'
@@ -93,7 +94,7 @@ export async function openLogin($: EngineInterface): Promise<boolean> {
 
 /** Logs out through the server, closing the login pane; answers the line to show. */
 export async function logOut($: EngineInterface): Promise<string> {
-  const notRunning = 'The Telegram plugin server is not running, so nothing was logged out.'
+  const notRunning = `${NOT_RUNNING} Nothing was logged out.`
   if (!(await canReachServer($))) return notRunning
   stopPolling()
   await $.ui.close({ id: PANE }).catch(() => {})
@@ -116,7 +117,7 @@ export async function logOut($: EngineInterface): Promise<string> {
 /** At the session's start (register.tsx): the commands. */
 export async function start($: EngineInterface): Promise<void> {
   await $.command.register({ name: 'telegram-login', description: 'Log in to Telegram in a pane (QR code or phone number)' })
-  await $.command.register({ name: 'telegram-logout', description: "Log out of Telegram: ends the session on Telegram's side and removes it from this computer" })
+  await $.command.register({ name: 'telegram-logout', description: 'Log out of Telegram and remove the session from this computer' })
 }
 
 export const register: Register = (on) => {

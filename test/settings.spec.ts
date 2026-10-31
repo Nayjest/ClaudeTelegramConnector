@@ -182,7 +182,7 @@ describe('a saved settings.json, applied to the running server', () => {
       assert.equal(existsSync(join(dataDir, 'settings.json')), true) // the {} the test wrote, untouched
       assert.deepEqual(readFile(dataDir), {})
 
-      assert.deepEqual(await paneRequest(ctx, '/settings', { set: ['x'] }), { isError: true, text: 'set must be an object of settings' })
+      assert.deepEqual(await paneRequest(ctx, '/settings', { set: ['x'] }), { isError: true, text: 'set must be an object of settings.' })
       const ok = await paneRequest(ctx, '/settings', { set: { access_level: 'read-only' } })
       assert.equal(JSON.parse(ok!.text).values.access_level, 'read-only')
       assert.deepEqual(readFile(dataDir), { access_level: 'read-only' })

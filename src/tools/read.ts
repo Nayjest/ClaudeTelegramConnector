@@ -1,7 +1,7 @@
 // Read-only tools: available at every access level.
 
 import { createWriteStream } from 'node:fs'
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, rm, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { Writable } from 'node:stream'
 
@@ -166,9 +166,12 @@ export const readTools = [
     async run(ctx, { chat, limit, thread_id, min_id, max_id, cursor }) {
       const client = await ctx.tg.authorized()
       const input = await client.resolvePeer(parseChat(chat))
+      // Telegram takes the newest `limit` messages before applying max_id, so without an offset an older
+      // max_id finds nothing: start the page there instead.
+      const offset = decodeCursor<{ id: number; date: number }>(cursor) ?? (max_id ? { id: max_id, date: 0 } : undefined)
       const page = thread_id
         ? await client.searchMessages({ chatId: input, threadId: thread_id, limit, minId: min_id, maxId: max_id, offset: decodeCursor(cursor) })
-        : await client.getHistory(input, { limit, minId: min_id, maxId: max_id, offset: decodeCursor(cursor) })
+        : await client.getHistory(input, { limit, minId: min_id, maxId: max_id, offset })
       // The messages carry their chat; an empty page needs it looked up.
       const peer: Peer = page[0]?.chat ?? (await peerOf(client, input))
       return compact({
@@ -348,7 +351,7 @@ export const readTools = [
       const [msg] = await client.getMessages(parseChat(chat), [message_id])
       if (!msg) throw new Error('No message with that id in this chat.')
       const media = msg.media
-      if (!(media instanceof FileLocation)) throw new Error(`This message has no downloadable file (${media ? media.type : 'no media'}).`)
+      if (!(media instanceof FileLocation)) throw new Error(media ? `This message's ${media.type} can't be downloaded.` : 'This message has no file.')
       const size = (media as unknown as { fileSize?: number }).fileSize
       if (size && size > max_size_mb * 1024 * 1024) {
         throw new Error(`The file is ${(size / 1024 / 1024).toFixed(1)} MB, above max_size_mb (${max_size_mb}).`)
@@ -358,7 +361,17 @@ export const readTools = [
       const path = await freePath(ctx.config.downloadDir, fileNameFor(msg))
       const out = Writable.toWeb(createWriteStream(path, { flags: 'wx' }))
       const writer = out.getWriter()
-      for await (const chunk of client.downloadAsIterable(media)) await writer.write(chunk)
+      // Telegram doesn't always say a file's size up front, so the limit is also kept while saving.
+      let written = 0
+      for await (const chunk of client.downloadAsIterable(media)) {
+        written += chunk.length
+        if (written > max_size_mb * 1024 * 1024) {
+          await writer.abort()
+          await rm(path, { force: true })
+          throw new Error(`The file is larger than max_size_mb (${max_size_mb}).`)
+        }
+        await writer.write(chunk)
+      }
       await writer.close()
       return { saved_to: path, size_bytes: (await stat(path)).size, type: media.type }
     },
@@ -367,9 +380,23 @@ export const readTools = [
   viewImagesTool,
 ]
 
+/**
+ * A sender's file name made safe to save: no path separators or characters Windows refuses, no invisible
+ * formatting characters (a right-to-left override can show `gnp.exe` as `exe.png`), no trailing dots, and
+ * no Windows device name. Empty when nothing usable is left.
+ */
+export function safeFileName(name: string): string {
+  const clean = name
+    .replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, '_')
+    .replace(/\p{Cf}/gu, '')
+    .trim()
+    .replace(/[. ]+$/, '')
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean) ? `_${clean}` : clean
+}
+
 function fileNameFor(msg: Message): string {
   const media = msg.media as unknown as { fileName?: string | null; mimeType?: string; type: string }
-  const original = media.fileName?.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim()
+  const original = media.fileName ? safeFileName(media.fileName) : ''
   if (original) return original
   const ext = media.type === 'photo' ? '.jpg' : mimeExt(media.mimeType)
   return `telegram-${Math.abs(msg.chat.id)}-${msg.id}${ext}`
