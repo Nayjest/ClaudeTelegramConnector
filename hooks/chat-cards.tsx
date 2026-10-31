@@ -61,10 +61,16 @@ const OUTGOING = new Set(['send_message', 'send_file', 'edit_message', 'set_draf
 const DESTRUCTIVE = new Set(['delete_messages', 'leave_chat', 'block_user', 'delete_contact', 'logout'])
 
 export function registerChatCards(on: On): void {
+  // This plugin's calls seen in a group. The desktop app keeps groups folded under its own toggle and
+  // doesn't say whether a row is drawn in full; a row it opens from a group has no ToolResult under it,
+  // so the row draws its result itself.
+  const grouped = new Set<string>()
+
   // Claude Code folds runs of read-only calls into one line ("Called … 3 times"). Unfold runs of this
   // plugin's calls, so each one shows as a card.
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     const calls = e.props.calls
+    for (const c of calls) if (c.tool_use_id && toolName(c.tool) !== null) grouped.add(c.tool_use_id)
     // ToolSearch often loads this plugin's deferred tools just before the calls, in the same run.
     const ours =
       e.props.isCallsOnly !== false &&
@@ -81,7 +87,8 @@ export function registerChatCards(on: On): void {
     const row = callRow(ui, name, (e.props.input ?? {}) as Json, e.props.isErrored, e.props.isRunning)
     // A row unfolded from a group (or the ctrl+o view) draws its result inline; a standalone row's
     // result is its own ToolResult, drawn below.
-    if (!e.props.isExpanded || e.props.isRunning || e.props.isErrored) return row
+    const isFull = e.props.isExpanded ?? grouped.has(e.props.tool_use_id)
+    if (!isFull || e.props.isRunning || e.props.isErrored) return row
     const data = parseResult(e.props.output)
     const card = data ? resultCard(ui, name, data, (e.props.input ?? {}) as Json) : null
     return card ? (

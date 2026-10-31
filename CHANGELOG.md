@@ -2,7 +2,7 @@
 
 ## 0.2.8 (unreleased)
 
-- Chat cards in Claude Code (terminal, Desktop, VS Code): Telegram calls and results are drawn as cards instead of raw JSON, folded runs of Telegram calls are unfolded, and outgoing messages are previewed (recipient and text) while the permission prompt asks.
+- Chat cards in Claude Code (terminal, Desktop, VS Code): Telegram calls and results are drawn as cards instead of raw JSON, folded runs of Telegram calls are unfolded, and outgoing messages are previewed (recipient and text) while the permission prompt asks. In the desktop app, which keeps such runs under its own toggle, each call opened from the run shows its result card.
 - Logout no longer fails on Windows when another Claude app or window has the session file open. It ends the session on Telegram's side (within 15 seconds, or says it couldn't), then deletes the session file, or erases its contents, including the authorization key, when the file can't be deleted. The result says what happened on each side. Calls that arrive during logout wait for it instead of reopening the file.
 - `/telegram-logout` in Claude Code logs out without asking Claude.
 - The session database zeroes deleted rows (`secure_delete`).

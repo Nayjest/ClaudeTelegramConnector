@@ -148,6 +148,40 @@ test('runs of Telegram calls are unfolded into cards; mixed runs stay folded', a
   expect(seen).toEqual([true, false, true, false])
 })
 
+test('a row the desktop opens from a folded group shows its result; a standalone row leaves it to ToolResult', async ($, on) => {
+  on('ui.render', { component: 'ToolGroup' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>group</Text>
+  })
+  const done = (id: string) => ({
+    plugin: 'unofficial-telegram-client',
+    component: 'ToolUse',
+    requestId: id,
+    surface: 'desktop',
+    props: { tool_use_id: id, tool: P + 'get_history', input: { chat: 'me' }, isRunning: false, isErrored: false, isInterrupted: false, output: JSON.stringify(history) },
+  }) as never
+  const group = await $.ui.mount({
+    plugin: 'unofficial-telegram-client',
+    component: 'ToolGroup',
+    requestId: 'g1',
+    surface: 'desktop',
+    props: {
+      calls: [{ tool_use_id: 'in-group', tool: P + 'get_history', input: { chat: 'me' }, isRunning: false, isErrored: false, isInterrupted: false }],
+      isActive: false,
+      isExpanded: false,
+      isCallsOnly: false,
+    },
+  } as never)
+  await group.unmount()
+  for (const [id, inline] of [['in-group', true], ['alone', false]] as const) {
+    const ui = await $.ui.mount(done(id))
+    const texts = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+    expect(texts).toContain('Read history')
+    expect(texts.includes('Shipping today?')).toBe(inline)
+    await ui.unmount()
+  }
+})
+
 test('an unfolded row shows its result inline under the call', async ($) => {
   const ui = await $.ui.mount({
     ...call('get_history', { chat: 'me' }),
