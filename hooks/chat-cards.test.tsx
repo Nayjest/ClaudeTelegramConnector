@@ -207,12 +207,20 @@ const viewed = {
   note: 'The images follow, in the order of `images`.',
 }
 
-/** The result as Claude Code holds it (API image blocks) and as MCP sends it. */
+/** The result as Claude Code holds it (API image blocks, with or without its own note after each image) and as MCP sends it. */
 const IMAGE_SHAPES = [
   () => [
     { type: 'text', text: JSON.stringify(viewed) },
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: JPEG_DATA } },
     { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG_1PX } },
+  ],
+  // As the desktop app's engine (2.1.309) stored a real result: a text block after the image.
+  () => [
+    { type: 'text', text: JSON.stringify(viewed) },
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: JPEG_DATA } },
+    { type: 'text', text: '[Image: source: C:\\Users\\me\\.claude\\projects\\p\\s\\tool-results\\blob-1.jpg]' },
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG_1PX } },
+    { type: 'text', text: '[Image: source: C:\\Users\\me\\.claude\\projects\\p\\s\\tool-results\\blob-2.png]' },
   ],
   () => ({
     content: [

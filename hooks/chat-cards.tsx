@@ -133,15 +133,22 @@ function toolName(tool: unknown): string | null {
 
 /** The tool's JSON result, from whichever shape the surface hands over. */
 export function parseResult(output: unknown): Json | null {
-  let text: string | undefined
-  if (typeof output === 'string') text = output
-  else if (Array.isArray(output)) text = textOf(output)
+  if (typeof output === 'string') return parseObject(output)
+  let blocks: unknown[] | undefined
+  if (Array.isArray(output)) blocks = output
   else if (output && typeof output === 'object') {
     const o = output as Json
     if (o.structuredContent && typeof o.structuredContent === 'object') return o.structuredContent as Json
-    if (Array.isArray(o.content)) text = textOf(o.content)
-    else if (typeof o.text === 'string') text = o.text
+    if (Array.isArray(o.content)) blocks = o.content
+    else if (typeof o.text === 'string') return parseObject(o.text)
   }
+  if (!blocks) return null
+  // A text split over several blocks; else the block that is the JSON, as when Claude Code adds its own
+  // text after an image ("[Image: source: …]").
+  return parseObject(textOf(blocks)) ?? textBlocks(blocks).map(parseObject).find(Boolean) ?? null
+}
+
+function parseObject(text: string): Json | null {
   if (!text) return null
   try {
     const parsed: unknown = JSON.parse(text)
@@ -176,10 +183,12 @@ export function imagesOf(output: unknown): Picture[] {
   return out
 }
 
+function textBlocks(blocks: unknown[]): string[] {
+  return blocks.filter((b) => b && typeof b === 'object' && (b as Json).type === 'text').map((b) => String((b as Json).text ?? ''))
+}
+
 function textOf(blocks: unknown[]): string {
-  return blocks
-    .map((b) => (b && typeof b === 'object' && (b as Json).type === 'text' ? String((b as Json).text ?? '') : ''))
-    .join('')
+  return textBlocks(blocks).join('')
 }
 
 // ---- call row ----------------------------------------------------------------
