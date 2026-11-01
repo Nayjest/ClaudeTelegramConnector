@@ -89,7 +89,7 @@ Claude Code also asks for permission before tool calls, as your permission mode 
 
 ### At a glance (Claude Code)
 
-![The at-a-glance band above the prompt: "Telegram · @nayjest · 23 unread in 6 chats" with a mentions badge "@2", then Catch up, the dashboard, refresh and close buttons](docs/screenshots/status-band.png)
+![The at-a-glance band above the prompt: "Telegram · @nayjest · 5510 unread in 38 chats" with a mentions badge "@1", then Catch up, ☰ Open, ↻ Refresh and a close button](docs/screenshots/status-band.png)
 
 A one-line band above the prompt reads, for example, `Telegram · @you · 12 unread in 3 chats`, with a badge when someone mentioned you, then **Catch up** (asks Claude "Catch me up on my unread Telegram chats"), **☰ Open** (the dashboard) and **↻ Refresh**; **Log in** instead when you're logged out. **×** hides it; `/telegram-settings` turns it back on, or moves it to the status line under the prompt (VS Code draws no band, so choose the status line there). The choice is remembered.
 
