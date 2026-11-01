@@ -348,6 +348,9 @@ test('in the desktop app a viewed photo is read from the file Claude Code saved 
   const svgs = await ui.findAll({ type: 'Svg' })
   expect(svgs).toHaveLength(1)
   expect(String(svgs[0]!.props.source)).toContain(`href="data:image/jpeg;base64,${JPEG_DATA}"`)
-  expect(reads.map((p) => p.replaceAll('/', '\\'))).toEqual([saved])
+  // Only the saved photo is read. The engine hands the path over in the platform's own spelling, and
+  // elsewhere than Windows a C:\ path is a relative one, so compare the file name.
+  expect(reads).toHaveLength(1)
+  expect(reads[0]!.replaceAll('\\', '/').endsWith('/tool-results/mcp-plugin_unofficial-telegram-client_telegram-blob-1793-abc.jpg')).toBe(true)
   await ui.unmount()
 })
