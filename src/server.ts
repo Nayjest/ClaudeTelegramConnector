@@ -8,6 +8,7 @@ import { ConfigError, loadConfig } from './config.ts'
 import { TelegramService } from './telegram/client.ts'
 import { authTools, paneRequest } from './tools/auth.ts'
 import { fullTools } from './tools/full.ts'
+import { paneTools } from './tools/pane.ts'
 import { readTools } from './tools/read.ts'
 import { registerTools } from './tools/registry.ts'
 import type { ToolContext } from './tools/registry.ts'
@@ -52,7 +53,7 @@ async function main(): Promise<void> {
 
   const tg = new TelegramService(config)
   const ctx: ToolContext = { tg, config, server }
-  registerTools(ctx, [...authTools, ...readTools, ...writeTools, ...fullTools])
+  registerTools(ctx, [...authTools, ...readTools, ...paneTools, ...writeTools, ...fullTools])
   const pane = await startPaneChannel(ctx)
 
   const shutdown = () => {

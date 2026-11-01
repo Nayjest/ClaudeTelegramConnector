@@ -190,7 +190,8 @@ export async function peerOf(client: TelegramClient, ref: string | InputPeerLike
   return client.getPeer(input)
 }
 
-async function checkAllowed(ctx: ToolContext, refs: string[]): Promise<void> {
+/** Refuses a chat that allowed_chats leaves out, as every write tool's `targets` are checked (also the pane's /send). */
+export async function checkAllowed(ctx: ToolContext, refs: string[]): Promise<void> {
   const allowed = ctx.config.allowedChats
   if (allowed.length === 0) return
   const client = await ctx.tg.authorized()

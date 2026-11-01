@@ -159,7 +159,29 @@ export function tierAllows(level: AccessLevel, tier: AccessLevel): boolean {
 /** The settings the /telegram-settings pane edits. The rest (app id, test servers, log level) stay in the file. */
 export const EDITABLE = ['access_level', 'allowed_chats', 'download_dir', 'sends_per_minute', 'max_text_length'] as const
 export type EditableKey = (typeof EDITABLE)[number]
-export type SettingsChange = Partial<Record<EditableKey, unknown>>
+/**
+ * Your own Telegram app id, set from the Settings tab's Advanced section. Not live: the client is made
+ * with it at startup, so a change applies from the next session. Both or neither: null for both is the
+ * built-in app. The api_hash is written to settings.json only, and never shown back whole.
+ */
+export const APP_KEYS = ['api_id', 'api_hash'] as const
+export type AppKey = (typeof APP_KEYS)[number]
+export type SettingsChange = Partial<Record<EditableKey | AppKey, unknown>>
+
+/** What the Settings tab shows of the app id: which one, and at most the api_hash's last 4 characters. */
+export function appIdView(running: Config): { custom: boolean; api_id?: number; hash_end?: string; from_env?: string; pending?: true } {
+  const fromEnv = env(SETTINGS.api_id) ? SETTINGS.api_id : env(SETTINGS.api_hash) ? SETTINGS.api_hash : undefined
+  if (fromEnv) return { custom: true, api_id: running.apiId, hash_end: running.apiHash.slice(-4), from_env: fromEnv }
+  const file = readSettingsFile(running.settingsFile)
+  const id = typeof file.api_id === 'number' || typeof file.api_id === 'string' ? Number(file.api_id) : undefined
+  const hash = typeof file.api_hash === 'string' ? file.api_hash : undefined
+  const custom = Boolean(id && hash)
+  // The file and the running server differ until a new session starts.
+  const pending = custom ? id !== running.apiId || hash !== running.apiHash : !running.usingPublicApiId
+  const view: ReturnType<typeof appIdView> = custom ? { custom, api_id: id, hash_end: hash!.slice(-4) } : { custom }
+  if (pending) view.pending = true
+  return view
+}
 
 /** The fields of a running server's Config that a saved settings.json changes at once. */
 export const LIVE_FIELDS = ['accessLevel', 'allowedChats', 'downloadDir', 'sendsPerMinute', 'maxTextLength'] as const
@@ -183,6 +205,20 @@ export function checkSettingsChange(change: unknown): SettingsChange {
   const out: SettingsChange = {}
   const fromEnv = overriddenSettings()
   for (const [key, value] of Object.entries(change)) {
+    if ((APP_KEYS as readonly string[]).includes(key)) {
+      // The values never go into an error message: the api_hash is a credential.
+      if (env(SETTINGS[key as AppKey])) throw new ConfigError(`${key} is set by the ${SETTINGS[key as AppKey]} environment variable, so the file's value would have no effect.`)
+      if (value === null) out[key as AppKey] = null
+      else if (key === 'api_id') {
+        const n = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d{1,10}\s*$/.test(value) ? Number(value) : Number.NaN
+        if (!Number.isInteger(n) || n <= 0 || n > 2 ** 31) throw new ConfigError('api_id must be the number shown at my.telegram.org.')
+        out.api_id = n
+      } else {
+        if (typeof value !== 'string' || !/^[0-9a-f]{32}$/i.test(value.trim())) throw new ConfigError('api_hash must be the 32-character code shown at my.telegram.org.')
+        out.api_hash = value.trim().toLowerCase()
+      }
+      continue
+    }
     if (!(EDITABLE as readonly string[]).includes(key)) throw new ConfigError(`${key} can't be changed here.`)
     const k = key as EditableKey
     if (fromEnv[k]) throw new ConfigError(`${k} is set by the ${fromEnv[k]} environment variable, so the file's value would have no effect.`)

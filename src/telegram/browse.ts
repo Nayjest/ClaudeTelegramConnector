@@ -21,6 +21,7 @@ import { parsePeer, PeersIndex, Photo, tl } from '@mtcute/core'
 import type { ChatPhotoSize, Dialog, Message, Peer, Thumbnail } from '@mtcute/core'
 
 import { decodeCursor, encodeCursor } from '../cursor.ts'
+import { parseChat } from '../tools/registry.ts'
 import type { ToolContext } from '../tools/registry.ts'
 import { chatPreview, whenLabel } from './dashboard.ts'
 import { shrinkJpeg } from './shrink.ts'
@@ -34,6 +35,8 @@ export interface MessageItem {
   id: number
   /** "You", or the sender's name; absent in a channel. */
   from?: string
+  /** The sender, where it is a person or bot whose profile /profile can show. */
+  from_id?: number
   outgoing?: true
   /** `14:05`. */
   time: string
@@ -102,11 +105,13 @@ class ChatBrowser {
   message(chat: number, m: Message, now: Date): MessageItem {
     const pad = (n: number) => String(n).padStart(2, '0')
     const item: MessageItem = { id: m.id, time: `${pad(m.date.getHours())}:${pad(m.date.getMinutes())}`, day: dayLabel(m.date, now) }
-    if (m.isOutgoing) {
+    // Telegram marks notes in Saved Messages as incoming; their sender is the account itself.
+    if (m.isOutgoing || (m.sender?.type === 'user' && m.sender.isSelf)) {
       item.outgoing = true
       item.from = 'You'
     } else if (m.sender && !(m.chat.type === 'chat' && m.chat.chatType === 'channel')) {
       item.from = m.sender.displayName
+      if (m.sender.type === 'user') item.from_id = m.sender.id
     }
     if (m.text) item.text = m.text.length > TEXT_LENGTH ? `${m.text.slice(0, TEXT_LENGTH - 1)}…` : m.text
     if (m.action) item.service = sentence(m.action.type)
@@ -273,8 +278,10 @@ export async function listChats(ctx: ToolContext, body: Record<string, unknown>)
 
 /** A page of one chat's messages, oldest first, ending before `before` (the newest when absent). Marks nothing read. */
 export async function chatHistory(ctx: ToolContext, body: Record<string, unknown>) {
-  // "me" is Saved Messages, whose id the pane doesn't know before the first page.
-  const chat = body.chat === 'me' ? 'me' : chatId(body.chat)
+  // "me" is Saved Messages, whose id the pane doesn't know before the first page. A text reference
+  // (@username, t.me link) comes from open_in_telegram_pane, Claude's way to show a chat here.
+  const chat =
+    body.chat === 'me' ? 'me' : typeof body.chat === 'string' && body.chat.length <= 256 ? parseChat(body.chat) : chatId(body.chat)
   if (body.before !== undefined && (typeof body.before !== 'number' || !Number.isSafeInteger(body.before) || body.before < 1)) {
     throw new Error('before must be a message id.')
   }

@@ -47,6 +47,7 @@ claude plugin validate .
 - "/telegram-login isn't a command here" under a reply is Desktop's menu; the command still ran.
 - A pane redraw sends the whole tree; Desktop silently drops one that is too large (about 300 KB of base64 pictures did), keeps the old drawing and stops answering its presses. Keep pictures small (`src/telegram/shrink.ts`). A press redraws only once its handler ends, and `$.ui.scroll` may never settle there: don't await it.
 - A Button with `label` and children draws the label; an `Svg` with an empty `alt` is dropped; an `Input` without `submitLabel` has no submit button.
+- A `tool.call` hook that answers an MCP tool itself must return `{ result: '<text>' }` (or content blocks): core checks the shape in the app, and an object is reported to Claude as a mod error. The test kit doesn't check it.
 - Logs: `%LOCALAPPDATA%\Claude\Logs\main.log`. It shows server connects and drops, not the server's stderr.
 
 **Mods (`hooks/`)**

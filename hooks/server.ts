@@ -55,7 +55,7 @@ export function reported($: EngineInterface, work: Promise<unknown>): void {
   work.catch((err: unknown) => $.ui.toast(`Telegram: ${err instanceof Error ? err.message : String(err)}`))
 }
 
-type Path = 'login_pane' | 'logout' | 'settings' | 'dashboard' | 'mark_read' | 'chats' | 'history' | 'search' | 'picture'
+type Path = 'login_pane' | 'logout' | 'settings' | 'dashboard' | 'mark_read' | 'chats' | 'history' | 'search' | 'picture' | 'profile' | 'chat_info' | 'send'
 type Channel = { port: number; token: string }
 
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/

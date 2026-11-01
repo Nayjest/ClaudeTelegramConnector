@@ -32,6 +32,7 @@ Every result costs context, so pick the smallest call that answers:
 | Comments under a post, a reply thread | `get_replies` |
 | A forum group | `list_forum_topics`, then `get_history` with `thread_id` |
 | What's in a photo | `view_images`, only for the photos that matter |
+| The user wants to see a chat themselves | `open_in_telegram_pane` (Claude Code): it opens there, and nothing of it comes back |
 
 Message lists name senders by id: `from` (and `chat`, across chats) is a key of `peers`, which holds the name, `@username` and type once. A channel's own posts have no `from`.
 

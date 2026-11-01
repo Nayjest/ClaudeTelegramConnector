@@ -524,6 +524,32 @@
       }
     },
     {
+      "name": "open_in_telegram_pane",
+      "title": "Show a chat in the Telegram pane",
+      "description": "Open a chat in the Telegram pane beside the conversation, for the user to read there. Returns no messages. Claude Code only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "chat": {
+            "type": "string",
+            "minLength": 1,
+            "description": "@username, t.me link, id, or \"me\" (Saved Messages)."
+          },
+          "message_id": {
+            "description": "Show the chat at this message.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chat"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "send_message",
       "title": "Send message",
       "description": "Send a text message to a chat, optionally as a reply, in a forum topic, silently or scheduled. Sent as the user, seen by everyone in the chat: only on the user's request, with recipient and content confirmed.",

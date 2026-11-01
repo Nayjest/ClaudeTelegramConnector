@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- **Send from the pane**: a composer in an open chat sends what you type, as you, with Reply from a message's ⋯. It's held to the same rules as Claude's sends: read-write access, allowed chats, the send limit, 4096 characters. **✨** suggests three replies in the chat's language and tone (Claude Haiku, from the last 15 messages, not added to the conversation); one you choose goes into the composer, and nothing is sent until you press Send.
+- **Profiles** in the dashboard: press a sender's name in a chat to see their photo, @username, bio, phone (where shared), groups in common and last seen, with Open chat and Ask Claude.
+- **Group and channel info**: ⓘ in a chat shows its description, link, members and online, admins where visible, your role and mute state, and the pinned message.
+- **Copy** from the pane: ⋯ on a message offers Copy, Copy link and Reply with Claude, since the pane's text can't be selected.
+- **`open_in_telegram_pane`**: ask Claude to show you a chat, and it opens in the Telegram pane. Claude reads only that it opened, nothing of the chat.
+- **Your own Telegram app id** in Settings → Advanced: api_id and api_hash, set together, applied from the next session. The api_hash is never shown again (only its last 4 characters) and never reaches Claude.
+- The pane's title has a paper-plane mark: ✈ Telegram.
+
 ## 0.4.0
 
 - **Chats tab** in the dashboard: browse all your chats, filtered by All, Unread, Personal, Groups or Channels, and read one in the pane, its messages by day with photos and Load older. Reading costs no tokens, since Claude doesn't see the pane, and marks nothing as read.

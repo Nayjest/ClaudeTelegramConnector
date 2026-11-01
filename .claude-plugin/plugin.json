@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "unofficial-telegram-client",
   "displayName": "Unofficial Telegram Client",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Use your personal Telegram account from Claude: catch up on unread chats, search and summarise conversations, draft and send messages, and organise chats. A local MCP server that talks to the Telegram API from your computer. Not affiliated with Telegram.",
   "author": {
     "name": "Vitalii Stepanenko",

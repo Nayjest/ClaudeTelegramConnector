@@ -14,7 +14,9 @@ import type { PaneReply } from '../auth/pane-channel.ts'
 import { compact } from '../format.ts'
 import type { LogoutResult } from '../telegram/client.ts'
 import { chatHistory, listChats, pictureOf, searchTelegram } from '../telegram/browse.ts'
+import { sendFromPane } from '../telegram/compose.ts'
 import { markChatRead } from '../telegram/dashboard.ts'
+import { chatInfoOf, profileOf } from '../telegram/details.ts'
 import { unreadSummary } from '../telegram/summary.ts'
 import { defineTool, explainError } from './registry.ts'
 import type { ToolContext } from './registry.ts'
@@ -273,6 +275,12 @@ export async function paneRequest(ctx: ToolContext, path: string, body: Record<s
     run = () => searchTelegram(ctx, body)
   } else if (path === '/picture') {
     run = () => pictureOf(ctx, body)
+  } else if (path === '/profile') {
+    run = () => profileOf(ctx, body)
+  } else if (path === '/chat_info') {
+    run = () => chatInfoOf(ctx, body)
+  } else if (path === '/send') {
+    run = () => sendFromPane(ctx, body)
   } else {
     return null
   }

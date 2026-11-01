@@ -163,6 +163,28 @@ async function save($: EngineInterface): Promise<void> {
   await update($, pane, (q) => (q ? next(q) : q))
 }
 
+/** Saves the person's own app id, or (null) goes back to the built-in one. It applies from the next session. */
+async function saveApp($: EngineInterface, own: { id: string; hash: string } | null): Promise<void> {
+  if (own && !/^\d{1,10}$/.test(own.id.trim())) {
+    await update($, pane, (q) => (q ? { ...q, app: { ...q.app, error: 'api_id is the number shown at my.telegram.org.' } } : q))
+    return
+  }
+  if (own && !/^[0-9a-f]{32}$/i.test(own.hash.trim())) {
+    await update($, pane, (q) => (q ? { ...q, app: { ...q.app, error: 'api_hash is the 32-character code shown at my.telegram.org.' } } : q))
+    return
+  }
+  await update($, pane, (q) => (q ? { ...q, app: { ...q.app, isBusy: true, error: undefined } } : q))
+  try {
+    const res = await callServer($, 'settings', { set: own ? { api_id: own.id.trim(), api_hash: own.hash.trim() } : { api_id: null, api_hash: null } })
+    if (!res) throw new Error(UNREACHABLE)
+    const saved = parseView(res)
+    // The typed hash leaves the state with the form.
+    await update($, pane, (q) => (q ? { ...q, loaded: saved, app: { field: (q.app?.field ?? 0) + 1, note: own ? 'Saved. Your app is used from the next session.' : 'Saved. The built-in app is used from the next session.' } } : q))
+  } catch (err) {
+    await update($, pane, (q) => (q ? { ...q, app: { ...q.app, isBusy: false, error: err instanceof Error ? err.message : String(err) } } : q))
+  }
+}
+
 /** "Full access · any chat · 20/min", for the overview; null before the settings load. */
 export async function accessGlance($: EngineInterface): Promise<string | null> {
   const v = (await read($, pane))?.loaded?.values
@@ -170,6 +192,12 @@ export async function accessGlance($: EngineInterface): Promise<string | null> {
   const chats = v.allowed_chats.length === 0 ? 'any chat' : v.allowed_chats.length === 1 ? '1 chat' : `${v.allowed_chats.length} chats`
   const level = v.access_level === 'read-only' ? 'Read-only access' : v.access_level === 'read-write' ? 'Read & write access' : 'Full access'
   return v.access_level === 'read-only' ? level : `${level} · ${chats} · ${v.sends_per_minute}/min`
+}
+
+/** Whether the access level lets the person send from the pane; null before the settings load. */
+export async function canSend($: EngineInterface): Promise<boolean | null> {
+  const level = (await read($, pane))?.loaded?.values.access_level
+  return level === undefined ? null : level !== 'read-only'
 }
 
 /** Whether the Settings tab holds changes not saved yet. */
@@ -395,6 +423,66 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
     </Box>
   )
 
+  // Advanced: the Telegram app id. Its own small form: it applies from the next session, not at once.
+  const app = loaded.app
+  const form = p.app ?? {}
+  const appLine = !app
+    ? null
+    : app.custom
+      ? `Your app ${app.api_id ?? ''} · api_hash ends …${app.hash_end ?? ''}`
+      : 'The built-in app, shared by everyone who uses this plugin.'
+  const advanced = !app
+    ? null
+    : section(
+        'advanced',
+        'Advanced · Telegram app',
+        <Text>{appLine}</Text>,
+        app.from_env ? (
+          hint(ui, `Set by the ${app.from_env} environment variable.`, 'warning')
+        ) : !canEdit ? null : form.isEditing ? (
+          <Box key="app-form" flexDirection="column" gap="xs">
+            <Text weight="medium">api_id</Text>
+            <Box width={16}>
+              <Input
+                key={`api-id-${form.field ?? 0}`}
+                value={form.id ?? ''}
+                placeholder="1234567"
+                onInput={(value: string) => void update($, pane, (q) => (q ? { ...q, app: { ...q.app, id: value, error: undefined } } : q))}
+                onSubmit={(value: string) => void update($, pane, (q) => (q ? { ...q, app: { ...q.app, id: value } } : q))}
+              />
+            </Box>
+            <Text weight="medium">api_hash</Text>
+            <Input
+              key={`api-hash-${form.field ?? 0}`}
+              value={form.hash ?? ''}
+              placeholder="32 characters"
+              onInput={(value: string) => void update($, pane, (q) => (q ? { ...q, app: { ...q.app, hash: value, error: undefined } } : q))}
+              onSubmit={(value: string) => void saveApp($, { id: form.id ?? '', hash: value })}
+            />
+            {hint(ui, 'It shows as you type. It goes only to settings.json on this computer, never to Claude, and is never shown again.')}
+            <Box flexDirection="row" gap="xs" flexWrap="wrap" alignItems="center">
+              <Button key="app-save" label={form.isBusy ? 'Saving…' : 'Save app id'} variant="primary" onPress={() => void saveApp($, { id: form.id ?? '', hash: form.hash ?? '' })} />
+              <Button key="app-cancel" label="Cancel" variant="secondary" onPress={() => void update($, pane, (q) => (q ? { ...q, app: { field: (q.app?.field ?? 0) + 1 } } : q))} />
+              {'Link' in ui ? <ui.Link href="https://my.telegram.org/apps" label="my.telegram.org" /> : null}
+            </Box>
+          </Box>
+        ) : (
+          <Box key="app-buttons" flexDirection="row" gap="xs" flexWrap="wrap">
+            <Button
+              key="app-edit"
+              label={app.custom ? 'Change' : 'Use my own app'}
+              variant="secondary"
+              onPress={() => void update($, pane, (q) => (q ? { ...q, app: { isEditing: true, id: app.custom && app.api_id ? String(app.api_id) : '', field: (q.app?.field ?? 0) + 1 } } : q))}
+            />
+            {app.custom ? <Button key="app-reset" label="Use the built-in app" variant="secondary" onPress={() => void saveApp($, null)} /> : null}
+          </Box>
+        ),
+        form.error ? hint(ui, form.error, 'error') : null,
+        form.note ? hint(ui, form.note, 'success') : null,
+        app.pending && !form.note ? hint(ui, 'Saved; applies from the next session.', 'warning') : null,
+        hint(ui, "Optional: an app id of your own from my.telegram.org. It applies from the next session, and your login stays. If Telegram refuses it, log out and log in again."),
+      )
+
   return (
     <Box flexDirection="column" gap="lg">
       {footer}
@@ -403,6 +491,7 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
       {limitsSection}
       {folder}
       {glanceSection}
+      {advanced}
       {hint(ui, `Saved in ${homePath(loaded.settings_file, home)}. Claude has no tool that changes them.`)}
     </Box>
   )
