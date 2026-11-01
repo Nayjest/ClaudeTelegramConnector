@@ -22,7 +22,7 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 
 In Claude Code, the plugin's tool calls are drawn as Telegram-style cards. Here Claude reads Saved Messages, then looks at a photo there with `view_images`.
 
-![A Claude desktop app session: the request to show the last 3 Saved Messages, then a Read history card with each message's sender, time, id and file, and a View images row](docs/screenshots/chat-cards.png)
+![A Claude desktop app session: the request to show the last 3 Saved Messages, then a Read history card with each message's sender, time, id, a photo and a file](docs/screenshots/chat-cards.png)
 
 ![A View images card in the Claude desktop app: the photo from Saved Messages with its size and message id, then Claude's description of it](docs/screenshots/photo-card.png)
 
@@ -72,7 +72,7 @@ Press a chat to read it in the pane: its recent messages by day, newest last, wi
 
 <img src="docs/screenshots/profile.png" alt="A profile in the pane: Alex Rivera's initials avatar, @alexrivera, contact, last seen recently, bio, groups in common, Open chat, Copy @username, and Ask Claude buttons Ask about them and Draft a message" width="464"> <img src="docs/screenshots/chat-info.png" alt="A group's details in the pane: Design Team, 14 members, 3 online, its description, invite link with Copy, admins, your role and notifications, the pinned message, and Ask about this group" width="464">
 
-<img src="docs/screenshots/chat-view.png" alt="A group chat open in the pane: Back, the chat's name, the Ask Claude buttons Catch up, Ask, Draft reply and Mark read, Load older, and messages from yesterday and today with senders, times, a file and your own replies" width="464">
+<img src="docs/screenshots/chat-view.png" alt="A group chat open in the pane: Back, the chat's name with Info, the Ask Claude buttons Catch up, Ask, Draft reply and Mark read, Load older, messages from yesterday and today with senders, times, a file and your own replies, then the composer replying to Alex's message with a draft, ✨ and Send" width="464">
 
 Buttons name a chat or person to Claude by @username or id, never by its title, name or messages, which other people wrote. Only **Send**, **Mark read** and **Log out** change anything in Telegram, each when you press it. In the terminal, keys work too: `o`, `h` and `s` switch tabs, `1`–`9` open a chat, `b` goes back, `c`, `k` and `d` catch up, ask or draft, `a` catches up on all, `m` opens Saved Messages, `r` refreshes.
 
@@ -109,7 +109,7 @@ Claude Code also asks for permission before tool calls, as your permission mode 
 
 ### At a glance (Claude Code)
 
-![The at-a-glance band above the prompt: "Telegram · @nayjest · 5510 unread in 38 chats" with a mentions badge "@1", then Catch up, ☰ Open, ↻ Refresh and a close button](docs/screenshots/status-band.png)
+![The at-a-glance band above the prompt: "Telegram · @samtaylor · 22 unread in 5 chats" with a mentions badge "@2", then Catch up, ☰ Open, ↻ Refresh and a close button](docs/screenshots/status-band.png)
 
 A one-line band above the prompt reads, for example, `Telegram · @you · 12 unread in 3 chats`, with a badge when someone mentioned you, then **Catch up** (asks Claude "Catch me up on my unread Telegram chats"), **☰ Open** (the dashboard) and **↻ Refresh**; **Log in** instead when you're logged out. **×** hides it; `/telegram-settings` turns it back on, or moves it to the status line under the prompt (VS Code draws no band, so choose the status line there). The choice is remembered.
 
