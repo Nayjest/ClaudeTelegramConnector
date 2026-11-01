@@ -33,7 +33,11 @@ In Claude Code, the plugin's tool calls are drawn as Telegram-style cards. Here 
 
 ## Install and log in
 
-1. Install **Unofficial Telegram Client** from the Claude plugin directory: *Customize → Plugins → Discover* in the Claude app, or `/plugin directory` in Claude Code.
+1. Install **Unofficial Telegram Client** from the Claude plugin directory: *Customize → Plugins → Discover* in the Claude app, or `/plugin directory` in Claude Code. Or install it straight from this repository in Claude Code:
+
+   ```
+   /plugin install unofficial-telegram-client --marketplace Nayjest/ClaudeTelegramConnector
+   ```
 2. Optionally adjust the settings (see below). The default access level is **full**: Claude can do everything a Telegram app can. Choose `read-only` or `read-write` if you want less.
 3. Ask Claude: "Log me in to Telegram", or run `/telegram-login`. In Claude Code (terminal, desktop Code tab, VS Code) a **Telegram login** pane opens beside the conversation with a live QR code. In other apps, such as Cowork, a login page opens in your browser instead (`http://127.0.0.1:…`).
 4. Scan the QR code with Telegram on your phone: *Settings → Devices → Link Desktop Device*. There's nothing to type. If your account has two-step verification, the same page then asks for that password.

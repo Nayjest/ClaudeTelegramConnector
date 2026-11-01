@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "unofficial-telegram-client",
+  "description": "Unofficial Telegram Client for Claude: use your personal Telegram account from Claude Code and Cowork. Not affiliated with Telegram.",
+  "owner": {
+    "name": "Vitalii Stepanenko",
+    "url": "https://github.com/Nayjest"
+  },
+  "plugins": [
+    {
+      "name": "unofficial-telegram-client",
+      "source": "./",
+      "description": "Catch up on unread chats, search and summarise conversations, draft and send messages, and organise chats, through a local MCP server that talks to the Telegram API from your computer.",
+      "category": "productivity",
+      "homepage": "https://github.com/Nayjest/ClaudeTelegramConnector#readme"
+    }
+  ]
+}
