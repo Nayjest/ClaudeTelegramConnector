@@ -3040,11 +3040,11 @@ var require_validate = __commonJS({
         jsonPointer = $data;
         data = names_1.default.rootData;
       } else {
-        const matches = RELATIVE_JSON_POINTER.exec($data);
-        if (!matches)
+        const matches2 = RELATIVE_JSON_POINTER.exec($data);
+        if (!matches2)
           throw new Error(`Invalid JSON-pointer: ${$data}`);
-        const up = +matches[1];
-        jsonPointer = matches[2];
+        const up = +matches2[1];
+        jsonPointer = matches2[2];
         if (jsonPointer === "#") {
           if (up >= dataLevel)
             throw new Error(errorMsg("property/index", up));
@@ -4009,11 +4009,11 @@ var require_schemes = __commonJS({
         urnComponent.error = "URN can not be parsed";
         return urnComponent;
       }
-      const matches = urnComponent.path.match(URN_REG);
-      if (matches && matches[0] === urnComponent.path) {
+      const matches2 = urnComponent.path.match(URN_REG);
+      if (matches2 && matches2[0] === urnComponent.path) {
         const scheme = options.scheme || urnComponent.scheme || "urn";
-        urnComponent.nid = matches[1].toLowerCase();
-        urnComponent.nss = matches[2];
+        urnComponent.nid = matches2[1].toLowerCase();
+        urnComponent.nss = matches2[2];
         const urnScheme = `${scheme}:${options.nid || urnComponent.nid}`;
         const schemeHandler = getSchemeHandler(urnScheme);
         urnComponent.path = void 0;
@@ -4345,8 +4345,8 @@ var require_fast_uri = __commonJS({
     var URI_PARSE = /^(?:([^#/:?]+):)?(?:\/\/((?:([^#/?@]*)@)?(\[[^#/?\]]+\]|[^#/:?]*)(?::(\d*))?))?([^#?]*)(?:\?([^#]*))?(?:#((?:.|[\n\r])*))?/u;
     var AUTHORITY_PREFIX = /^(?:[^#/:?]+:)?\/\/([^/?#]*)/;
     var AUTHORITY_INTRODUCER_REGION = /^(?:[^#/:?]+:)?([/\\\t\n\r]*)/;
-    function getParseError(parsed, matches) {
-      if (matches[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
+    function getParseError(parsed, matches2) {
+      if (matches2[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
         return 'URI path must start with "/" when authority is present.';
       }
       if (typeof parsed.port === "number" && (parsed.port < 0 || parsed.port > 65535)) {
@@ -4371,9 +4371,9 @@ var require_fast_uri = __commonJS({
       return host[0] === "[" && host[host.length - 1] === "]";
     }
     __name(isIPLiteral, "isIPLiteral");
-    function hasMalformedComponentPercentEncoding(matches) {
-      const host = matches[4];
-      return hasMalformedPercentEncoding(matches[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
+    function hasMalformedComponentPercentEncoding(matches2) {
+      const host = matches2[4];
+      return hasMalformedPercentEncoding(matches2[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches2[6]) || hasMalformedPercentEncoding(matches2[7]) || hasMalformedPercentEncoding(matches2[8]);
     }
     __name(hasMalformedComponentPercentEncoding, "hasMalformedComponentPercentEncoding");
     function canonicalizeHost(parsed, options, schemeHandler, isIP) {
@@ -4452,15 +4452,15 @@ var require_fast_uri = __commonJS({
           }
         }
       }
-      const matches = uri.match(URI_PARSE);
-      if (matches) {
-        parsed.scheme = matches[1];
-        parsed.userinfo = matches[3];
-        parsed.host = matches[4];
-        parsed.port = parseInt(matches[5], 10);
-        parsed.path = matches[6] || "";
-        parsed.query = matches[7];
-        parsed.fragment = matches[8];
+      const matches2 = uri.match(URI_PARSE);
+      if (matches2) {
+        parsed.scheme = matches2[1];
+        parsed.userinfo = matches2[3];
+        parsed.host = matches2[4];
+        parsed.port = parseInt(matches2[5], 10);
+        parsed.path = matches2[6] || "";
+        parsed.query = matches2[7];
+        parsed.fragment = matches2[8];
         if (parsed.scheme !== void 0) {
           if (VALID_SCHEME.test(parsed.scheme)) {
             parsed.scheme = parsed.scheme.toLowerCase();
@@ -4469,14 +4469,14 @@ var require_fast_uri = __commonJS({
             malformedScheme = true;
           }
         }
-        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches);
+        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches2);
         if (malformedPercentEncoding) {
           parsed.error = parsed.error || "URI contains malformed percent-encoding.";
         }
         if (isNaN(parsed.port)) {
-          parsed.port = matches[5];
+          parsed.port = matches2[5];
         }
-        const parseError = getParseError(parsed, matches);
+        const parseError = getParseError(parsed, matches2);
         if (parseError !== void 0) {
           parsed.error = parsed.error || parseError;
           malformedAuthorityOrPort = true;
@@ -7417,12 +7417,12 @@ var require_formats = __commonJS({
     var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
     var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     function date5(str) {
-      const matches = DATE.exec(str);
-      if (!matches)
+      const matches2 = DATE.exec(str);
+      if (!matches2)
         return false;
-      const year = +matches[1];
-      const month = +matches[2];
-      const day = +matches[3];
+      const year = +matches2[1];
+      const month = +matches2[2];
+      const day = +matches2[3];
       return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear(year) ? 29 : DAYS[month]);
     }
     __name(date5, "date");
@@ -7439,16 +7439,16 @@ var require_formats = __commonJS({
     var TIME = /^(\d\d):(\d\d):(\d\d(?:\.\d+)?)(z|([+-])(\d\d)(?::?(\d\d))?)?$/i;
     function getTime(strictTimeZone) {
       return /* @__PURE__ */ __name(function time3(str) {
-        const matches = TIME.exec(str);
-        if (!matches)
+        const matches2 = TIME.exec(str);
+        if (!matches2)
           return false;
-        const hr = +matches[1];
-        const min3 = +matches[2];
-        const sec = +matches[3];
-        const tz = matches[4];
-        const tzSign = matches[5] === "-" ? -1 : 1;
-        const tzH = +(matches[6] || 0);
-        const tzM = +(matches[7] || 0);
+        const hr = +matches2[1];
+        const min3 = +matches2[2];
+        const sec = +matches2[3];
+        const tz = matches2[4];
+        const tzSign = matches2[5] === "-" ? -1 : 1;
+        const tzH = +(matches2[6] || 0);
+        const tzM = +(matches2[7] || 0);
         if (tzH > 23 || tzM > 59 || strictTimeZone && !tz)
           return false;
         if (hr <= 23 && min3 <= 59 && sec < 60)
@@ -7671,6 +7671,2201 @@ var require_dist = __commonJS({
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.default = formatsPlugin;
+  }
+});
+
+// node_modules/jpeg-js/lib/encoder.js
+var require_encoder = __commonJS({
+  "node_modules/jpeg-js/lib/encoder.js"(exports, module) {
+    var btoa2 = btoa2 || function(buf) {
+      return Buffer.from(buf).toString("base64");
+    };
+    function JPEGEncoder(quality) {
+      var self = this;
+      var fround = Math.round;
+      var ffloor = Math.floor;
+      var YTable = new Array(64);
+      var UVTable = new Array(64);
+      var fdtbl_Y = new Array(64);
+      var fdtbl_UV = new Array(64);
+      var YDC_HT;
+      var UVDC_HT;
+      var YAC_HT;
+      var UVAC_HT;
+      var bitcode = new Array(65535);
+      var category = new Array(65535);
+      var outputfDCTQuant = new Array(64);
+      var DU = new Array(64);
+      var byteout = [];
+      var bytenew = 0;
+      var bytepos = 7;
+      var YDU = new Array(64);
+      var UDU = new Array(64);
+      var VDU = new Array(64);
+      var clt = new Array(256);
+      var RGB_YUV_TABLE = new Array(2048);
+      var currentQuality;
+      var ZigZag = [
+        0,
+        1,
+        5,
+        6,
+        14,
+        15,
+        27,
+        28,
+        2,
+        4,
+        7,
+        13,
+        16,
+        26,
+        29,
+        42,
+        3,
+        8,
+        12,
+        17,
+        25,
+        30,
+        41,
+        43,
+        9,
+        11,
+        18,
+        24,
+        31,
+        40,
+        44,
+        53,
+        10,
+        19,
+        23,
+        32,
+        39,
+        45,
+        52,
+        54,
+        20,
+        22,
+        33,
+        38,
+        46,
+        51,
+        55,
+        60,
+        21,
+        34,
+        37,
+        47,
+        50,
+        56,
+        59,
+        61,
+        35,
+        36,
+        48,
+        49,
+        57,
+        58,
+        62,
+        63
+      ];
+      var std_dc_luminance_nrcodes = [0, 0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0];
+      var std_dc_luminance_values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      var std_ac_luminance_nrcodes = [0, 0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 125];
+      var std_ac_luminance_values = [
+        1,
+        2,
+        3,
+        0,
+        4,
+        17,
+        5,
+        18,
+        33,
+        49,
+        65,
+        6,
+        19,
+        81,
+        97,
+        7,
+        34,
+        113,
+        20,
+        50,
+        129,
+        145,
+        161,
+        8,
+        35,
+        66,
+        177,
+        193,
+        21,
+        82,
+        209,
+        240,
+        36,
+        51,
+        98,
+        114,
+        130,
+        9,
+        10,
+        22,
+        23,
+        24,
+        25,
+        26,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250
+      ];
+      var std_dc_chrominance_nrcodes = [0, 0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0];
+      var std_dc_chrominance_values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      var std_ac_chrominance_nrcodes = [0, 0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 119];
+      var std_ac_chrominance_values = [
+        0,
+        1,
+        2,
+        3,
+        17,
+        4,
+        5,
+        33,
+        49,
+        6,
+        18,
+        65,
+        81,
+        7,
+        97,
+        113,
+        19,
+        34,
+        50,
+        129,
+        8,
+        20,
+        66,
+        145,
+        161,
+        177,
+        193,
+        9,
+        35,
+        51,
+        82,
+        240,
+        21,
+        98,
+        114,
+        209,
+        10,
+        22,
+        36,
+        52,
+        225,
+        37,
+        241,
+        23,
+        24,
+        25,
+        26,
+        38,
+        39,
+        40,
+        41,
+        42,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250
+      ];
+      function initQuantTables(sf) {
+        var YQT = [
+          16,
+          11,
+          10,
+          16,
+          24,
+          40,
+          51,
+          61,
+          12,
+          12,
+          14,
+          19,
+          26,
+          58,
+          60,
+          55,
+          14,
+          13,
+          16,
+          24,
+          40,
+          57,
+          69,
+          56,
+          14,
+          17,
+          22,
+          29,
+          51,
+          87,
+          80,
+          62,
+          18,
+          22,
+          37,
+          56,
+          68,
+          109,
+          103,
+          77,
+          24,
+          35,
+          55,
+          64,
+          81,
+          104,
+          113,
+          92,
+          49,
+          64,
+          78,
+          87,
+          103,
+          121,
+          120,
+          101,
+          72,
+          92,
+          95,
+          98,
+          112,
+          100,
+          103,
+          99
+        ];
+        for (var i = 0; i < 64; i++) {
+          var t = ffloor((YQT[i] * sf + 50) / 100);
+          if (t < 1) {
+            t = 1;
+          } else if (t > 255) {
+            t = 255;
+          }
+          YTable[ZigZag[i]] = t;
+        }
+        var UVQT = [
+          17,
+          18,
+          24,
+          47,
+          99,
+          99,
+          99,
+          99,
+          18,
+          21,
+          26,
+          66,
+          99,
+          99,
+          99,
+          99,
+          24,
+          26,
+          56,
+          99,
+          99,
+          99,
+          99,
+          99,
+          47,
+          66,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99,
+          99
+        ];
+        for (var j = 0; j < 64; j++) {
+          var u = ffloor((UVQT[j] * sf + 50) / 100);
+          if (u < 1) {
+            u = 1;
+          } else if (u > 255) {
+            u = 255;
+          }
+          UVTable[ZigZag[j]] = u;
+        }
+        var aasf = [
+          1,
+          1.387039845,
+          1.306562965,
+          1.175875602,
+          1,
+          0.785694958,
+          0.5411961,
+          0.275899379
+        ];
+        var k = 0;
+        for (var row = 0; row < 8; row++) {
+          for (var col = 0; col < 8; col++) {
+            fdtbl_Y[k] = 1 / (YTable[ZigZag[k]] * aasf[row] * aasf[col] * 8);
+            fdtbl_UV[k] = 1 / (UVTable[ZigZag[k]] * aasf[row] * aasf[col] * 8);
+            k++;
+          }
+        }
+      }
+      __name(initQuantTables, "initQuantTables");
+      function computeHuffmanTbl(nrcodes, std_table) {
+        var codevalue = 0;
+        var pos_in_table = 0;
+        var HT = new Array();
+        for (var k = 1; k <= 16; k++) {
+          for (var j = 1; j <= nrcodes[k]; j++) {
+            HT[std_table[pos_in_table]] = [];
+            HT[std_table[pos_in_table]][0] = codevalue;
+            HT[std_table[pos_in_table]][1] = k;
+            pos_in_table++;
+            codevalue++;
+          }
+          codevalue *= 2;
+        }
+        return HT;
+      }
+      __name(computeHuffmanTbl, "computeHuffmanTbl");
+      function initHuffmanTbl() {
+        YDC_HT = computeHuffmanTbl(std_dc_luminance_nrcodes, std_dc_luminance_values);
+        UVDC_HT = computeHuffmanTbl(std_dc_chrominance_nrcodes, std_dc_chrominance_values);
+        YAC_HT = computeHuffmanTbl(std_ac_luminance_nrcodes, std_ac_luminance_values);
+        UVAC_HT = computeHuffmanTbl(std_ac_chrominance_nrcodes, std_ac_chrominance_values);
+      }
+      __name(initHuffmanTbl, "initHuffmanTbl");
+      function initCategoryNumber() {
+        var nrlower = 1;
+        var nrupper = 2;
+        for (var cat = 1; cat <= 15; cat++) {
+          for (var nr = nrlower; nr < nrupper; nr++) {
+            category[32767 + nr] = cat;
+            bitcode[32767 + nr] = [];
+            bitcode[32767 + nr][1] = cat;
+            bitcode[32767 + nr][0] = nr;
+          }
+          for (var nrneg = -(nrupper - 1); nrneg <= -nrlower; nrneg++) {
+            category[32767 + nrneg] = cat;
+            bitcode[32767 + nrneg] = [];
+            bitcode[32767 + nrneg][1] = cat;
+            bitcode[32767 + nrneg][0] = nrupper - 1 + nrneg;
+          }
+          nrlower <<= 1;
+          nrupper <<= 1;
+        }
+      }
+      __name(initCategoryNumber, "initCategoryNumber");
+      function initRGBYUVTable() {
+        for (var i = 0; i < 256; i++) {
+          RGB_YUV_TABLE[i] = 19595 * i;
+          RGB_YUV_TABLE[i + 256 >> 0] = 38470 * i;
+          RGB_YUV_TABLE[i + 512 >> 0] = 7471 * i + 32768;
+          RGB_YUV_TABLE[i + 768 >> 0] = -11059 * i;
+          RGB_YUV_TABLE[i + 1024 >> 0] = -21709 * i;
+          RGB_YUV_TABLE[i + 1280 >> 0] = 32768 * i + 8421375;
+          RGB_YUV_TABLE[i + 1536 >> 0] = -27439 * i;
+          RGB_YUV_TABLE[i + 1792 >> 0] = -5329 * i;
+        }
+      }
+      __name(initRGBYUVTable, "initRGBYUVTable");
+      function writeBits(bs) {
+        var value = bs[0];
+        var posval = bs[1] - 1;
+        while (posval >= 0) {
+          if (value & 1 << posval) {
+            bytenew |= 1 << bytepos;
+          }
+          posval--;
+          bytepos--;
+          if (bytepos < 0) {
+            if (bytenew == 255) {
+              writeByte(255);
+              writeByte(0);
+            } else {
+              writeByte(bytenew);
+            }
+            bytepos = 7;
+            bytenew = 0;
+          }
+        }
+      }
+      __name(writeBits, "writeBits");
+      function writeByte(value) {
+        byteout.push(value);
+      }
+      __name(writeByte, "writeByte");
+      function writeWord(value) {
+        writeByte(value >> 8 & 255);
+        writeByte(value & 255);
+      }
+      __name(writeWord, "writeWord");
+      function fDCTQuant(data, fdtbl) {
+        var d0, d1, d2, d3, d4, d5, d6, d7;
+        var dataOff = 0;
+        var i;
+        var I8 = 8;
+        var I64 = 64;
+        for (i = 0; i < I8; ++i) {
+          d0 = data[dataOff];
+          d1 = data[dataOff + 1];
+          d2 = data[dataOff + 2];
+          d3 = data[dataOff + 3];
+          d4 = data[dataOff + 4];
+          d5 = data[dataOff + 5];
+          d6 = data[dataOff + 6];
+          d7 = data[dataOff + 7];
+          var tmp0 = d0 + d7;
+          var tmp7 = d0 - d7;
+          var tmp1 = d1 + d6;
+          var tmp6 = d1 - d6;
+          var tmp2 = d2 + d5;
+          var tmp5 = d2 - d5;
+          var tmp3 = d3 + d4;
+          var tmp4 = d3 - d4;
+          var tmp10 = tmp0 + tmp3;
+          var tmp13 = tmp0 - tmp3;
+          var tmp11 = tmp1 + tmp2;
+          var tmp12 = tmp1 - tmp2;
+          data[dataOff] = tmp10 + tmp11;
+          data[dataOff + 4] = tmp10 - tmp11;
+          var z1 = (tmp12 + tmp13) * 0.707106781;
+          data[dataOff + 2] = tmp13 + z1;
+          data[dataOff + 6] = tmp13 - z1;
+          tmp10 = tmp4 + tmp5;
+          tmp11 = tmp5 + tmp6;
+          tmp12 = tmp6 + tmp7;
+          var z5 = (tmp10 - tmp12) * 0.382683433;
+          var z2 = 0.5411961 * tmp10 + z5;
+          var z4 = 1.306562965 * tmp12 + z5;
+          var z3 = tmp11 * 0.707106781;
+          var z11 = tmp7 + z3;
+          var z13 = tmp7 - z3;
+          data[dataOff + 5] = z13 + z2;
+          data[dataOff + 3] = z13 - z2;
+          data[dataOff + 1] = z11 + z4;
+          data[dataOff + 7] = z11 - z4;
+          dataOff += 8;
+        }
+        dataOff = 0;
+        for (i = 0; i < I8; ++i) {
+          d0 = data[dataOff];
+          d1 = data[dataOff + 8];
+          d2 = data[dataOff + 16];
+          d3 = data[dataOff + 24];
+          d4 = data[dataOff + 32];
+          d5 = data[dataOff + 40];
+          d6 = data[dataOff + 48];
+          d7 = data[dataOff + 56];
+          var tmp0p2 = d0 + d7;
+          var tmp7p2 = d0 - d7;
+          var tmp1p2 = d1 + d6;
+          var tmp6p2 = d1 - d6;
+          var tmp2p2 = d2 + d5;
+          var tmp5p2 = d2 - d5;
+          var tmp3p2 = d3 + d4;
+          var tmp4p2 = d3 - d4;
+          var tmp10p2 = tmp0p2 + tmp3p2;
+          var tmp13p2 = tmp0p2 - tmp3p2;
+          var tmp11p2 = tmp1p2 + tmp2p2;
+          var tmp12p2 = tmp1p2 - tmp2p2;
+          data[dataOff] = tmp10p2 + tmp11p2;
+          data[dataOff + 32] = tmp10p2 - tmp11p2;
+          var z1p2 = (tmp12p2 + tmp13p2) * 0.707106781;
+          data[dataOff + 16] = tmp13p2 + z1p2;
+          data[dataOff + 48] = tmp13p2 - z1p2;
+          tmp10p2 = tmp4p2 + tmp5p2;
+          tmp11p2 = tmp5p2 + tmp6p2;
+          tmp12p2 = tmp6p2 + tmp7p2;
+          var z5p2 = (tmp10p2 - tmp12p2) * 0.382683433;
+          var z2p2 = 0.5411961 * tmp10p2 + z5p2;
+          var z4p2 = 1.306562965 * tmp12p2 + z5p2;
+          var z3p2 = tmp11p2 * 0.707106781;
+          var z11p2 = tmp7p2 + z3p2;
+          var z13p2 = tmp7p2 - z3p2;
+          data[dataOff + 40] = z13p2 + z2p2;
+          data[dataOff + 24] = z13p2 - z2p2;
+          data[dataOff + 8] = z11p2 + z4p2;
+          data[dataOff + 56] = z11p2 - z4p2;
+          dataOff++;
+        }
+        var fDCTQuant2;
+        for (i = 0; i < I64; ++i) {
+          fDCTQuant2 = data[i] * fdtbl[i];
+          outputfDCTQuant[i] = fDCTQuant2 > 0 ? fDCTQuant2 + 0.5 | 0 : fDCTQuant2 - 0.5 | 0;
+        }
+        return outputfDCTQuant;
+      }
+      __name(fDCTQuant, "fDCTQuant");
+      function writeAPP0() {
+        writeWord(65504);
+        writeWord(16);
+        writeByte(74);
+        writeByte(70);
+        writeByte(73);
+        writeByte(70);
+        writeByte(0);
+        writeByte(1);
+        writeByte(1);
+        writeByte(0);
+        writeWord(1);
+        writeWord(1);
+        writeByte(0);
+        writeByte(0);
+      }
+      __name(writeAPP0, "writeAPP0");
+      function writeAPP1(exifBuffer) {
+        if (!exifBuffer) return;
+        writeWord(65505);
+        if (exifBuffer[0] === 69 && exifBuffer[1] === 120 && exifBuffer[2] === 105 && exifBuffer[3] === 102) {
+          writeWord(exifBuffer.length + 2);
+        } else {
+          writeWord(exifBuffer.length + 5 + 2);
+          writeByte(69);
+          writeByte(120);
+          writeByte(105);
+          writeByte(102);
+          writeByte(0);
+        }
+        for (var i = 0; i < exifBuffer.length; i++) {
+          writeByte(exifBuffer[i]);
+        }
+      }
+      __name(writeAPP1, "writeAPP1");
+      function writeSOF0(width, height) {
+        writeWord(65472);
+        writeWord(17);
+        writeByte(8);
+        writeWord(height);
+        writeWord(width);
+        writeByte(3);
+        writeByte(1);
+        writeByte(17);
+        writeByte(0);
+        writeByte(2);
+        writeByte(17);
+        writeByte(1);
+        writeByte(3);
+        writeByte(17);
+        writeByte(1);
+      }
+      __name(writeSOF0, "writeSOF0");
+      function writeDQT() {
+        writeWord(65499);
+        writeWord(132);
+        writeByte(0);
+        for (var i = 0; i < 64; i++) {
+          writeByte(YTable[i]);
+        }
+        writeByte(1);
+        for (var j = 0; j < 64; j++) {
+          writeByte(UVTable[j]);
+        }
+      }
+      __name(writeDQT, "writeDQT");
+      function writeDHT() {
+        writeWord(65476);
+        writeWord(418);
+        writeByte(0);
+        for (var i = 0; i < 16; i++) {
+          writeByte(std_dc_luminance_nrcodes[i + 1]);
+        }
+        for (var j = 0; j <= 11; j++) {
+          writeByte(std_dc_luminance_values[j]);
+        }
+        writeByte(16);
+        for (var k = 0; k < 16; k++) {
+          writeByte(std_ac_luminance_nrcodes[k + 1]);
+        }
+        for (var l = 0; l <= 161; l++) {
+          writeByte(std_ac_luminance_values[l]);
+        }
+        writeByte(1);
+        for (var m3 = 0; m3 < 16; m3++) {
+          writeByte(std_dc_chrominance_nrcodes[m3 + 1]);
+        }
+        for (var n = 0; n <= 11; n++) {
+          writeByte(std_dc_chrominance_values[n]);
+        }
+        writeByte(17);
+        for (var o = 0; o < 16; o++) {
+          writeByte(std_ac_chrominance_nrcodes[o + 1]);
+        }
+        for (var p = 0; p <= 161; p++) {
+          writeByte(std_ac_chrominance_values[p]);
+        }
+      }
+      __name(writeDHT, "writeDHT");
+      function writeCOM(comments) {
+        if (typeof comments === "undefined" || comments.constructor !== Array) return;
+        comments.forEach((e) => {
+          if (typeof e !== "string") return;
+          writeWord(65534);
+          var l = e.length;
+          writeWord(l + 2);
+          var i;
+          for (i = 0; i < l; i++)
+            writeByte(e.charCodeAt(i));
+        });
+      }
+      __name(writeCOM, "writeCOM");
+      function writeSOS() {
+        writeWord(65498);
+        writeWord(12);
+        writeByte(3);
+        writeByte(1);
+        writeByte(0);
+        writeByte(2);
+        writeByte(17);
+        writeByte(3);
+        writeByte(17);
+        writeByte(0);
+        writeByte(63);
+        writeByte(0);
+      }
+      __name(writeSOS, "writeSOS");
+      function processDU(CDU, fdtbl, DC, HTDC, HTAC) {
+        var EOB = HTAC[0];
+        var M16zeroes = HTAC[240];
+        var pos;
+        var I16 = 16;
+        var I63 = 63;
+        var I64 = 64;
+        var DU_DCT = fDCTQuant(CDU, fdtbl);
+        for (var j = 0; j < I64; ++j) {
+          DU[ZigZag[j]] = DU_DCT[j];
+        }
+        var Diff = DU[0] - DC;
+        DC = DU[0];
+        if (Diff == 0) {
+          writeBits(HTDC[0]);
+        } else {
+          pos = 32767 + Diff;
+          writeBits(HTDC[category[pos]]);
+          writeBits(bitcode[pos]);
+        }
+        var end0pos = 63;
+        for (; end0pos > 0 && DU[end0pos] == 0; end0pos--) {
+        }
+        ;
+        if (end0pos == 0) {
+          writeBits(EOB);
+          return DC;
+        }
+        var i = 1;
+        var lng;
+        while (i <= end0pos) {
+          var startpos = i;
+          for (; DU[i] == 0 && i <= end0pos; ++i) {
+          }
+          var nrzeroes = i - startpos;
+          if (nrzeroes >= I16) {
+            lng = nrzeroes >> 4;
+            for (var nrmarker = 1; nrmarker <= lng; ++nrmarker)
+              writeBits(M16zeroes);
+            nrzeroes = nrzeroes & 15;
+          }
+          pos = 32767 + DU[i];
+          writeBits(HTAC[(nrzeroes << 4) + category[pos]]);
+          writeBits(bitcode[pos]);
+          i++;
+        }
+        if (end0pos != I63) {
+          writeBits(EOB);
+        }
+        return DC;
+      }
+      __name(processDU, "processDU");
+      function initCharLookupTable() {
+        var sfcc = String.fromCharCode;
+        for (var i = 0; i < 256; i++) {
+          clt[i] = sfcc(i);
+        }
+      }
+      __name(initCharLookupTable, "initCharLookupTable");
+      this.encode = function(image, quality2) {
+        var time_start = (/* @__PURE__ */ new Date()).getTime();
+        if (quality2) setQuality(quality2);
+        byteout = new Array();
+        bytenew = 0;
+        bytepos = 7;
+        writeWord(65496);
+        writeAPP0();
+        writeCOM(image.comments);
+        writeAPP1(image.exifBuffer);
+        writeDQT();
+        writeSOF0(image.width, image.height);
+        writeDHT();
+        writeSOS();
+        var DCY = 0;
+        var DCU = 0;
+        var DCV = 0;
+        bytenew = 0;
+        bytepos = 7;
+        this.encode.displayName = "_encode_";
+        var imageData = image.data;
+        var width = image.width;
+        var height = image.height;
+        var quadWidth = width * 4;
+        var tripleWidth = width * 3;
+        var x, y = 0;
+        var r, g, b;
+        var start2, p, col, row, pos;
+        while (y < height) {
+          x = 0;
+          while (x < quadWidth) {
+            start2 = quadWidth * y + x;
+            p = start2;
+            col = -1;
+            row = 0;
+            for (pos = 0; pos < 64; pos++) {
+              row = pos >> 3;
+              col = (pos & 7) * 4;
+              p = start2 + row * quadWidth + col;
+              if (y + row >= height) {
+                p -= quadWidth * (y + 1 + row - height);
+              }
+              if (x + col >= quadWidth) {
+                p -= x + col - quadWidth + 4;
+              }
+              r = imageData[p++];
+              g = imageData[p++];
+              b = imageData[p++];
+              YDU[pos] = (RGB_YUV_TABLE[r] + RGB_YUV_TABLE[g + 256 >> 0] + RGB_YUV_TABLE[b + 512 >> 0] >> 16) - 128;
+              UDU[pos] = (RGB_YUV_TABLE[r + 768 >> 0] + RGB_YUV_TABLE[g + 1024 >> 0] + RGB_YUV_TABLE[b + 1280 >> 0] >> 16) - 128;
+              VDU[pos] = (RGB_YUV_TABLE[r + 1280 >> 0] + RGB_YUV_TABLE[g + 1536 >> 0] + RGB_YUV_TABLE[b + 1792 >> 0] >> 16) - 128;
+            }
+            DCY = processDU(YDU, fdtbl_Y, DCY, YDC_HT, YAC_HT);
+            DCU = processDU(UDU, fdtbl_UV, DCU, UVDC_HT, UVAC_HT);
+            DCV = processDU(VDU, fdtbl_UV, DCV, UVDC_HT, UVAC_HT);
+            x += 32;
+          }
+          y += 8;
+        }
+        if (bytepos >= 0) {
+          var fillbits = [];
+          fillbits[1] = bytepos + 1;
+          fillbits[0] = (1 << bytepos + 1) - 1;
+          writeBits(fillbits);
+        }
+        writeWord(65497);
+        if (typeof module === "undefined") return new Uint8Array(byteout);
+        return Buffer.from(byteout);
+        var jpegDataUri = "data:image/jpeg;base64," + btoa2(byteout.join(""));
+        byteout = [];
+        var duration3 = (/* @__PURE__ */ new Date()).getTime() - time_start;
+        return jpegDataUri;
+      };
+      function setQuality(quality2) {
+        if (quality2 <= 0) {
+          quality2 = 1;
+        }
+        if (quality2 > 100) {
+          quality2 = 100;
+        }
+        if (currentQuality == quality2) return;
+        var sf = 0;
+        if (quality2 < 50) {
+          sf = Math.floor(5e3 / quality2);
+        } else {
+          sf = Math.floor(200 - quality2 * 2);
+        }
+        initQuantTables(sf);
+        currentQuality = quality2;
+      }
+      __name(setQuality, "setQuality");
+      function init() {
+        var time_start = (/* @__PURE__ */ new Date()).getTime();
+        if (!quality) quality = 50;
+        initCharLookupTable();
+        initHuffmanTbl();
+        initCategoryNumber();
+        initRGBYUVTable();
+        setQuality(quality);
+        var duration3 = (/* @__PURE__ */ new Date()).getTime() - time_start;
+      }
+      __name(init, "init");
+      init();
+    }
+    __name(JPEGEncoder, "JPEGEncoder");
+    if (typeof module !== "undefined") {
+      module.exports = encode5;
+    } else if (typeof window !== "undefined") {
+      window["jpeg-js"] = window["jpeg-js"] || {};
+      window["jpeg-js"].encode = encode5;
+    }
+    function encode5(imgData, qu) {
+      if (typeof qu === "undefined") qu = 50;
+      var encoder2 = new JPEGEncoder(qu);
+      var data = encoder2.encode(imgData, qu);
+      return {
+        data,
+        width: imgData.width,
+        height: imgData.height
+      };
+    }
+    __name(encode5, "encode");
+  }
+});
+
+// node_modules/jpeg-js/lib/decoder.js
+var require_decoder = __commonJS({
+  "node_modules/jpeg-js/lib/decoder.js"(exports, module) {
+    var JpegImage = (/* @__PURE__ */ __name((function jpegImage() {
+      "use strict";
+      var dctZigZag = new Int32Array([
+        0,
+        1,
+        8,
+        16,
+        9,
+        2,
+        3,
+        10,
+        17,
+        24,
+        32,
+        25,
+        18,
+        11,
+        4,
+        5,
+        12,
+        19,
+        26,
+        33,
+        40,
+        48,
+        41,
+        34,
+        27,
+        20,
+        13,
+        6,
+        7,
+        14,
+        21,
+        28,
+        35,
+        42,
+        49,
+        56,
+        57,
+        50,
+        43,
+        36,
+        29,
+        22,
+        15,
+        23,
+        30,
+        37,
+        44,
+        51,
+        58,
+        59,
+        52,
+        45,
+        38,
+        31,
+        39,
+        46,
+        53,
+        60,
+        61,
+        54,
+        47,
+        55,
+        62,
+        63
+      ]);
+      var dctCos1 = 4017;
+      var dctSin1 = 799;
+      var dctCos3 = 3406;
+      var dctSin3 = 2276;
+      var dctCos6 = 1567;
+      var dctSin6 = 3784;
+      var dctSqrt2 = 5793;
+      var dctSqrt1d2 = 2896;
+      function constructor() {
+      }
+      __name(constructor, "constructor");
+      function buildHuffmanTable(codeLengths, values) {
+        var k = 0, code = [], i, j, length = 16;
+        while (length > 0 && !codeLengths[length - 1])
+          length--;
+        code.push({ children: [], index: 0 });
+        var p = code[0], q;
+        for (i = 0; i < length; i++) {
+          for (j = 0; j < codeLengths[i]; j++) {
+            p = code.pop();
+            p.children[p.index] = values[k];
+            while (p.index > 0) {
+              if (code.length === 0)
+                throw new Error("Could not recreate Huffman Table");
+              p = code.pop();
+            }
+            p.index++;
+            code.push(p);
+            while (code.length <= i) {
+              code.push(q = { children: [], index: 0 });
+              p.children[p.index] = q.children;
+              p = q;
+            }
+            k++;
+          }
+          if (i + 1 < length) {
+            code.push(q = { children: [], index: 0 });
+            p.children[p.index] = q.children;
+            p = q;
+          }
+        }
+        return code[0].children;
+      }
+      __name(buildHuffmanTable, "buildHuffmanTable");
+      function decodeScan(data, offset, frame, components, resetInterval, spectralStart, spectralEnd, successivePrev, successive, opts) {
+        var precision = frame.precision;
+        var samplesPerLine = frame.samplesPerLine;
+        var scanLines = frame.scanLines;
+        var mcusPerLine = frame.mcusPerLine;
+        var progressive = frame.progressive;
+        var maxH = frame.maxH, maxV = frame.maxV;
+        var startOffset = offset, bitsData = 0, bitsCount = 0;
+        function readBit() {
+          if (bitsCount > 0) {
+            bitsCount--;
+            return bitsData >> bitsCount & 1;
+          }
+          bitsData = data[offset++];
+          if (bitsData == 255) {
+            var nextByte = data[offset++];
+            if (nextByte) {
+              throw new Error("unexpected marker: " + (bitsData << 8 | nextByte).toString(16));
+            }
+          }
+          bitsCount = 7;
+          return bitsData >>> 7;
+        }
+        __name(readBit, "readBit");
+        function decodeHuffman(tree) {
+          var node2 = tree, bit;
+          while ((bit = readBit()) !== null) {
+            node2 = node2[bit];
+            if (typeof node2 === "number")
+              return node2;
+            if (typeof node2 !== "object")
+              throw new Error("invalid huffman sequence");
+          }
+          return null;
+        }
+        __name(decodeHuffman, "decodeHuffman");
+        function receive(length) {
+          var n2 = 0;
+          while (length > 0) {
+            var bit = readBit();
+            if (bit === null) return;
+            n2 = n2 << 1 | bit;
+            length--;
+          }
+          return n2;
+        }
+        __name(receive, "receive");
+        function receiveAndExtend(length) {
+          var n2 = receive(length);
+          if (n2 >= 1 << length - 1)
+            return n2;
+          return n2 + (-1 << length) + 1;
+        }
+        __name(receiveAndExtend, "receiveAndExtend");
+        function decodeBaseline(component2, zz) {
+          var t = decodeHuffman(component2.huffmanTableDC);
+          var diff = t === 0 ? 0 : receiveAndExtend(t);
+          zz[0] = component2.pred += diff;
+          var k2 = 1;
+          while (k2 < 64) {
+            var rs = decodeHuffman(component2.huffmanTableAC);
+            var s = rs & 15, r = rs >> 4;
+            if (s === 0) {
+              if (r < 15)
+                break;
+              k2 += 16;
+              continue;
+            }
+            k2 += r;
+            var z2 = dctZigZag[k2];
+            zz[z2] = receiveAndExtend(s);
+            k2++;
+          }
+        }
+        __name(decodeBaseline, "decodeBaseline");
+        function decodeDCFirst(component2, zz) {
+          var t = decodeHuffman(component2.huffmanTableDC);
+          var diff = t === 0 ? 0 : receiveAndExtend(t) << successive;
+          zz[0] = component2.pred += diff;
+        }
+        __name(decodeDCFirst, "decodeDCFirst");
+        function decodeDCSuccessive(component2, zz) {
+          zz[0] |= readBit() << successive;
+        }
+        __name(decodeDCSuccessive, "decodeDCSuccessive");
+        var eobrun = 0;
+        function decodeACFirst(component2, zz) {
+          if (eobrun > 0) {
+            eobrun--;
+            return;
+          }
+          var k2 = spectralStart, e = spectralEnd;
+          while (k2 <= e) {
+            var rs = decodeHuffman(component2.huffmanTableAC);
+            var s = rs & 15, r = rs >> 4;
+            if (s === 0) {
+              if (r < 15) {
+                eobrun = receive(r) + (1 << r) - 1;
+                break;
+              }
+              k2 += 16;
+              continue;
+            }
+            k2 += r;
+            var z2 = dctZigZag[k2];
+            zz[z2] = receiveAndExtend(s) * (1 << successive);
+            k2++;
+          }
+        }
+        __name(decodeACFirst, "decodeACFirst");
+        var successiveACState = 0, successiveACNextValue;
+        function decodeACSuccessive(component2, zz) {
+          var k2 = spectralStart, e = spectralEnd, r = 0;
+          while (k2 <= e) {
+            var z2 = dctZigZag[k2];
+            var direction = zz[z2] < 0 ? -1 : 1;
+            switch (successiveACState) {
+              case 0:
+                var rs = decodeHuffman(component2.huffmanTableAC);
+                var s = rs & 15, r = rs >> 4;
+                if (s === 0) {
+                  if (r < 15) {
+                    eobrun = receive(r) + (1 << r);
+                    successiveACState = 4;
+                  } else {
+                    r = 16;
+                    successiveACState = 1;
+                  }
+                } else {
+                  if (s !== 1)
+                    throw new Error("invalid ACn encoding");
+                  successiveACNextValue = receiveAndExtend(s);
+                  successiveACState = r ? 2 : 3;
+                }
+                continue;
+              case 1:
+              // skipping r zero items
+              case 2:
+                if (zz[z2])
+                  zz[z2] += (readBit() << successive) * direction;
+                else {
+                  r--;
+                  if (r === 0)
+                    successiveACState = successiveACState == 2 ? 3 : 0;
+                }
+                break;
+              case 3:
+                if (zz[z2])
+                  zz[z2] += (readBit() << successive) * direction;
+                else {
+                  zz[z2] = successiveACNextValue << successive;
+                  successiveACState = 0;
+                }
+                break;
+              case 4:
+                if (zz[z2])
+                  zz[z2] += (readBit() << successive) * direction;
+                break;
+            }
+            k2++;
+          }
+          if (successiveACState === 4) {
+            eobrun--;
+            if (eobrun === 0)
+              successiveACState = 0;
+          }
+        }
+        __name(decodeACSuccessive, "decodeACSuccessive");
+        function decodeMcu(component2, decode6, mcu2, row, col) {
+          var mcuRow = mcu2 / mcusPerLine | 0;
+          var mcuCol = mcu2 % mcusPerLine;
+          var blockRow = mcuRow * component2.v + row;
+          var blockCol = mcuCol * component2.h + col;
+          if (component2.blocks[blockRow] === void 0 && opts.tolerantDecoding)
+            return;
+          decode6(component2, component2.blocks[blockRow][blockCol]);
+        }
+        __name(decodeMcu, "decodeMcu");
+        function decodeBlock(component2, decode6, mcu2) {
+          var blockRow = mcu2 / component2.blocksPerLine | 0;
+          var blockCol = mcu2 % component2.blocksPerLine;
+          if (component2.blocks[blockRow] === void 0 && opts.tolerantDecoding)
+            return;
+          decode6(component2, component2.blocks[blockRow][blockCol]);
+        }
+        __name(decodeBlock, "decodeBlock");
+        var componentsLength = components.length;
+        var component, i, j, k, n;
+        var decodeFn;
+        if (progressive) {
+          if (spectralStart === 0)
+            decodeFn = successivePrev === 0 ? decodeDCFirst : decodeDCSuccessive;
+          else
+            decodeFn = successivePrev === 0 ? decodeACFirst : decodeACSuccessive;
+        } else {
+          decodeFn = decodeBaseline;
+        }
+        var mcu = 0, marker;
+        var mcuExpected;
+        if (componentsLength == 1) {
+          mcuExpected = components[0].blocksPerLine * components[0].blocksPerColumn;
+        } else {
+          mcuExpected = mcusPerLine * frame.mcusPerColumn;
+        }
+        if (!resetInterval) resetInterval = mcuExpected;
+        var h2, v;
+        while (mcu < mcuExpected) {
+          for (i = 0; i < componentsLength; i++)
+            components[i].pred = 0;
+          eobrun = 0;
+          if (componentsLength == 1) {
+            component = components[0];
+            for (n = 0; n < resetInterval; n++) {
+              decodeBlock(component, decodeFn, mcu);
+              mcu++;
+            }
+          } else {
+            for (n = 0; n < resetInterval; n++) {
+              for (i = 0; i < componentsLength; i++) {
+                component = components[i];
+                h2 = component.h;
+                v = component.v;
+                for (j = 0; j < v; j++) {
+                  for (k = 0; k < h2; k++) {
+                    decodeMcu(component, decodeFn, mcu, j, k);
+                  }
+                }
+              }
+              mcu++;
+              if (mcu === mcuExpected) break;
+            }
+          }
+          if (mcu === mcuExpected) {
+            do {
+              if (data[offset] === 255) {
+                if (data[offset + 1] !== 0) {
+                  break;
+                }
+              }
+              offset += 1;
+            } while (offset < data.length - 2);
+          }
+          bitsCount = 0;
+          marker = data[offset] << 8 | data[offset + 1];
+          if (marker < 65280) {
+            throw new Error("marker was not found");
+          }
+          if (marker >= 65488 && marker <= 65495) {
+            offset += 2;
+          } else
+            break;
+        }
+        return offset - startOffset;
+      }
+      __name(decodeScan, "decodeScan");
+      function buildComponentData(frame, component) {
+        var lines = [];
+        var blocksPerLine = component.blocksPerLine;
+        var blocksPerColumn = component.blocksPerColumn;
+        var samplesPerLine = blocksPerLine << 3;
+        var R = new Int32Array(64), r = new Uint8Array(64);
+        function quantizeAndInverse(zz, dataOut, dataIn) {
+          var qt = component.quantizationTable;
+          var v0, v1, v2, v3, v4, v5, v6, v7, t;
+          var p = dataIn;
+          var i2;
+          for (i2 = 0; i2 < 64; i2++)
+            p[i2] = zz[i2] * qt[i2];
+          for (i2 = 0; i2 < 8; ++i2) {
+            var row = 8 * i2;
+            if (p[1 + row] == 0 && p[2 + row] == 0 && p[3 + row] == 0 && p[4 + row] == 0 && p[5 + row] == 0 && p[6 + row] == 0 && p[7 + row] == 0) {
+              t = dctSqrt2 * p[0 + row] + 512 >> 10;
+              p[0 + row] = t;
+              p[1 + row] = t;
+              p[2 + row] = t;
+              p[3 + row] = t;
+              p[4 + row] = t;
+              p[5 + row] = t;
+              p[6 + row] = t;
+              p[7 + row] = t;
+              continue;
+            }
+            v0 = dctSqrt2 * p[0 + row] + 128 >> 8;
+            v1 = dctSqrt2 * p[4 + row] + 128 >> 8;
+            v2 = p[2 + row];
+            v3 = p[6 + row];
+            v4 = dctSqrt1d2 * (p[1 + row] - p[7 + row]) + 128 >> 8;
+            v7 = dctSqrt1d2 * (p[1 + row] + p[7 + row]) + 128 >> 8;
+            v5 = p[3 + row] << 4;
+            v6 = p[5 + row] << 4;
+            t = v0 - v1 + 1 >> 1;
+            v0 = v0 + v1 + 1 >> 1;
+            v1 = t;
+            t = v2 * dctSin6 + v3 * dctCos6 + 128 >> 8;
+            v2 = v2 * dctCos6 - v3 * dctSin6 + 128 >> 8;
+            v3 = t;
+            t = v4 - v6 + 1 >> 1;
+            v4 = v4 + v6 + 1 >> 1;
+            v6 = t;
+            t = v7 + v5 + 1 >> 1;
+            v5 = v7 - v5 + 1 >> 1;
+            v7 = t;
+            t = v0 - v3 + 1 >> 1;
+            v0 = v0 + v3 + 1 >> 1;
+            v3 = t;
+            t = v1 - v2 + 1 >> 1;
+            v1 = v1 + v2 + 1 >> 1;
+            v2 = t;
+            t = v4 * dctSin3 + v7 * dctCos3 + 2048 >> 12;
+            v4 = v4 * dctCos3 - v7 * dctSin3 + 2048 >> 12;
+            v7 = t;
+            t = v5 * dctSin1 + v6 * dctCos1 + 2048 >> 12;
+            v5 = v5 * dctCos1 - v6 * dctSin1 + 2048 >> 12;
+            v6 = t;
+            p[0 + row] = v0 + v7;
+            p[7 + row] = v0 - v7;
+            p[1 + row] = v1 + v6;
+            p[6 + row] = v1 - v6;
+            p[2 + row] = v2 + v5;
+            p[5 + row] = v2 - v5;
+            p[3 + row] = v3 + v4;
+            p[4 + row] = v3 - v4;
+          }
+          for (i2 = 0; i2 < 8; ++i2) {
+            var col = i2;
+            if (p[1 * 8 + col] == 0 && p[2 * 8 + col] == 0 && p[3 * 8 + col] == 0 && p[4 * 8 + col] == 0 && p[5 * 8 + col] == 0 && p[6 * 8 + col] == 0 && p[7 * 8 + col] == 0) {
+              t = dctSqrt2 * dataIn[i2 + 0] + 8192 >> 14;
+              p[0 * 8 + col] = t;
+              p[1 * 8 + col] = t;
+              p[2 * 8 + col] = t;
+              p[3 * 8 + col] = t;
+              p[4 * 8 + col] = t;
+              p[5 * 8 + col] = t;
+              p[6 * 8 + col] = t;
+              p[7 * 8 + col] = t;
+              continue;
+            }
+            v0 = dctSqrt2 * p[0 * 8 + col] + 2048 >> 12;
+            v1 = dctSqrt2 * p[4 * 8 + col] + 2048 >> 12;
+            v2 = p[2 * 8 + col];
+            v3 = p[6 * 8 + col];
+            v4 = dctSqrt1d2 * (p[1 * 8 + col] - p[7 * 8 + col]) + 2048 >> 12;
+            v7 = dctSqrt1d2 * (p[1 * 8 + col] + p[7 * 8 + col]) + 2048 >> 12;
+            v5 = p[3 * 8 + col];
+            v6 = p[5 * 8 + col];
+            t = v0 - v1 + 1 >> 1;
+            v0 = v0 + v1 + 1 >> 1;
+            v1 = t;
+            t = v2 * dctSin6 + v3 * dctCos6 + 2048 >> 12;
+            v2 = v2 * dctCos6 - v3 * dctSin6 + 2048 >> 12;
+            v3 = t;
+            t = v4 - v6 + 1 >> 1;
+            v4 = v4 + v6 + 1 >> 1;
+            v6 = t;
+            t = v7 + v5 + 1 >> 1;
+            v5 = v7 - v5 + 1 >> 1;
+            v7 = t;
+            t = v0 - v3 + 1 >> 1;
+            v0 = v0 + v3 + 1 >> 1;
+            v3 = t;
+            t = v1 - v2 + 1 >> 1;
+            v1 = v1 + v2 + 1 >> 1;
+            v2 = t;
+            t = v4 * dctSin3 + v7 * dctCos3 + 2048 >> 12;
+            v4 = v4 * dctCos3 - v7 * dctSin3 + 2048 >> 12;
+            v7 = t;
+            t = v5 * dctSin1 + v6 * dctCos1 + 2048 >> 12;
+            v5 = v5 * dctCos1 - v6 * dctSin1 + 2048 >> 12;
+            v6 = t;
+            p[0 * 8 + col] = v0 + v7;
+            p[7 * 8 + col] = v0 - v7;
+            p[1 * 8 + col] = v1 + v6;
+            p[6 * 8 + col] = v1 - v6;
+            p[2 * 8 + col] = v2 + v5;
+            p[5 * 8 + col] = v2 - v5;
+            p[3 * 8 + col] = v3 + v4;
+            p[4 * 8 + col] = v3 - v4;
+          }
+          for (i2 = 0; i2 < 64; ++i2) {
+            var sample2 = 128 + (p[i2] + 8 >> 4);
+            dataOut[i2] = sample2 < 0 ? 0 : sample2 > 255 ? 255 : sample2;
+          }
+        }
+        __name(quantizeAndInverse, "quantizeAndInverse");
+        requestMemoryAllocation(samplesPerLine * blocksPerColumn * 8);
+        var i, j;
+        for (var blockRow = 0; blockRow < blocksPerColumn; blockRow++) {
+          var scanLine = blockRow << 3;
+          for (i = 0; i < 8; i++)
+            lines.push(new Uint8Array(samplesPerLine));
+          for (var blockCol = 0; blockCol < blocksPerLine; blockCol++) {
+            quantizeAndInverse(component.blocks[blockRow][blockCol], r, R);
+            var offset = 0, sample = blockCol << 3;
+            for (j = 0; j < 8; j++) {
+              var line = lines[scanLine + j];
+              for (i = 0; i < 8; i++)
+                line[sample + i] = r[offset++];
+            }
+          }
+        }
+        return lines;
+      }
+      __name(buildComponentData, "buildComponentData");
+      function clampTo8bit(a) {
+        return a < 0 ? 0 : a > 255 ? 255 : a;
+      }
+      __name(clampTo8bit, "clampTo8bit");
+      constructor.prototype = {
+        load: /* @__PURE__ */ __name(function load(path) {
+          var xhr = new XMLHttpRequest();
+          xhr.open("GET", path, true);
+          xhr.responseType = "arraybuffer";
+          xhr.onload = (function() {
+            var data = new Uint8Array(xhr.response || xhr.mozResponseArrayBuffer);
+            this.parse(data);
+            if (this.onload)
+              this.onload();
+          }).bind(this);
+          xhr.send(null);
+        }, "load"),
+        parse: /* @__PURE__ */ __name(function parse7(data) {
+          var maxResolutionInPixels = this.opts.maxResolutionInMP * 1e3 * 1e3;
+          var offset = 0, length = data.length;
+          function readUint16() {
+            var value = data[offset] << 8 | data[offset + 1];
+            offset += 2;
+            return value;
+          }
+          __name(readUint16, "readUint16");
+          function readDataBlock() {
+            var length2 = readUint16();
+            var array2 = data.subarray(offset, offset + length2 - 2);
+            offset += array2.length;
+            return array2;
+          }
+          __name(readDataBlock, "readDataBlock");
+          function prepareComponents(frame2) {
+            var maxH2 = 1, maxV2 = 1;
+            var component2, componentId2;
+            for (componentId2 in frame2.components) {
+              if (frame2.components.hasOwnProperty(componentId2)) {
+                component2 = frame2.components[componentId2];
+                if (maxH2 < component2.h) maxH2 = component2.h;
+                if (maxV2 < component2.v) maxV2 = component2.v;
+              }
+            }
+            var mcusPerLine = Math.ceil(frame2.samplesPerLine / 8 / maxH2);
+            var mcusPerColumn = Math.ceil(frame2.scanLines / 8 / maxV2);
+            for (componentId2 in frame2.components) {
+              if (frame2.components.hasOwnProperty(componentId2)) {
+                component2 = frame2.components[componentId2];
+                var blocksPerLine = Math.ceil(Math.ceil(frame2.samplesPerLine / 8) * component2.h / maxH2);
+                var blocksPerColumn = Math.ceil(Math.ceil(frame2.scanLines / 8) * component2.v / maxV2);
+                var blocksPerLineForMcu = mcusPerLine * component2.h;
+                var blocksPerColumnForMcu = mcusPerColumn * component2.v;
+                var blocksToAllocate = blocksPerColumnForMcu * blocksPerLineForMcu;
+                var blocks = [];
+                requestMemoryAllocation(blocksToAllocate * 256);
+                for (var i2 = 0; i2 < blocksPerColumnForMcu; i2++) {
+                  var row = [];
+                  for (var j2 = 0; j2 < blocksPerLineForMcu; j2++)
+                    row.push(new Int32Array(64));
+                  blocks.push(row);
+                }
+                component2.blocksPerLine = blocksPerLine;
+                component2.blocksPerColumn = blocksPerColumn;
+                component2.blocks = blocks;
+              }
+            }
+            frame2.maxH = maxH2;
+            frame2.maxV = maxV2;
+            frame2.mcusPerLine = mcusPerLine;
+            frame2.mcusPerColumn = mcusPerColumn;
+          }
+          __name(prepareComponents, "prepareComponents");
+          var jfif = null;
+          var adobe = null;
+          var pixels = null;
+          var frame, resetInterval;
+          var quantizationTables = [], frames = [];
+          var huffmanTablesAC = [], huffmanTablesDC = [];
+          var fileMarker = readUint16();
+          var malformedDataOffset = -1;
+          this.comments = [];
+          if (fileMarker != 65496) {
+            throw new Error("SOI not found");
+          }
+          fileMarker = readUint16();
+          while (fileMarker != 65497) {
+            var i, j, l;
+            switch (fileMarker) {
+              case 65280:
+                break;
+              case 65504:
+              // APP0 (Application Specific)
+              case 65505:
+              // APP1
+              case 65506:
+              // APP2
+              case 65507:
+              // APP3
+              case 65508:
+              // APP4
+              case 65509:
+              // APP5
+              case 65510:
+              // APP6
+              case 65511:
+              // APP7
+              case 65512:
+              // APP8
+              case 65513:
+              // APP9
+              case 65514:
+              // APP10
+              case 65515:
+              // APP11
+              case 65516:
+              // APP12
+              case 65517:
+              // APP13
+              case 65518:
+              // APP14
+              case 65519:
+              // APP15
+              case 65534:
+                var appData = readDataBlock();
+                if (fileMarker === 65534) {
+                  var comment = String.fromCharCode.apply(null, appData);
+                  this.comments.push(comment);
+                }
+                if (fileMarker === 65504) {
+                  if (appData[0] === 74 && appData[1] === 70 && appData[2] === 73 && appData[3] === 70 && appData[4] === 0) {
+                    jfif = {
+                      version: { major: appData[5], minor: appData[6] },
+                      densityUnits: appData[7],
+                      xDensity: appData[8] << 8 | appData[9],
+                      yDensity: appData[10] << 8 | appData[11],
+                      thumbWidth: appData[12],
+                      thumbHeight: appData[13],
+                      thumbData: appData.subarray(14, 14 + 3 * appData[12] * appData[13])
+                    };
+                  }
+                }
+                if (fileMarker === 65505) {
+                  if (appData[0] === 69 && appData[1] === 120 && appData[2] === 105 && appData[3] === 102 && appData[4] === 0) {
+                    this.exifBuffer = appData.subarray(5, appData.length);
+                  }
+                }
+                if (fileMarker === 65518) {
+                  if (appData[0] === 65 && appData[1] === 100 && appData[2] === 111 && appData[3] === 98 && appData[4] === 101 && appData[5] === 0) {
+                    adobe = {
+                      version: appData[6],
+                      flags0: appData[7] << 8 | appData[8],
+                      flags1: appData[9] << 8 | appData[10],
+                      transformCode: appData[11]
+                    };
+                  }
+                }
+                break;
+              case 65499:
+                var quantizationTablesLength = readUint16();
+                var quantizationTablesEnd = quantizationTablesLength + offset - 2;
+                while (offset < quantizationTablesEnd) {
+                  var quantizationTableSpec = data[offset++];
+                  requestMemoryAllocation(64 * 4);
+                  var tableData = new Int32Array(64);
+                  if (quantizationTableSpec >> 4 === 0) {
+                    for (j = 0; j < 64; j++) {
+                      var z2 = dctZigZag[j];
+                      tableData[z2] = data[offset++];
+                    }
+                  } else if (quantizationTableSpec >> 4 === 1) {
+                    for (j = 0; j < 64; j++) {
+                      var z2 = dctZigZag[j];
+                      tableData[z2] = readUint16();
+                    }
+                  } else
+                    throw new Error("DQT: invalid table spec");
+                  quantizationTables[quantizationTableSpec & 15] = tableData;
+                }
+                break;
+              case 65472:
+              // SOF0 (Start of Frame, Baseline DCT)
+              case 65473:
+              // SOF1 (Start of Frame, Extended DCT)
+              case 65474:
+                readUint16();
+                frame = {};
+                frame.extended = fileMarker === 65473;
+                frame.progressive = fileMarker === 65474;
+                frame.precision = data[offset++];
+                frame.scanLines = readUint16();
+                frame.samplesPerLine = readUint16();
+                frame.components = {};
+                frame.componentsOrder = [];
+                var pixelsInFrame = frame.scanLines * frame.samplesPerLine;
+                if (pixelsInFrame > maxResolutionInPixels) {
+                  var exceededAmount = Math.ceil((pixelsInFrame - maxResolutionInPixels) / 1e6);
+                  throw new Error(`maxResolutionInMP limit exceeded by ${exceededAmount}MP`);
+                }
+                var componentsCount = data[offset++], componentId;
+                var maxH = 0, maxV = 0;
+                for (i = 0; i < componentsCount; i++) {
+                  componentId = data[offset];
+                  var h2 = data[offset + 1] >> 4;
+                  var v = data[offset + 1] & 15;
+                  var qId = data[offset + 2];
+                  if (h2 <= 0 || v <= 0) {
+                    throw new Error("Invalid sampling factor, expected values above 0");
+                  }
+                  frame.componentsOrder.push(componentId);
+                  frame.components[componentId] = {
+                    h: h2,
+                    v,
+                    quantizationIdx: qId
+                  };
+                  offset += 3;
+                }
+                prepareComponents(frame);
+                frames.push(frame);
+                break;
+              case 65476:
+                var huffmanLength = readUint16();
+                for (i = 2; i < huffmanLength; ) {
+                  var huffmanTableSpec = data[offset++];
+                  var codeLengths = new Uint8Array(16);
+                  var codeLengthSum = 0;
+                  for (j = 0; j < 16; j++, offset++) {
+                    codeLengthSum += codeLengths[j] = data[offset];
+                  }
+                  requestMemoryAllocation(16 + codeLengthSum);
+                  var huffmanValues = new Uint8Array(codeLengthSum);
+                  for (j = 0; j < codeLengthSum; j++, offset++)
+                    huffmanValues[j] = data[offset];
+                  i += 17 + codeLengthSum;
+                  (huffmanTableSpec >> 4 === 0 ? huffmanTablesDC : huffmanTablesAC)[huffmanTableSpec & 15] = buildHuffmanTable(codeLengths, huffmanValues);
+                }
+                break;
+              case 65501:
+                readUint16();
+                resetInterval = readUint16();
+                break;
+              case 65500:
+                readUint16();
+                readUint16();
+                break;
+              case 65498:
+                var scanLength = readUint16();
+                var selectorsCount = data[offset++];
+                var components = [], component;
+                for (i = 0; i < selectorsCount; i++) {
+                  component = frame.components[data[offset++]];
+                  var tableSpec = data[offset++];
+                  component.huffmanTableDC = huffmanTablesDC[tableSpec >> 4];
+                  component.huffmanTableAC = huffmanTablesAC[tableSpec & 15];
+                  components.push(component);
+                }
+                var spectralStart = data[offset++];
+                var spectralEnd = data[offset++];
+                var successiveApproximation = data[offset++];
+                var processed = decodeScan(
+                  data,
+                  offset,
+                  frame,
+                  components,
+                  resetInterval,
+                  spectralStart,
+                  spectralEnd,
+                  successiveApproximation >> 4,
+                  successiveApproximation & 15,
+                  this.opts
+                );
+                offset += processed;
+                break;
+              case 65535:
+                if (data[offset] !== 255) {
+                  offset--;
+                }
+                break;
+              default:
+                if (data[offset - 3] == 255 && data[offset - 2] >= 192 && data[offset - 2] <= 254) {
+                  offset -= 3;
+                  break;
+                } else if (fileMarker === 224 || fileMarker == 225) {
+                  if (malformedDataOffset !== -1) {
+                    throw new Error(`first unknown JPEG marker at offset ${malformedDataOffset.toString(16)}, second unknown JPEG marker ${fileMarker.toString(16)} at offset ${(offset - 1).toString(16)}`);
+                  }
+                  malformedDataOffset = offset - 1;
+                  const nextOffset = readUint16();
+                  if (data[offset + nextOffset - 2] === 255) {
+                    offset += nextOffset - 2;
+                    break;
+                  }
+                }
+                throw new Error("unknown JPEG marker " + fileMarker.toString(16));
+            }
+            fileMarker = readUint16();
+          }
+          if (frames.length != 1)
+            throw new Error("only single frame JPEGs supported");
+          for (var i = 0; i < frames.length; i++) {
+            var cp = frames[i].components;
+            for (var j in cp) {
+              cp[j].quantizationTable = quantizationTables[cp[j].quantizationIdx];
+              delete cp[j].quantizationIdx;
+            }
+          }
+          this.width = frame.samplesPerLine;
+          this.height = frame.scanLines;
+          this.jfif = jfif;
+          this.adobe = adobe;
+          this.components = [];
+          for (var i = 0; i < frame.componentsOrder.length; i++) {
+            var component = frame.components[frame.componentsOrder[i]];
+            this.components.push({
+              lines: buildComponentData(frame, component),
+              scaleX: component.h / frame.maxH,
+              scaleY: component.v / frame.maxV
+            });
+          }
+        }, "parse"),
+        getData: /* @__PURE__ */ __name(function getData(width, height) {
+          var scaleX = this.width / width, scaleY = this.height / height;
+          var component1, component2, component3, component4;
+          var component1Line, component2Line, component3Line, component4Line;
+          var x, y;
+          var offset = 0;
+          var Y, Cb, Cr, K, C, M, Ye, R, G, B;
+          var colorTransform;
+          var dataLength = width * height * this.components.length;
+          requestMemoryAllocation(dataLength);
+          var data = new Uint8Array(dataLength);
+          switch (this.components.length) {
+            case 1:
+              component1 = this.components[0];
+              for (y = 0; y < height; y++) {
+                component1Line = component1.lines[0 | y * component1.scaleY * scaleY];
+                for (x = 0; x < width; x++) {
+                  Y = component1Line[0 | x * component1.scaleX * scaleX];
+                  data[offset++] = Y;
+                }
+              }
+              break;
+            case 2:
+              component1 = this.components[0];
+              component2 = this.components[1];
+              for (y = 0; y < height; y++) {
+                component1Line = component1.lines[0 | y * component1.scaleY * scaleY];
+                component2Line = component2.lines[0 | y * component2.scaleY * scaleY];
+                for (x = 0; x < width; x++) {
+                  Y = component1Line[0 | x * component1.scaleX * scaleX];
+                  data[offset++] = Y;
+                  Y = component2Line[0 | x * component2.scaleX * scaleX];
+                  data[offset++] = Y;
+                }
+              }
+              break;
+            case 3:
+              colorTransform = true;
+              if (this.adobe && this.adobe.transformCode)
+                colorTransform = true;
+              else if (typeof this.opts.colorTransform !== "undefined")
+                colorTransform = !!this.opts.colorTransform;
+              component1 = this.components[0];
+              component2 = this.components[1];
+              component3 = this.components[2];
+              for (y = 0; y < height; y++) {
+                component1Line = component1.lines[0 | y * component1.scaleY * scaleY];
+                component2Line = component2.lines[0 | y * component2.scaleY * scaleY];
+                component3Line = component3.lines[0 | y * component3.scaleY * scaleY];
+                for (x = 0; x < width; x++) {
+                  if (!colorTransform) {
+                    R = component1Line[0 | x * component1.scaleX * scaleX];
+                    G = component2Line[0 | x * component2.scaleX * scaleX];
+                    B = component3Line[0 | x * component3.scaleX * scaleX];
+                  } else {
+                    Y = component1Line[0 | x * component1.scaleX * scaleX];
+                    Cb = component2Line[0 | x * component2.scaleX * scaleX];
+                    Cr = component3Line[0 | x * component3.scaleX * scaleX];
+                    R = clampTo8bit(Y + 1.402 * (Cr - 128));
+                    G = clampTo8bit(Y - 0.3441363 * (Cb - 128) - 0.71413636 * (Cr - 128));
+                    B = clampTo8bit(Y + 1.772 * (Cb - 128));
+                  }
+                  data[offset++] = R;
+                  data[offset++] = G;
+                  data[offset++] = B;
+                }
+              }
+              break;
+            case 4:
+              if (!this.adobe)
+                throw new Error("Unsupported color mode (4 components)");
+              colorTransform = false;
+              if (this.adobe && this.adobe.transformCode)
+                colorTransform = true;
+              else if (typeof this.opts.colorTransform !== "undefined")
+                colorTransform = !!this.opts.colorTransform;
+              component1 = this.components[0];
+              component2 = this.components[1];
+              component3 = this.components[2];
+              component4 = this.components[3];
+              for (y = 0; y < height; y++) {
+                component1Line = component1.lines[0 | y * component1.scaleY * scaleY];
+                component2Line = component2.lines[0 | y * component2.scaleY * scaleY];
+                component3Line = component3.lines[0 | y * component3.scaleY * scaleY];
+                component4Line = component4.lines[0 | y * component4.scaleY * scaleY];
+                for (x = 0; x < width; x++) {
+                  if (!colorTransform) {
+                    C = component1Line[0 | x * component1.scaleX * scaleX];
+                    M = component2Line[0 | x * component2.scaleX * scaleX];
+                    Ye = component3Line[0 | x * component3.scaleX * scaleX];
+                    K = component4Line[0 | x * component4.scaleX * scaleX];
+                  } else {
+                    Y = component1Line[0 | x * component1.scaleX * scaleX];
+                    Cb = component2Line[0 | x * component2.scaleX * scaleX];
+                    Cr = component3Line[0 | x * component3.scaleX * scaleX];
+                    K = component4Line[0 | x * component4.scaleX * scaleX];
+                    C = 255 - clampTo8bit(Y + 1.402 * (Cr - 128));
+                    M = 255 - clampTo8bit(Y - 0.3441363 * (Cb - 128) - 0.71413636 * (Cr - 128));
+                    Ye = 255 - clampTo8bit(Y + 1.772 * (Cb - 128));
+                  }
+                  data[offset++] = 255 - C;
+                  data[offset++] = 255 - M;
+                  data[offset++] = 255 - Ye;
+                  data[offset++] = 255 - K;
+                }
+              }
+              break;
+            default:
+              throw new Error("Unsupported color mode");
+          }
+          return data;
+        }, "getData"),
+        copyToImageData: /* @__PURE__ */ __name(function copyToImageData(imageData, formatAsRGBA) {
+          var width = imageData.width, height = imageData.height;
+          var imageDataArray = imageData.data;
+          var data = this.getData(width, height);
+          var i = 0, j = 0, x, y;
+          var Y, K, C, M, R, G, B;
+          switch (this.components.length) {
+            case 1:
+              for (y = 0; y < height; y++) {
+                for (x = 0; x < width; x++) {
+                  Y = data[i++];
+                  imageDataArray[j++] = Y;
+                  imageDataArray[j++] = Y;
+                  imageDataArray[j++] = Y;
+                  if (formatAsRGBA) {
+                    imageDataArray[j++] = 255;
+                  }
+                }
+              }
+              break;
+            case 3:
+              for (y = 0; y < height; y++) {
+                for (x = 0; x < width; x++) {
+                  R = data[i++];
+                  G = data[i++];
+                  B = data[i++];
+                  imageDataArray[j++] = R;
+                  imageDataArray[j++] = G;
+                  imageDataArray[j++] = B;
+                  if (formatAsRGBA) {
+                    imageDataArray[j++] = 255;
+                  }
+                }
+              }
+              break;
+            case 4:
+              for (y = 0; y < height; y++) {
+                for (x = 0; x < width; x++) {
+                  C = data[i++];
+                  M = data[i++];
+                  Y = data[i++];
+                  K = data[i++];
+                  R = 255 - clampTo8bit(C * (1 - K / 255) + K);
+                  G = 255 - clampTo8bit(M * (1 - K / 255) + K);
+                  B = 255 - clampTo8bit(Y * (1 - K / 255) + K);
+                  imageDataArray[j++] = R;
+                  imageDataArray[j++] = G;
+                  imageDataArray[j++] = B;
+                  if (formatAsRGBA) {
+                    imageDataArray[j++] = 255;
+                  }
+                }
+              }
+              break;
+            default:
+              throw new Error("Unsupported color mode");
+          }
+        }, "copyToImageData")
+      };
+      var totalBytesAllocated = 0;
+      var maxMemoryUsageBytes = 0;
+      function requestMemoryAllocation(increaseAmount = 0) {
+        var totalMemoryImpactBytes = totalBytesAllocated + increaseAmount;
+        if (totalMemoryImpactBytes > maxMemoryUsageBytes) {
+          var exceededAmount = Math.ceil((totalMemoryImpactBytes - maxMemoryUsageBytes) / 1024 / 1024);
+          throw new Error(`maxMemoryUsageInMB limit exceeded by at least ${exceededAmount}MB`);
+        }
+        totalBytesAllocated = totalMemoryImpactBytes;
+      }
+      __name(requestMemoryAllocation, "requestMemoryAllocation");
+      constructor.resetMaxMemoryUsage = function(maxMemoryUsageBytes_) {
+        totalBytesAllocated = 0;
+        maxMemoryUsageBytes = maxMemoryUsageBytes_;
+      };
+      constructor.getBytesAllocated = function() {
+        return totalBytesAllocated;
+      };
+      constructor.requestMemoryAllocation = requestMemoryAllocation;
+      return constructor;
+    }), "jpegImage"))();
+    if (typeof module !== "undefined") {
+      module.exports = decode5;
+    } else if (typeof window !== "undefined") {
+      window["jpeg-js"] = window["jpeg-js"] || {};
+      window["jpeg-js"].decode = decode5;
+    }
+    function decode5(jpegData, userOpts = {}) {
+      var defaultOpts = {
+        // "undefined" means "Choose whether to transform colors based on the image’s color model."
+        colorTransform: void 0,
+        useTArray: false,
+        formatAsRGBA: true,
+        tolerantDecoding: true,
+        maxResolutionInMP: 100,
+        // Don't decode more than 100 megapixels
+        maxMemoryUsageInMB: 512
+        // Don't decode if memory footprint is more than 512MB
+      };
+      var opts = { ...defaultOpts, ...userOpts };
+      var arr = new Uint8Array(jpegData);
+      var decoder2 = new JpegImage();
+      decoder2.opts = opts;
+      JpegImage.resetMaxMemoryUsage(opts.maxMemoryUsageInMB * 1024 * 1024);
+      decoder2.parse(arr);
+      var channels = opts.formatAsRGBA ? 4 : 3;
+      var bytesNeeded = decoder2.width * decoder2.height * channels;
+      try {
+        JpegImage.requestMemoryAllocation(bytesNeeded);
+        var image = {
+          width: decoder2.width,
+          height: decoder2.height,
+          exifBuffer: decoder2.exifBuffer,
+          data: opts.useTArray ? new Uint8Array(bytesNeeded) : Buffer.alloc(bytesNeeded)
+        };
+        if (decoder2.comments.length > 0) {
+          image["comments"] = decoder2.comments;
+        }
+      } catch (err) {
+        if (err instanceof RangeError) {
+          throw new Error("Could not allocate enough memory for the image. Required: " + bytesNeeded);
+        }
+        if (err instanceof ReferenceError) {
+          if (err.message === "Buffer is not defined") {
+            throw new Error("Buffer is not globally defined in this environment. Consider setting useTArray to true");
+          }
+        }
+        throw err;
+      }
+      decoder2.copyToImageData(image, opts.formatAsRGBA);
+      return image;
+    }
+    __name(decode5, "decode");
+  }
+});
+
+// node_modules/jpeg-js/index.js
+var require_jpeg_js = __commonJS({
+  "node_modules/jpeg-js/index.js"(exports, module) {
+    var encode5 = require_encoder();
+    var decode5 = require_decoder();
+    module.exports = {
+      encode: encode5,
+      decode: decode5
+    };
   }
 });
 
@@ -15391,16 +17586,16 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
   };
 });
 function handleExclusiveUnionResults(results, final, inst, ctx) {
-  const matches = [];
+  const matches2 = [];
   for (let i = 0; i < results.length; i++) {
     if (results[i].issues.length === 0)
-      matches.push(i);
+      matches2.push(i);
   }
-  if (matches.length === 1) {
-    final.value = results[matches[0]].value;
+  if (matches2.length === 1) {
+    final.value = results[matches2[0]].value;
     return final;
   }
-  if (matches.length === 0) {
+  if (matches2.length === 0) {
     final.issues.push({
       code: "invalid_union",
       input: final.value,
@@ -15414,7 +17609,7 @@ function handleExclusiveUnionResults(results, final, inst, ctx) {
       inst,
       errors: [],
       inclusive: false,
-      matches
+      matches: matches2
     });
   }
   return final;
@@ -31781,20 +33976,20 @@ function checkArrayGuards(arraySchema, guards) {
     if (guards.containsSchema) {
       const minContains = guards.minContains ?? 1;
       const ceiling = guards.maxContains !== void 0 ? guards.maxContains + 1 : Number.POSITIVE_INFINITY;
-      let matches = 0;
+      let matches2 = 0;
       for (const item of items) {
-        if (guards.containsSchema.safeParse(item).success && ++matches >= ceiling)
+        if (guards.containsSchema.safeParse(item).success && ++matches2 >= ceiling)
           break;
       }
-      if (matches < minContains) {
+      if (matches2 < minContains) {
         payload.issues.push({
           code: "custom",
-          message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches}`,
+          message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches2}`,
           input: items,
           continue: true
         });
       }
-      if (guards.maxContains !== void 0 && matches > guards.maxContains) {
+      if (guards.maxContains !== void 0 && matches2 > guards.maxContains) {
         payload.issues.push({
           code: "custom",
           message: `Array must contain at most ${guards.maxContains} matching ${plural(guards.maxContains)}`,
@@ -45514,8 +47709,8 @@ var PeersService = class extends BaseService {
     if ((!dto || dto.isMin) && allowRefs) {
       const ref = await this._refs.getForPeer(id);
       if (!ref) return null;
-      const [chatId, msgId2] = ref;
-      const chat = await this.getById(chatId, false);
+      const [chatId2, msgId2] = ref;
+      const chat = await this.getById(chatId2, false);
       if (!chat) return null;
       if (id > 0) {
         return {
@@ -45579,9 +47774,9 @@ var RefMessagesService = class extends BaseService {
     this._cache = new LruMap(options.cacheSize ?? 1e3);
   }
   _cache;
-  async store(peerId2, chatId, msgId2) {
-    await this._refs.store(peerId2, chatId, msgId2);
-    this._cache.set(peerId2, [chatId, msgId2]);
+  async store(peerId2, chatId2, msgId2) {
+    await this._refs.store(peerId2, chatId2, msgId2);
+    this._cache.set(peerId2, [chatId2, msgId2]);
   }
   async getForPeer(peerId2) {
     const cached2 = this._cache.get(peerId2);
@@ -45590,8 +47785,8 @@ var RefMessagesService = class extends BaseService {
     if (ref) this._cache.set(peerId2, ref);
     return ref;
   }
-  async delete(chatId, msgIds2) {
-    await this._refs.delete(chatId, msgIds2);
+  async delete(chatId2, msgIds2) {
+    await this._refs.delete(chatId2, msgIds2);
     this._cache.clear();
   }
   async deleteByPeer(peerId2) {
@@ -49324,21 +51519,21 @@ async function _normalizeInputRichMessage(client, peer, input2, params) {
           throw new MtArgumentError(`sendRichMessage: expected photo ${photo2.id} to be used in a photo block, but got ${block._}`);
       }
     } else {
-      const document2 = media.id;
-      assertTypeIs(document2, "inputDocument");
-      documents.push(document2);
+      const document3 = media.id;
+      assertTypeIs(document3, "inputDocument");
+      documents.push(document3);
       switch (block._) {
         case "pageBlockVideo":
-          block.videoId = document2.id;
+          block.videoId = document3.id;
           break;
         case "pageBlockAudio":
-          block.audioId = document2.id;
+          block.audioId = document3.id;
           break;
         case "pageBlockDocument":
-          block.documentId = document2.id;
+          block.documentId = document3.id;
           break;
         default:
-          throw new MtArgumentError(`sendRichMessage: expected document ${document2.id} to be used in a document block, but got ${block._}`);
+          throw new MtArgumentError(`sendRichMessage: expected document ${document3.id} to be used in a document block, but got ${block._}`);
       }
     }
   }
@@ -54710,9 +56905,9 @@ var MessageReactions = class {
   static {
     __name(this, "MessageReactions");
   }
-  constructor(messageId, chatId, raw, _peers) {
+  constructor(messageId, chatId2, raw, _peers) {
     this.messageId = messageId;
-    this.chatId = chatId;
+    this.chatId = chatId2;
     this.raw = raw;
     this._peers = _peers;
   }
@@ -55867,9 +58062,9 @@ function assertIsUpdatesGroup(upd) {
 __name(assertIsUpdatesGroup, "assertIsUpdatesGroup");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/read-history.js
-async function readHistory(client, chatId, params) {
+async function readHistory(client, chatId2, params) {
   const { maxId = 0, clearMentions, shouldDispatch } = params ?? {};
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   if (clearMentions) {
     const res = await client.call({
       _: "messages.readMentions",
@@ -55940,8 +58135,8 @@ async function _getDiscussionMessage(client, peer, message2) {
 }
 __name(_getDiscussionMessage, "_getDiscussionMessage");
 async function getDiscussionMessage(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
-  const inputPeer = await resolvePeer(client, chatId);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
+  const inputPeer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.getDiscussionMessage",
     peer: inputPeer,
@@ -55957,8 +58152,8 @@ async function getDiscussionMessage(client, params) {
 __name(getDiscussionMessage, "getDiscussionMessage");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-messages.js
-async function getMessages(client, chatId, messageIds, fromReply = false) {
-  const peer = await resolvePeer(client, chatId);
+async function getMessages(client, chatId2, messageIds, fromReply = false) {
+  const peer = await resolvePeer(client, chatId2);
   if (!Array.isArray(messageIds)) messageIds = [messageIds];
   const type2 = fromReply ? "inputMessageReplyTo" : "inputMessageID";
   const ids = messageIds.map((it) => ({
@@ -56047,13 +58242,13 @@ function _mapTypingStatus(status, progress = 0) {
   }
 }
 __name(_mapTypingStatus, "_mapTypingStatus");
-async function sendTyping(client, chatId, status = "typing", params) {
+async function sendTyping(client, chatId2, status = "typing", params) {
   if (typeof status === "string") {
     status = _mapTypingStatus(status, params?.progress ?? 0);
   }
   const r = await client.call({
     _: "messages.setTyping",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     action: status,
     topMsgId: params?.threadId
   }, {
@@ -56124,8 +58319,8 @@ function _normalizeQuickReplyShortcut(shortcut) {
   };
 }
 __name(_normalizeQuickReplyShortcut, "_normalizeQuickReplyShortcut");
-async function _processCommonSendParameters(client, chatId, params) {
-  let peer = await resolvePeer(client, chatId);
+async function _processCommonSendParameters(client, chatId2, params) {
+  let peer = await resolvePeer(client, chatId2);
   await client.timers.cancel(_getTypingTimerId(peer, params.businessConnectionId));
   let replyTo = normalizeMessageId(params.replyTo);
   const replyToPeer = typeof params.replyTo === "number" ? void 0 : params.replyTo?.chat.inputPeer;
@@ -56188,11 +58383,11 @@ async function _processCommonSendParameters(client, chatId, params) {
 __name(_processCommonSendParameters, "_processCommonSendParameters");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/send-media-group.js
-async function sendMediaGroup(client, chatId, medias, params) {
+async function sendMediaGroup(client, chatId2, medias, params) {
   if (!params) params = {};
   const { peer, replyTo, scheduleDate: scheduleDate2, chainId, quickReplyShortcut } = await _processCommonSendParameters(
     client,
-    chatId,
+    chatId2,
     params
   );
   const multiMedia = [];
@@ -56317,7 +58512,7 @@ function _findMessageInUpdate(client, res, isEdit = false, noDispatch = true, al
 __name(_findMessageInUpdate, "_findMessageInUpdate");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/send-media.js
-async function sendMedia(client, chatId, media, params) {
+async function sendMedia(client, chatId2, media, params) {
   if (!params) params = {};
   if (typeof media === "string") {
     media = {
@@ -56327,7 +58522,7 @@ async function sendMedia(client, chatId, media, params) {
   }
   const { peer, replyTo, scheduleDate: scheduleDate2, chainId, quickReplyShortcut } = await _processCommonSendParameters(
     client,
-    chatId,
+    chatId2,
     params
   );
   const inputMedia = await _normalizeInputMedia(client, media, {
@@ -56456,13 +58651,13 @@ function _inputReplyToToHeader(replyTo, peer) {
   }
 }
 __name(_inputReplyToToHeader, "_inputReplyToToHeader");
-async function sendText(client, chatId, text, params) {
+async function sendText(client, chatId2, text, params) {
   if (!params) params = {};
   const [message2, entities] = await _normalizeInputText(client, text);
   const replyMarkup = _convertToTl(params.replyMarkup);
   const { peer, replyTo, scheduleDate: scheduleDate2, chainId, quickReplyShortcut } = await _processCommonSendParameters(
     client,
-    chatId,
+    chatId2,
     params
   );
   const randomId = params.randomId ?? randomLong();
@@ -56592,19 +58787,19 @@ var Conversation = class _Conversation {
   static handleUpdate(client, update) {
     const state = _Conversation._getState(client);
     if (!state?.hasConversations) return false;
-    let chatId;
+    let chatId2;
     switch (update.name) {
       case "new_message":
       case "edit_message":
-        chatId = getMarkedPeerId(update.data.raw.peerId);
+        chatId2 = getMarkedPeerId(update.data.raw.peerId);
         break;
       case "history_read":
-        chatId = update.data.chatId;
+        chatId2 = update.data.chatId;
         break;
       default:
         return false;
     }
-    const conv = state.pendingConversations.get(chatId);
+    const conv = state.pendingConversations.get(chatId2);
     if (!conv) return false;
     for (const c of conv) {
       switch (update.name) {
@@ -56957,9 +59152,9 @@ var Conversation = class _Conversation {
       let it;
       let msg;
       while ((it = this._queuedNewMessage.peekFront()) && (msg = this._pendingNewMessages.peekFront())) {
-        let matches = false;
+        let matches2 = false;
         try {
-          matches = !it.check || await it.check(msg);
+          matches2 = !it.check || await it.check(msg);
         } catch (e) {
           this.client.onError.emit(unknownToError(e));
         }
@@ -56967,7 +59162,7 @@ var Conversation = class _Conversation {
         if (this._queuedNewMessage.peekFront() !== it) continue;
         this._pendingNewMessages.popFront();
         this._lastMessage = this._lastReceivedMessage = msg.id;
-        if (matches) {
+        if (matches2) {
           if (it.timeout) timers_exports.clearTimeout(it.timeout);
           it.promise.resolve(msg);
           this._queuedNewMessage.popFront();
@@ -56994,7 +59189,7 @@ __export(factories_exports, {
   auto: () => auto,
   contact: () => contact,
   dice: () => dice,
-  document: () => document,
+  document: () => document2,
   game: () => game,
   geo: () => geo,
   geoLive: () => geoLive,
@@ -57026,13 +59221,13 @@ function audio(file2, params = {}) {
   return ret;
 }
 __name(audio, "audio");
-function document(file2, params = {}) {
+function document2(file2, params = {}) {
   const ret = params;
   ret.type = "document";
   ret.file = file2;
   return ret;
 }
-__name(document, "document");
+__name(document2, "document");
 function photo(file2, params = {}) {
   const ret = params;
   ret.type = "photo";
@@ -57303,19 +59498,19 @@ var MessageEffect = class {
   /** Sticker representing a static icon for this effect (if any) */
   get staticIcon() {
     if (!this.raw.staticIconId) return null;
-    const document2 = this.documentsMap.get(this.raw.staticIconId);
-    if (!document2) return null;
-    const parsed = parseSticker(document2);
+    const document3 = this.documentsMap.get(this.raw.staticIconId);
+    if (!document3) return null;
+    const parsed = parseSticker(document3);
     if (!parsed) return null;
     return parsed;
   }
   /** Animated icon representing the effect  */
   get icon() {
-    const document2 = this.documentsMap.get(this.raw.effectStickerId);
-    if (!document2) {
+    const document3 = this.documentsMap.get(this.raw.effectStickerId);
+    if (!document3) {
       throw new MtcuteError(`Effect document ${this.raw.effectStickerId} not found`);
     }
-    const parsed = parseSticker(document2);
+    const parsed = parseSticker(document3);
     if (!parsed) {
       throw new MtcuteError("Effect document is not a sticker");
     }
@@ -57324,9 +59519,9 @@ var MessageEffect = class {
   /** The animation itself */
   get animation() {
     if (!this.raw.effectAnimationId) return null;
-    const document2 = this.documentsMap.get(this.raw.effectAnimationId);
-    if (!document2) return null;
-    const parsed = parseSticker(document2);
+    const document3 = this.documentsMap.get(this.raw.effectAnimationId);
+    if (!document3) return null;
+    const parsed = parseSticker(document3);
     if (!parsed) return null;
     return parsed;
   }
@@ -95878,8 +98073,8 @@ var SqliteRefMessagesRepository = class {
     });
   }
   _store;
-  store(peerId2, chatId, msgId2) {
-    this._store.run(peerId2, chatId, msgId2);
+  store(peerId2, chatId2, msgId2) {
+    this._store.run(peerId2, chatId2, msgId2);
   }
   _getByPeer;
   getByPeer(peerId2) {
@@ -95889,9 +98084,9 @@ var SqliteRefMessagesRepository = class {
     return [res_.chat_id, res_.msg_id];
   }
   _del;
-  delete(chatId, msgIds2) {
+  delete(chatId2, msgIds2) {
     for (const msgId2 of msgIds2) {
-      this._driver._writeLater(this._del, [chatId, msgId2]);
+      this._driver._writeLater(this._del, [chatId2, msgId2]);
     }
   }
   _delByPeer;
@@ -97690,7 +99885,7 @@ __name(getBotMenuButton, "getBotMenuButton");
 
 // node_modules/@mtcute/core/highlevel/methods/bots/get-callback-answer.js
 async function getCallbackAnswer(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const { data, game: game2, timeout = 1e4, fireAndForget } = params;
   let password;
   if (params?.password) {
@@ -97700,7 +99895,7 @@ async function getCallbackAnswer(client, params) {
   const promise2 = client.call(
     {
       _: "messages.getBotCallbackAnswer",
-      peer: await resolvePeer(client, chatId),
+      peer: await resolvePeer(client, chatId2),
       msgId: message2,
       data: typeof data === "string" ? utf8_exports.encoder.encode(data) : data,
       password,
@@ -97723,8 +99918,8 @@ __name(getCallbackAnswer, "getCallbackAnswer");
 // node_modules/@mtcute/core/highlevel/methods/bots/get-game-high-scores.js
 async function getGameHighScores(client, params) {
   const { userId } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
-  const chat = await resolvePeer(client, chatId);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
+  const chat = await resolvePeer(client, chatId2);
   let user;
   if (userId) {
     user = await resolveUser(client, userId);
@@ -98051,9 +100246,9 @@ __name(setBotMenuButton, "setBotMenuButton");
 // node_modules/@mtcute/core/highlevel/methods/bots/set-game-score.js
 async function setGameScore(client, params) {
   const { userId, score, noEdit, force, shouldDispatch } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const user = await resolveUser(client, userId);
-  const chat = await resolvePeer(client, chatId);
+  const chat = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.setGameScore",
     peer: chat,
@@ -98151,9 +100346,9 @@ async function toggleEmojiStatusPermission(client, params) {
 __name(toggleEmojiStatusPermission, "toggleEmojiStatusPermission");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/add-chat-members.js
-async function addChatMembers(client, chatId, users, params) {
+async function addChatMembers(client, chatId2, users, params) {
   const { forwardCount = 100 } = params;
-  const chat = await resolvePeer(client, chatId);
+  const chat = await resolvePeer(client, chatId2);
   if (!Array.isArray(users)) users = [users];
   if (isInputPeerChat(chat)) {
     const missing = [];
@@ -98178,7 +100373,7 @@ async function addChatMembers(client, chatId, users, params) {
     client.handleClientUpdate(updates);
     return missingInvitees;
   }
-  throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+  throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
 }
 __name(addChatMembers, "addChatMembers");
 
@@ -98200,8 +100395,8 @@ __name(archiveChats, "archiveChats");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/ban-chat-member.js
 async function banChatMember(client, params) {
-  const { chatId, participantId, shouldDispatch } = params;
-  const chat = await resolvePeer(client, chatId);
+  const { chatId: chatId2, participantId, shouldDispatch } = params;
+  const chat = await resolvePeer(client, chatId2);
   const peer = await resolvePeer(client, participantId);
   let res;
   if (isInputPeerChannel(chat)) {
@@ -98222,7 +100417,7 @@ async function banChatMember(client, params) {
       userId: toInputUser(peer)
     });
   } else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
   return _findMessageInUpdate(client, res, false, !shouldDispatch, true);
 }
@@ -98281,18 +100476,18 @@ async function createSupergroup(client, params) {
 __name(createSupergroup, "createSupergroup");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/delete-channel.js
-async function deleteChannel(client, chatId) {
+async function deleteChannel(client, chatId2) {
   const res = await client.call({
     _: "channels.deleteChannel",
-    channel: await resolveChannel(client, chatId)
+    channel: await resolveChannel(client, chatId2)
   });
   client.handleClientUpdate(res);
 }
 __name(deleteChannel, "deleteChannel");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/delete-chat-photo.js
-async function deleteChatPhoto(client, chatId) {
-  const chat = await resolvePeer(client, chatId);
+async function deleteChatPhoto(client, chatId2) {
+  const chat = await resolvePeer(client, chatId2);
   let res;
   if (isInputPeerChat(chat)) {
     res = await client.call({
@@ -98307,16 +100502,16 @@ async function deleteChatPhoto(client, chatId) {
       photo: { _: "inputChatPhotoEmpty" }
     });
   } else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
   client.handleClientUpdate(res);
 }
 __name(deleteChatPhoto, "deleteChatPhoto");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/delete-group.js
-async function deleteGroup(client, chatId) {
-  const chat = await resolvePeer(client, chatId);
-  if (!isInputPeerChat(chat)) throw new MtInvalidPeerTypeError(chatId, "chat");
+async function deleteGroup(client, chatId2) {
+  const chat = await resolvePeer(client, chatId2);
+  if (!isInputPeerChat(chat)) throw new MtInvalidPeerTypeError(chatId2, "chat");
   const res = await client.call({
     _: "messages.deleteChatUser",
     revokeHistory: true,
@@ -98353,8 +100548,8 @@ __name(deleteHistory, "deleteHistory");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/delete-user-history.js
 async function deleteUserHistory(client, params) {
-  const { chatId, participantId, shouldDispatch } = params;
-  const channel = await resolveChannel(client, chatId);
+  const { chatId: chatId2, participantId, shouldDispatch } = params;
+  const channel = await resolveChannel(client, chatId2);
   const peer = await resolvePeer(client, participantId);
   const res = await client.call({
     _: "channels.deleteParticipantHistory",
@@ -98369,8 +100564,8 @@ __name(deleteUserHistory, "deleteUserHistory");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/edit-admin-rights.js
 async function editAdminRights(client, params) {
-  const { chatId, userId, rights, rank = "" } = params;
-  const chat = await resolveChannel(client, chatId);
+  const { chatId: chatId2, userId, rights, rank = "" } = params;
+  const chat = await resolveChannel(client, chatId2);
   const user = await resolveUser(client, userId);
   const res = await client.call({
     _: "channels.editAdmin",
@@ -98388,10 +100583,10 @@ __name(editAdminRights, "editAdminRights");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/edit-chat-member-rank.js
 async function editChatMemberRank(client, params) {
-  const { chatId, participantId, rank } = params;
+  const { chatId: chatId2, participantId, rank } = params;
   const res = await client.call({
     _: "messages.editChatParticipantRank",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     participant: await resolvePeer(client, participantId),
     rank: rank ?? ""
   });
@@ -98526,9 +100721,9 @@ function normalizeChatEventFilters(input2) {
 __name(normalizeChatEventFilters, "normalizeChatEventFilters");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/get-chat-event-log.js
-async function getChatEventLog(client, chatId, params) {
+async function getChatEventLog(client, chatId2, params) {
   const { maxId = long_default.ZERO, minId = long_default.ZERO, query = "", limit = 100, users, filters } = params ?? {};
-  const channel = await resolveChannel(client, chatId);
+  const channel = await resolveChannel(client, chatId2);
   const admins = users ? await resolvePeerMany(client, users, toInputUser) : void 0;
   const { serverFilter, localFilter } = normalizeChatEventFilters(filters);
   const res = await client.call({
@@ -98558,9 +100753,9 @@ __name(getChatEventLog, "getChatEventLog");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/get-chat-member.js
 async function getChatMember(client, params) {
-  const { chatId, userId } = params;
+  const { chatId: chatId2, userId } = params;
   const user = await resolvePeer(client, userId);
-  const chat = await resolvePeer(client, chatId);
+  const chat = await resolvePeer(client, chatId2);
   if (isInputPeerChat(chat)) {
     if (!isInputPeerUser(user)) {
       throw new MtInvalidPeerTypeError(userId, "user");
@@ -98594,15 +100789,15 @@ async function getChatMember(client, params) {
       throw e;
     }
   } else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
 }
 __name(getChatMember, "getChatMember");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/get-chat-members.js
-async function getChatMembers(client, chatId, params) {
+async function getChatMembers(client, chatId2, params) {
   const { query = "", offset = 0, limit = 200, type: type2 = "recent" } = params ?? {};
-  const chat = await resolvePeer(client, chatId);
+  const chat = await resolvePeer(client, chatId2);
   if (isInputPeerChat(chat)) {
     const res = await client.call({
       _: "messages.getFullChat",
@@ -98660,7 +100855,7 @@ async function getChatMembers(client, chatId, params) {
     const ret = res.participants.map((i) => new ChatMember$2(i, peers));
     return makeArrayWithTotal(ret, res.count);
   }
-  throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+  throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
 }
 __name(getChatMembers, "getChatMembers");
 
@@ -98680,9 +100875,9 @@ async function getChatPreview(client, inviteLink) {
 __name(getChatPreview, "getChatPreview");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/get-chat.js
-async function getChat(client, chatId) {
-  if (typeof chatId === "string") {
-    const m3 = chatId.match(INVITE_LINK_REGEX);
+async function getChat(client, chatId2) {
+  if (typeof chatId2 === "string") {
+    const m3 = chatId2.match(INVITE_LINK_REGEX);
     if (m3) {
       const res2 = await client.call({
         _: "messages.checkChatInvite",
@@ -98694,16 +100889,16 @@ async function getChat(client, chatId) {
       return new Chat$2(res2.chat);
     }
   }
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   let res;
   if (isInputPeerChannel(peer)) {
     res = await _getChannelsBatched(client, toInputChannel(peer));
   } else if (isInputPeerChat(peer)) {
     res = await _getChatsBatched(client, peer.chatId);
   } else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
-  if (!res) throw new MtPeerNotFoundError(`Chat ${JSON.stringify(chatId)} was not found`);
+  if (!res) throw new MtPeerNotFoundError(`Chat ${JSON.stringify(chatId2)} was not found`);
   return new Chat$2(res);
 }
 __name(getChat, "getChat");
@@ -98726,10 +100921,10 @@ async function getChats(client, chatIds) {
 __name(getChats, "getChats");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/get-creator-after-leave.js
-async function getCreatorAfterLeave(client, chatId) {
-  const peer = await resolvePeer(client, chatId);
+async function getCreatorAfterLeave(client, chatId2) {
+  const peer = await resolvePeer(client, chatId2);
   if (isInputPeerUser(peer)) {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
   const res = await client.call({
     _: "messages.getFutureChatCreatorAfterLeave",
@@ -98741,9 +100936,9 @@ async function getCreatorAfterLeave(client, chatId) {
 __name(getCreatorAfterLeave, "getCreatorAfterLeave");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/get-full-chat.js
-async function getFullChat(client, chatId) {
-  if (typeof chatId === "string") {
-    const m3 = chatId.match(INVITE_LINK_REGEX);
+async function getFullChat(client, chatId2) {
+  if (typeof chatId2 === "string") {
+    const m3 = chatId2.match(INVITE_LINK_REGEX);
     if (m3) {
       const res2 = await client.call({
         _: "messages.checkChatInvite",
@@ -98752,10 +100947,10 @@ async function getFullChat(client, chatId) {
       if (res2._ === "chatInvite") {
         throw new MtArgumentError(`You haven't joined ${JSON.stringify(res2.title)}`);
       }
-      chatId = res2.chat.id;
+      chatId2 = res2.chat.id;
     }
   }
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   let res;
   if (isInputPeerChannel(peer)) {
     res = await client.call({
@@ -98768,7 +100963,7 @@ async function getFullChat(client, chatId) {
       chatId: peer.chatId
     });
   } else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
   return new FullChat$2(res);
 }
@@ -98787,10 +100982,10 @@ __name(getFullUser, "getFullUser");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/get-message-author.js
 async function getMessageAuthor(client, message2) {
-  const { chatId, message: msgId2 } = normalizeInputMessageId(message2);
+  const { chatId: chatId2, message: msgId2 } = normalizeInputMessageId(message2);
   const res = await client.call({
     _: "channels.getMessageAuthor",
-    channel: await resolveChannel(client, chatId),
+    channel: await resolveChannel(client, chatId2),
     id: msgId2
   });
   return new User$2(res);
@@ -98841,9 +101036,9 @@ async function getSimilarChannels(client, channel) {
 __name(getSimilarChannels, "getSimilarChannels");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/iter-chat-event-log.js
-async function* iterChatEventLog(client, chatId, params) {
+async function* iterChatEventLog(client, chatId2, params) {
   if (!params) params = {};
-  const channel = await resolveChannel(client, chatId);
+  const channel = await resolveChannel(client, chatId2);
   const { minId = long_default.ZERO, query = "", limit = Infinity, chunkSize = 100, users, filters } = params;
   const admins = users ? await resolvePeerMany(client, users, toInputUser) : void 0;
   const { serverFilter, localFilter } = normalizeChatEventFilters(filters);
@@ -98876,14 +101071,14 @@ async function* iterChatEventLog(client, chatId, params) {
 __name(iterChatEventLog, "iterChatEventLog");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/iter-chat-members.js
-async function* iterChatMembers(client, chatId, params) {
+async function* iterChatMembers(client, chatId2, params) {
   if (!params) params = {};
   let current = 0;
   let total = params.limit || Infinity;
   const limit = Math.min(params.chunkSize ?? 200, total);
   let offset = params.offset ?? 0;
   const yielded = /* @__PURE__ */ new Set();
-  const chat = await resolvePeer(client, chatId);
+  const chat = await resolvePeer(client, chatId2);
   for (; ; ) {
     const members2 = await getChatMembers(client, chat, {
       offset,
@@ -98909,11 +101104,11 @@ async function* iterChatMembers(client, chatId, params) {
 __name(iterChatMembers, "iterChatMembers");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/join-chat.js
-async function joinChat(client, chatId) {
+async function joinChat(client, chatId2) {
   let res;
   try {
-    if (typeof chatId === "string") {
-      const m3 = chatId.match(INVITE_LINK_REGEX);
+    if (typeof chatId2 === "string") {
+      const m3 = chatId2.match(INVITE_LINK_REGEX);
       if (m3) {
         res = await client.call({
           _: "messages.importChatInvite",
@@ -98924,7 +101119,7 @@ async function joinChat(client, chatId) {
     if (!res) {
       res = await client.call({
         _: "channels.joinChannel",
-        channel: await resolveChannel(client, chatId)
+        channel: await resolveChannel(client, chatId2)
       });
     }
   } catch (e) {
@@ -98953,8 +101148,8 @@ __name(joinChat, "joinChat");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/unban-chat-member.js
 async function unbanChatMember(client, params) {
-  const { chatId, participantId } = params;
-  const chat = await resolvePeer(client, chatId);
+  const { chatId: chatId2, participantId } = params;
+  const chat = await resolvePeer(client, chatId2);
   const peer = await resolvePeer(client, participantId);
   if (isInputPeerChannel(chat)) {
     const res = await client.call({
@@ -98969,15 +101164,15 @@ async function unbanChatMember(client, params) {
     client.handleClientUpdate(res);
   } else if (isInputPeerChat(chat)) ;
   else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
 }
 __name(unbanChatMember, "unbanChatMember");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/kick-chat-member.js
 async function kickChatMember(client, params) {
-  const { chatId, userId } = params;
-  const chat = await resolvePeer(client, chatId);
+  const { chatId: chatId2, userId } = params;
+  const chat = await resolvePeer(client, chatId2);
   const user = await resolvePeer(client, userId);
   const msg = await banChatMember(client, { chatId: chat, participantId: user });
   if (isInputPeerChannel(chat)) {
@@ -98989,8 +101184,8 @@ async function kickChatMember(client, params) {
 __name(kickChatMember, "kickChatMember");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/leave-chat.js
-async function leaveChat(client, chatId, params) {
-  const chat = await resolvePeer(client, chatId);
+async function leaveChat(client, chatId2, params) {
+  const chat = await resolvePeer(client, chatId2);
   if (isInputPeerChannel(chat)) {
     const res = await client.call({
       _: "channels.leaveChannel",
@@ -99008,14 +101203,14 @@ async function leaveChat(client, chatId, params) {
       await deleteHistory(client, chat);
     }
   } else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
 }
 __name(leaveChat, "leaveChat");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/mark-chat-unread.js
-async function markChatUnread(client, chatId, params) {
-  const peer = await resolvePeer(client, chatId);
+async function markChatUnread(client, chatId2, params) {
+  const peer = await resolvePeer(client, chatId2);
   const topicPeer = params?.topicPeer ? await resolvePeer(client, params.topicPeer) : void 0;
   const r = await client.call({
     _: "messages.markDialogUnread",
@@ -99084,10 +101279,10 @@ __name(reorderUsernames, "reorderUsernames");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/restrict-chat-member.js
 async function restrictChatMember(client, params) {
-  const { chatId, userId, restrictions, until = 0 } = params;
-  const chat = await resolvePeer(client, chatId);
+  const { chatId: chatId2, userId, restrictions, until = 0 } = params;
+  const chat = await resolvePeer(client, chatId2);
   if (!isInputPeerChannel(chat)) {
-    throw new MtInvalidPeerTypeError(chatId, "channel");
+    throw new MtInvalidPeerTypeError(chatId2, "channel");
   }
   const user = await resolvePeer(client, userId);
   const res = await client.call({
@@ -99105,8 +101300,8 @@ async function restrictChatMember(client, params) {
 __name(restrictChatMember, "restrictChatMember");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/save-draft.js
-async function saveDraft(client, chatId, draft) {
-  const peer = await resolvePeer(client, chatId);
+async function saveDraft(client, chatId2, draft) {
+  const peer = await resolvePeer(client, chatId2);
   if (draft) {
     await client.call({
       _: "messages.saveDraft",
@@ -99159,8 +101354,8 @@ async function setChatColor(client, params) {
 __name(setChatColor, "setChatColor");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/set-chat-default-permissions.js
-async function setChatDefaultPermissions(client, chatId, restrictions) {
-  const peer = await resolvePeer(client, chatId);
+async function setChatDefaultPermissions(client, chatId2, restrictions) {
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.editChatDefaultBannedRights",
     peer,
@@ -99177,8 +101372,8 @@ async function setChatDefaultPermissions(client, chatId, restrictions) {
 __name(setChatDefaultPermissions, "setChatDefaultPermissions");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/set-chat-description.js
-async function setChatDescription(client, chatId, description) {
-  const chat = await resolvePeer(client, chatId);
+async function setChatDescription(client, chatId2, description) {
+  const chat = await resolvePeer(client, chatId2);
   const r = await client.call({
     _: "messages.editChatAbout",
     peer: chat,
@@ -99190,10 +101385,10 @@ __name(setChatDescription, "setChatDescription");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/set-chat-photo.js
 async function setChatPhoto(client, params) {
-  const { chatId, type: type2, media, previewSec } = params;
-  const chat = await resolvePeer(client, chatId);
+  const { chatId: chatId2, type: type2, media, previewSec } = params;
+  const chat = await resolvePeer(client, chatId2);
   if (!(isInputPeerChannel(chat) || isInputPeerChat(chat))) {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
   let photo2;
   let inputFile;
@@ -99258,8 +101453,8 @@ async function setChatPhoto(client, params) {
 __name(setChatPhoto, "setChatPhoto");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/set-chat-title.js
-async function setChatTitle(client, chatId, title) {
-  const chat = await resolvePeer(client, chatId);
+async function setChatTitle(client, chatId2, title) {
+  const chat = await resolvePeer(client, chatId2);
   let res;
   if (isInputPeerChat(chat)) {
     res = await client.call({
@@ -99274,27 +101469,27 @@ async function setChatTitle(client, chatId, title) {
       title
     });
   } else {
-    throw new MtInvalidPeerTypeError(chatId, "chat or channel");
+    throw new MtInvalidPeerTypeError(chatId2, "chat or channel");
   }
   client.handleClientUpdate(res);
 }
 __name(setChatTitle, "setChatTitle");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/set-chat-ttl.js
-async function setChatTtl(client, chatId, period) {
+async function setChatTtl(client, chatId2, period) {
   await client.call({
     _: "messages.setHistoryTTL",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     period
   });
 }
 __name(setChatTtl, "setChatTtl");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/set-chat-username.js
-async function setChatUsername(client, chatId, username) {
+async function setChatUsername(client, chatId2, username) {
   const r = await client.call({
     _: "channels.updateUsername",
-    channel: await resolveChannel(client, chatId),
+    channel: await resolveChannel(client, chatId2),
     username: username || ""
   });
   assertTrue("channels.updateUsername", r);
@@ -99302,10 +101497,10 @@ async function setChatUsername(client, chatId, username) {
 __name(setChatUsername, "setChatUsername");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/set-slow-mode.js
-async function setSlowMode(client, chatId, seconds = 0) {
+async function setSlowMode(client, chatId2, seconds = 0) {
   const res = await client.call({
     _: "channels.toggleSlowMode",
-    channel: await resolveChannel(client, chatId),
+    channel: await resolveChannel(client, chatId2),
     seconds
   });
   client.handleClientUpdate(res);
@@ -99313,10 +101508,10 @@ async function setSlowMode(client, chatId, seconds = 0) {
 __name(setSlowMode, "setSlowMode");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/toggle-content-protection.js
-async function toggleContentProtection(client, chatId, enabled = false, params) {
+async function toggleContentProtection(client, chatId2, enabled = false, params) {
   const res = await client.call({
     _: "messages.toggleNoForwards",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     enabled,
     requestMsgId: params?.requestMsgId
   });
@@ -99358,10 +101553,10 @@ async function toggleFragmentUsername(client, params) {
 __name(toggleFragmentUsername, "toggleFragmentUsername");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/toggle-join-requests.js
-async function toggleJoinRequests(client, chatId, enabled = false, params) {
+async function toggleJoinRequests(client, chatId2, enabled = false, params) {
   const res = await client.call({
     _: "channels.toggleJoinRequest",
-    channel: await resolveChannel(client, chatId),
+    channel: await resolveChannel(client, chatId2),
     enabled,
     guardBot: params?.guardBot ? await resolveUser(client, params.guardBot) : void 0,
     applyToInvites: params?.applyToInviteLinks
@@ -99371,10 +101566,10 @@ async function toggleJoinRequests(client, chatId, enabled = false, params) {
 __name(toggleJoinRequests, "toggleJoinRequests");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/toggle-join-to-send.js
-async function toggleJoinToSend(client, chatId, enabled = false) {
+async function toggleJoinToSend(client, chatId2, enabled = false) {
   const res = await client.call({
     _: "channels.toggleJoinToSend",
-    channel: await resolveChannel(client, chatId),
+    channel: await resolveChannel(client, chatId2),
     enabled
   });
   client.handleClientUpdate(res);
@@ -99383,8 +101578,8 @@ __name(toggleJoinToSend, "toggleJoinToSend");
 
 // node_modules/@mtcute/core/highlevel/methods/chats/transfer-chat-ownership.js
 async function transferChatOwnership(client, params) {
-  const { chatId, userId } = params;
-  const peer = await resolvePeer(client, chatId);
+  const { chatId: chatId2, userId } = params;
+  const peer = await resolvePeer(client, chatId2);
   const user = await resolveUser(client, userId);
   const password = await client.computeSrpParams(
     await client.call({ _: "account.getPassword" }),
@@ -99444,13 +101639,13 @@ __name(unbanCommunityParticipant, "unbanCommunityParticipant");
 
 // node_modules/@mtcute/core/highlevel/methods/communities/create-community.js
 async function createCommunity(client, params) {
-  const { title, chatId, about, hidden, shouldDispatch } = params;
+  const { title, chatId: chatId2, about, hidden, shouldDispatch } = params;
   const res = await client.call({
     _: "communities.create",
     title,
     about,
     hidden,
-    peer: await resolvePeer(client, chatId)
+    peer: await resolvePeer(client, chatId2)
   });
   assertIsUpdatesGroup(res);
   client.handleClientUpdate(res, !shouldDispatch);
@@ -100052,10 +102247,10 @@ async function setFoldersOrder(client, order) {
 __name(setFoldersOrder, "setFoldersOrder");
 
 // node_modules/@mtcute/core/highlevel/methods/ephemeral/delete-all-welcome-messages.js
-async function deleteAllWelcomeMessages(client, chatId) {
+async function deleteAllWelcomeMessages(client, chatId2) {
   const r = await client.call({
     _: "ephemeral.deleteAllWelcomeMessages",
-    peer: await resolvePeer(client, chatId)
+    peer: await resolvePeer(client, chatId2)
   });
   assertTrue("ephemeral.deleteAllWelcomeMessages", r);
 }
@@ -100063,10 +102258,10 @@ __name(deleteAllWelcomeMessages, "deleteAllWelcomeMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/ephemeral/delete-ephemeral-message.js
 async function deleteEphemeralMessage(client, params) {
-  const { chatId, receiverId, messageId } = params;
+  const { chatId: chatId2, receiverId, messageId } = params;
   const r = await client.call({
     _: "ephemeral.deleteMessage",
-    peer: chatId !== null ? await resolvePeer(client, chatId) : void 0,
+    peer: chatId2 !== null ? await resolvePeer(client, chatId2) : void 0,
     receiverId: await resolveUser(client, receiverId),
     id: messageId
   });
@@ -100075,10 +102270,10 @@ async function deleteEphemeralMessage(client, params) {
 __name(deleteEphemeralMessage, "deleteEphemeralMessage");
 
 // node_modules/@mtcute/core/highlevel/methods/ephemeral/delete-welcome-message.js
-async function deleteWelcomeMessage(client, chatId, messageId) {
+async function deleteWelcomeMessage(client, chatId2, messageId) {
   const r = await client.call({
     _: "ephemeral.deleteWelcomeMessage",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     id: messageId
   });
   assertTrue("ephemeral.deleteWelcomeMessage", r);
@@ -100101,13 +102296,13 @@ __name(_findEphemeralMessageInUpdate, "_findEphemeralMessageInUpdate");
 
 // node_modules/@mtcute/core/highlevel/methods/ephemeral/edit-ephemeral-message.js
 async function editEphemeralMessage(client, params) {
-  const { chatId, receiverId, messageId, text, media, richMessage, replyMarkup, shouldDispatch, uploadCache } = params;
+  const { chatId: chatId2, receiverId, messageId, text, media, richMessage, replyMarkup, shouldDispatch, uploadCache } = params;
   let message2;
   let entities;
   if (text !== void 0) {
     [message2, entities] = await _normalizeInputText(client, text);
   }
-  const peer = chatId !== null ? await resolvePeer(client, chatId) : void 0;
+  const peer = chatId2 !== null ? await resolvePeer(client, chatId2) : void 0;
   if (richMessage && !peer) {
     throw new MtArgumentError("richMessage requires chatId to be passed");
   }
@@ -100130,11 +102325,11 @@ __name(editEphemeralMessage, "editEphemeralMessage");
 
 // node_modules/@mtcute/core/highlevel/methods/ephemeral/get-ephemeral-callback-answer.js
 async function getEphemeralCallbackAnswer(client, params) {
-  const { chatId, messageId, data, timeout = 1e4, fireAndForget } = params;
+  const { chatId: chatId2, messageId, data, timeout = 1e4, fireAndForget } = params;
   const promise2 = client.call(
     {
       _: "ephemeral.getCallbackAnswer",
-      peer: await resolvePeer(client, chatId),
+      peer: await resolvePeer(client, chatId2),
       id: messageId,
       data: typeof data === "string" ? utf8_exports.encoder.encode(data) : data
     },
@@ -100153,8 +102348,8 @@ async function getEphemeralCallbackAnswer(client, params) {
 __name(getEphemeralCallbackAnswer, "getEphemeralCallbackAnswer");
 
 // node_modules/@mtcute/core/highlevel/methods/ephemeral/get-welcome-messages.js
-async function getWelcomeMessages(client, chatId) {
-  const peer = await resolvePeer(client, chatId);
+async function getWelcomeMessages(client, chatId2) {
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "ephemeral.getWelcomeMessages",
     peer,
@@ -100172,10 +102367,10 @@ async function getWelcomeMessages(client, chatId) {
 __name(getWelcomeMessages, "getWelcomeMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/ephemeral/send-ephemeral-message.js
-async function sendEphemeralMessage(client, chatId, receiverId, text, params) {
+async function sendEphemeralMessage(client, chatId2, receiverId, text, params) {
   const { media, richMessage, replyTo, replyToEphemeral, queryId, shouldDispatch, uploadCache } = params ?? {};
   const [message2, entities] = await _normalizeInputText(client, text);
-  const peer = chatId !== null ? await resolvePeer(client, chatId) : void 0;
+  const peer = chatId2 !== null ? await resolvePeer(client, chatId2) : void 0;
   if (richMessage && !peer) {
     throw new MtArgumentError("richMessage requires chatId to be passed");
   }
@@ -100642,10 +102837,10 @@ __name(uploadMedia, "uploadMedia");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/create-forum-topic.js
 async function createForumTopic(client, params) {
-  const { chatId, title, icon, sendAs, shouldDispatch } = params;
+  const { chatId: chatId2, title, icon, sendAs, shouldDispatch } = params;
   const res = await client.call({
     _: "messages.createForumTopic",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     title,
     iconColor: typeof icon === "number" ? icon : void 0,
     iconEmojiId: typeof icon !== "number" ? icon : void 0,
@@ -100677,10 +102872,10 @@ __name(deleteForumTopicHistory, "deleteForumTopicHistory");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/edit-forum-topic.js
 async function editForumTopic(client, params) {
-  const { chatId, topicId, title, icon, shouldDispatch, closed, hidden } = params;
+  const { chatId: chatId2, topicId, title, icon, shouldDispatch, closed, hidden } = params;
   const res = await client.call({
     _: "messages.editForumTopic",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     topicId: typeof topicId === "number" ? topicId : topicId.id,
     title,
     iconEmojiId: icon === null ? long_default.ZERO : icon,
@@ -100692,11 +102887,11 @@ async function editForumTopic(client, params) {
 __name(editForumTopic, "editForumTopic");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/get-forum-topics-by-id.js
-async function getForumTopicsById(client, chatId, ids) {
+async function getForumTopicsById(client, chatId2, ids) {
   if (!Array.isArray(ids)) ids = [ids];
   const res = await client.call({
     _: "messages.getForumTopicsByID",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     topics: ids
   });
   const index = /* @__PURE__ */ new Map();
@@ -100713,7 +102908,7 @@ var defaultOffset = {
   id: 0,
   topic: 0
 };
-async function getForumTopics(client, chatId, params) {
+async function getForumTopics(client, chatId2, params) {
   if (!params) params = {};
   const {
     query,
@@ -100722,7 +102917,7 @@ async function getForumTopics(client, chatId, params) {
   } = params;
   const res = await client.call({
     _: "messages.getForumTopics",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     q: query,
     offsetDate,
     offsetId,
@@ -100741,10 +102936,10 @@ async function getForumTopics(client, chatId, params) {
 __name(getForumTopics, "getForumTopics");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/iter-forum-topics.js
-async function* iterForumTopics(client, chatId, params) {
+async function* iterForumTopics(client, chatId2, params) {
   if (!params) params = {};
   const { query, limit = Infinity, chunkSize = 100 } = params;
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   let { offset } = params;
   let current = 0;
   for (; ; ) {
@@ -100765,10 +102960,10 @@ __name(iterForumTopics, "iterForumTopics");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/reorder-pinned-forum-topics.js
 async function reorderPinnedForumTopics(client, params) {
-  const { chatId, order, force } = params;
+  const { chatId: chatId2, order, force } = params;
   await client.call({
     _: "messages.reorderPinnedForumTopics",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     order: order.map((it) => typeof it === "number" ? it : it.id),
     force
   });
@@ -100777,10 +102972,10 @@ __name(reorderPinnedForumTopics, "reorderPinnedForumTopics");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/toggle-forum-topic-closed.js
 async function toggleForumTopicClosed(client, parmas) {
-  const { chatId, topicId, closed, shouldDispatch } = parmas;
+  const { chatId: chatId2, topicId, closed, shouldDispatch } = parmas;
   const res = await client.call({
     _: "messages.editForumTopic",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     topicId: typeof topicId === "number" ? topicId : topicId.id,
     closed
   });
@@ -100790,10 +102985,10 @@ __name(toggleForumTopicClosed, "toggleForumTopicClosed");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/toggle-forum-topic-pinned.js
 async function toggleForumTopicPinned(client, params) {
-  const { chatId, topicId, pinned } = params;
+  const { chatId: chatId2, topicId, pinned } = params;
   await client.call({
     _: "messages.updatePinnedForumTopic",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     topicId: typeof topicId === "number" ? topicId : topicId.id,
     pinned
   });
@@ -100801,10 +102996,10 @@ async function toggleForumTopicPinned(client, params) {
 __name(toggleForumTopicPinned, "toggleForumTopicPinned");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/toggle-forum.js
-async function updateForumSettings(client, chatId, settings) {
+async function updateForumSettings(client, chatId2, settings) {
   const res = await client.call({
     _: "channels.toggleForum",
-    channel: await resolveChannel(client, chatId),
+    channel: await resolveChannel(client, chatId2),
     enabled: settings?.isForum ?? false,
     tabs: settings?.threadsMode === "tabs"
   });
@@ -100814,10 +103009,10 @@ __name(updateForumSettings, "updateForumSettings");
 
 // node_modules/@mtcute/core/highlevel/methods/forums/toggle-general-topic-hidden.js
 async function toggleGeneralTopicHidden(client, params) {
-  const { chatId, hidden, shouldDispatch } = params;
+  const { chatId: chatId2, hidden, shouldDispatch } = params;
   const res = await client.call({
     _: "messages.editForumTopic",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     topicId: 1,
     hidden
   });
@@ -101381,11 +103576,11 @@ async function withdrawStarGiftToLinkedWallet(client, params) {
 __name(withdrawStarGiftToLinkedWallet, "withdrawStarGiftToLinkedWallet");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/create-invite-link.js
-async function createInviteLink(client, chatId, params) {
+async function createInviteLink(client, chatId2, params) {
   if (!params) params = {};
   const res = await client.call({
     _: "messages.exportChatInvite",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     expireDate: normalizeDate(params.expires),
     usageLimit: params.usageLimit,
     requestNeeded: params.withApproval,
@@ -101397,10 +103592,10 @@ __name(createInviteLink, "createInviteLink");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/edit-invite-link.js
 async function editInviteLink(client, params) {
-  const { chatId, link, expires, usageLimit, withApproval } = params;
+  const { chatId: chatId2, link, expires, usageLimit, withApproval } = params;
   const res = await client.call({
     _: "messages.editExportedChatInvite",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     link: typeof link === "string" ? link : link.link,
     expireDate: normalizeDate(expires),
     usageLimit,
@@ -101412,10 +103607,10 @@ async function editInviteLink(client, params) {
 __name(editInviteLink, "editInviteLink");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/export-invite-link.js
-async function exportInviteLink(client, chatId) {
+async function exportInviteLink(client, chatId2) {
   const res = await client.call({
     _: "messages.exportChatInvite",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     legacyRevokePermanent: true
   });
   return new ChatInviteLink$2(res);
@@ -101423,8 +103618,8 @@ async function exportInviteLink(client, chatId) {
 __name(exportInviteLink, "exportInviteLink");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/get-invite-link-members.js
-async function getInviteLinkMembers(client, chatId, params) {
-  const peer = await resolvePeer(client, chatId);
+async function getInviteLinkMembers(client, chatId2, params) {
+  const peer = await resolvePeer(client, chatId2);
   if (!params) params = {};
   const { limit = 100, link, requestedSearch, requested = Boolean(requestedSearch) } = params;
   const { offsetUser = { _: "inputUserEmpty" } } = params;
@@ -101451,10 +103646,10 @@ async function getInviteLinkMembers(client, chatId, params) {
 __name(getInviteLinkMembers, "getInviteLinkMembers");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/get-invite-link.js
-async function getInviteLink(client, chatId, link) {
+async function getInviteLink(client, chatId2, link) {
   const res = await client.call({
     _: "messages.getExportedChatInvite",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     link
   });
   const peers = PeersIndex.from(res);
@@ -101463,12 +103658,12 @@ async function getInviteLink(client, chatId, link) {
 __name(getInviteLink, "getInviteLink");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/get-invite-links.js
-async function getInviteLinks(client, chatId, params) {
+async function getInviteLinks(client, chatId2, params) {
   if (!params) params = {};
   const { revoked = false, limit = Infinity, admin, offset } = params;
   const res = await client.call({
     _: "messages.getExportedChatInvites",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     revoked,
     adminId: admin ? await resolveUser(client, admin) : { _: "inputUserSelf" },
     limit,
@@ -101487,10 +103682,10 @@ async function getInviteLinks(client, chatId, params) {
 __name(getInviteLinks, "getInviteLinks");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/get-primary-invite-link.js
-async function getPrimaryInviteLink(client, chatId) {
+async function getPrimaryInviteLink(client, chatId2) {
   const res = await client.call({
     _: "messages.getExportedChatInvites",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     adminId: { _: "inputUserSelf" },
     limit: 1,
     revoked: false
@@ -101508,11 +103703,11 @@ __name(getPrimaryInviteLink, "getPrimaryInviteLink");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/hide-all-join-requests.js
 async function hideAllJoinRequests(client, params) {
-  const { chatId, action, link } = params;
+  const { chatId: chatId2, action, link } = params;
   await client.call({
     _: "messages.hideAllChatJoinRequests",
     approved: action === "approve",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     link: typeof link === "string" ? link : link?.link
   });
 }
@@ -101520,20 +103715,20 @@ __name(hideAllJoinRequests, "hideAllJoinRequests");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/hide-join-request.js
 async function hideJoinRequest(client, params) {
-  const { chatId, user, action } = params;
+  const { chatId: chatId2, user, action } = params;
   const userId = await resolveUser(client, user);
   await client.call({
     _: "messages.hideChatJoinRequest",
     approved: action === "approve",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     userId
   });
 }
 __name(hideJoinRequest, "hideJoinRequest");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/iter-invite-link-members.js
-async function* iterInviteLinkMembers(client, chatId, params) {
-  const peer = await resolvePeer(client, chatId);
+async function* iterInviteLinkMembers(client, chatId2, params) {
+  const peer = await resolvePeer(client, chatId2);
   if (!params) params = {};
   const { limit = Infinity, chunkSize = 100, link, requestedSearch, requested = Boolean(requestedSearch) } = params;
   let { offsetDate, offsetUser = { _: "inputUserEmpty" } } = params;
@@ -101560,12 +103755,12 @@ async function* iterInviteLinkMembers(client, chatId, params) {
 __name(iterInviteLinkMembers, "iterInviteLinkMembers");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/iter-invite-links.js
-async function* iterInviteLinks(client, chatId, params) {
+async function* iterInviteLinks(client, chatId2, params) {
   if (!params) params = {};
   const { revoked = false, limit = Infinity, chunkSize = 100, admin } = params;
   let { offset } = params;
   let current = 0;
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const adminResolved = admin ? await resolvePeer(client, admin) : { _: "inputUserSelf" };
   for (; ; ) {
     const links = await getInviteLinks(client, peer, {
@@ -101586,10 +103781,10 @@ async function* iterInviteLinks(client, chatId, params) {
 __name(iterInviteLinks, "iterInviteLinks");
 
 // node_modules/@mtcute/core/highlevel/methods/invite-links/revoke-invite-link.js
-async function revokeInviteLink(client, chatId, link) {
+async function revokeInviteLink(client, chatId2, link) {
   const res = await client.call({
     _: "messages.editExportedChatInvite",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     link: typeof link === "string" ? link : link.link,
     revoked: true
   });
@@ -101601,8 +103796,8 @@ __name(revokeInviteLink, "revokeInviteLink");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/add-poll-answer.js
 async function addPollAnswer(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
-  const peer = await resolvePeer(client, chatId);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.addPollAnswer",
     peer,
@@ -101619,10 +103814,10 @@ __name(addPollAnswer, "addPollAnswer");
 // node_modules/@mtcute/core/highlevel/methods/messages/append-todo-list.js
 async function appendTodoList(client, params) {
   const { items, shouldDispatch } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   let msgObject;
   if (typeof params.message === "number") {
-    const [msg] = await getMessages(client, chatId, [message2]);
+    const [msg] = await getMessages(client, chatId2, [message2]);
     assert2(msg != null, "message not found");
     msgObject = msg;
   } else {
@@ -101632,7 +103827,7 @@ async function appendTodoList(client, params) {
   const itemId = Math.max(...msgObject.media.items.map((i) => i.id)) + 1;
   const res = await client.call({
     _: "messages.appendTodoList",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     list: (Array.isArray(items) ? items : [items]).map((item, index) => ({
       _: "todoItem",
@@ -101668,10 +103863,10 @@ __name(_findPollInUpdate, "_findPollInUpdate");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/close-poll.js
 async function closePoll(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.editMessage",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     id: message2,
     media: {
       _: "inputMediaPoll",
@@ -101723,7 +103918,7 @@ function _listenForDraftStop(client, randomId) {
   };
 }
 __name(_listenForDraftStop, "_listenForDraftStop");
-async function createStreamingDraft(client, chatId, params) {
+async function createStreamingDraft(client, chatId2, params) {
   const {
     mode = "replace",
     threadId,
@@ -101732,7 +103927,7 @@ async function createStreamingDraft(client, chatId, params) {
     keepOnStop
   } = params ?? {};
   const randomId = randomLong();
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const stopListener = canStop ? _listenForDraftStop(client, randomId) : void 0;
   let previousText;
   const sendDraft = /* @__PURE__ */ __name(async (text) => {
@@ -101780,10 +103975,10 @@ async function createStreamingDraft(client, chatId, params) {
 __name(createStreamingDraft, "createStreamingDraft");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/create-rich-streaming-draft.js
-async function createRichStreamingDraft(client, chatId, params) {
+async function createRichStreamingDraft(client, chatId2, params) {
   const { threadId, businessConnectionId, progressCallback, canStop, keepOnStop } = params ?? {};
   const randomId = randomLong();
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const stopListener = canStop ? _listenForDraftStop(client, randomId) : void 0;
   const uploadCache = params?.disableUploadCache ? void 0 : /* @__PURE__ */ new Map();
   const sendDraft = /* @__PURE__ */ __name(async (content) => {
@@ -101817,8 +104012,8 @@ async function createRichStreamingDraft(client, chatId, params) {
 __name(createRichStreamingDraft, "createRichStreamingDraft");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/delete-scheduled-messages.js
-async function deleteScheduledMessages(client, chatId, ids) {
-  const peer = await resolvePeer(client, chatId);
+async function deleteScheduledMessages(client, chatId2, ids) {
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.deleteScheduledMessages",
     peer,
@@ -101829,9 +104024,9 @@ async function deleteScheduledMessages(client, chatId, ids) {
 __name(deleteScheduledMessages, "deleteScheduledMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/delete-messages.js
-async function deleteMessagesById(client, chatId, ids, params) {
+async function deleteMessagesById(client, chatId2, ids, params) {
   const { revoke = true, shouldDispatch } = params ?? {};
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   let upd;
   if (isInputPeerChannel(peer)) {
     const channel = toInputChannel(peer);
@@ -101878,10 +104073,10 @@ __name(deleteMessages, "deleteMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/delete-poll-answer.js
 async function deletePollAnswer(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.deletePollAnswer",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     option: params.option
   });
@@ -101891,20 +104086,20 @@ __name(deletePollAnswer, "deletePollAnswer");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/delete-reactions-from-sender.js
 async function deleteMessageReactionsFromSender(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.deleteParticipantReaction",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     participant: await resolvePeer(client, params.sender)
   });
   client.handleClientUpdate(res, !params.shouldDispatch);
 }
 __name(deleteMessageReactionsFromSender, "deleteMessageReactionsFromSender");
-async function deleteRecentReactionsFromSender(client, chatId, senderId) {
+async function deleteRecentReactionsFromSender(client, chatId2, senderId) {
   const res = await client.call({
     _: "messages.deleteParticipantReactions",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     participant: await resolvePeer(client, senderId)
   });
   assertTrue("messages.deleteParticipantReactions", res);
@@ -101959,11 +104154,11 @@ __name(editInlineMessage, "editInlineMessage");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/edit-message.js
 async function editMessage(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   let content;
   let entities;
   let media;
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   if (params.media) {
     media = await _normalizeInputMedia(client, params.media, params);
     if ("caption" in params.media && params.media.caption !== void 0) {
@@ -102071,8 +104266,8 @@ async function forwardMessages(client, params) {
 __name(forwardMessages, "forwardMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-all-scheduled-messages.js
-async function getAllScheduledMessages(client, chatId) {
-  const peer = await resolvePeer(client, chatId);
+async function getAllScheduledMessages(client, chatId2) {
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.getScheduledHistory",
     peer,
@@ -102147,10 +104342,10 @@ async function getCallbackQueryMessage(client, id) {
 __name(getCallbackQueryMessage, "getCallbackQueryMessage");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-fact-check.js
-async function getFactCheck(client, chatId, msgIds2) {
+async function getFactCheck(client, chatId2, msgIds2) {
   const res = await client.call({
     _: "messages.getFactCheck",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: Array.isArray(msgIds2) ? msgIds2 : [msgIds2]
   });
   return res.map((x) => {
@@ -102171,7 +104366,7 @@ var defaultOffsetReverse = {
   id: 1,
   date: 0
 };
-async function getHistory(client, chatId, params) {
+async function getHistory(client, chatId2, params) {
   if (!params) params = {};
   const {
     reverse: reverse2 = false,
@@ -102182,7 +104377,7 @@ async function getHistory(client, chatId, params) {
     maxId = 0
   } = params;
   const addOffsetAdjusted = addOffset + (reverse2 ? -limit : 0);
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.getHistory",
     peer,
@@ -102231,14 +104426,14 @@ __name(getMessageByLink, "getMessageByLink");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-message-group.js
 async function getMessageGroup(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
-  const peer = await resolvePeer(client, chatId);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
+  const peer = await resolvePeer(client, chatId2);
   const delta = isInputPeerChannel(peer) ? 9 : 19;
   const ids = [];
   for (let i = Math.max(message2 - delta, 0); i <= message2 + delta; i++) {
     ids.push(i);
   }
-  const messages2 = await getMessages(client, chatId, ids);
+  const messages2 = await getMessages(client, chatId2, ids);
   const groupedId = messages2.find((it) => it?.id === message2).groupedId;
   if (!groupedId) throw new MtArgumentError("This message is not grouped");
   return messages2.filter(isPresent).filter((it) => it.groupedId?.eq(groupedId));
@@ -102246,10 +104441,10 @@ async function getMessageGroup(client, params) {
 __name(getMessageGroup, "getMessageGroup");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-message-reactions.js
-async function getMessageReactionsById(client, chatId, messages2) {
+async function getMessageReactionsById(client, chatId2, messages2) {
   const res = await client.call({
     _: "messages.getMessagesReactions",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     id: messages2
   });
   assertIsUpdatesGroup(res);
@@ -102295,14 +104490,14 @@ __name(getMessagesUnsafe, "getMessagesUnsafe");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-poll-results.js
 async function getPollResults(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   let knownPoll = params.poll;
   if (!knownPoll && typeof params.message !== "number" && params.message.media instanceof Poll$2) {
     knownPoll = params.message.media;
   }
   const res = await client.call({
     _: "messages.getPollResults",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     pollHash: knownPoll?.hash ?? long_default.ZERO
   });
@@ -102312,10 +104507,10 @@ __name(getPollResults, "getPollResults");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-poll-stats.js
 async function getPollStats(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "stats.getPollStats",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     dark: params.dark
   });
@@ -102326,8 +104521,8 @@ __name(getPollStats, "getPollStats");
 // node_modules/@mtcute/core/highlevel/methods/messages/get-reaction-users.js
 async function getReactionUsers(client, params) {
   const { limit = 100, offset, emoji: emoji3 } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
-  const peer = await resolvePeer(client, chatId);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
+  const peer = await resolvePeer(client, chatId2);
   const reaction = normalizeInputReaction(emoji3);
   const res = await client.call({
     _: "messages.getMessageReactionsList",
@@ -102361,8 +104556,8 @@ async function getReplyTo(client, message2) {
 __name(getReplyTo, "getReplyTo");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-scheduled-messages.js
-async function getScheduledMessages(client, chatId, messageIds) {
-  const peer = await resolvePeer(client, chatId);
+async function getScheduledMessages(client, chatId2, messageIds) {
+  const peer = await resolvePeer(client, chatId2);
   if (!Array.isArray(messageIds)) messageIds = [messageIds];
   const res = await client.call({
     _: "messages.getScheduledMessages",
@@ -102380,11 +104575,11 @@ async function getScheduledMessages(client, chatId, messageIds) {
 __name(getScheduledMessages, "getScheduledMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/get-unread-poll-votes.js
-async function getUnreadPollVotes(client, chatId, params) {
+async function getUnreadPollVotes(client, chatId2, params) {
   const { threadId, offset = 0, addOffset = 0, minId = 0, maxId = 0, limit = 100 } = params ?? {};
   const res = await client.call({
     _: "messages.getUnreadPollVotes",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     topMsgId: threadId,
     offsetId: offset,
     addOffset,
@@ -102415,12 +104610,12 @@ async function getWebPagePreview(client, text) {
 __name(getWebPagePreview, "getWebPagePreview");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/iter-history.js
-async function* iterHistory(client, chatId, params) {
+async function* iterHistory(client, chatId2, params) {
   if (!params) params = {};
   const { limit = Infinity, chunkSize = 100, minId = 0, maxId = 0, reverse: reverse2 = false } = params;
   let { offset, addOffset = 0 } = params;
   let current = 0;
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   for (; ; ) {
     const res = await getHistory(client, peer, {
       offset,
@@ -102443,8 +104638,8 @@ __name(iterHistory, "iterHistory");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/iter-reaction-users.js
 async function* iterReactionUsers(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
-  const peer = await resolvePeer(client, chatId);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
+  const peer = await resolvePeer(client, chatId2);
   const { limit = Infinity, chunkSize = 100 } = params;
   let current = 0;
   let { offset } = params;
@@ -102546,7 +104741,7 @@ async function searchMessages(client, params) {
   if (!params) params = {};
   const {
     query = "",
-    chatId = { _: "inputPeerEmpty" },
+    chatId: chatId2 = { _: "inputPeerEmpty" },
     offset = 0,
     addOffset = 0,
     minId = 0,
@@ -102557,7 +104752,7 @@ async function searchMessages(client, params) {
   } = params;
   const minDate = normalizeDate(params.minDate) ?? 0;
   const maxDate = normalizeDate(params.maxDate) ?? 0;
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const fromUser = params.fromUser ? await resolvePeer(client, params.fromUser) : void 0;
   const res = await client.call({
     _: "messages.search",
@@ -102589,7 +104784,7 @@ async function* iterSearchMessages(client, params) {
   if (!params) params = {};
   const {
     query = "",
-    chatId = { _: "inputPeerEmpty" },
+    chatId: chatId2 = { _: "inputPeerEmpty" },
     minId = 0,
     maxId = 0,
     threadId,
@@ -102599,7 +104794,7 @@ async function* iterSearchMessages(client, params) {
   } = params;
   const minDate = normalizeDate(params.minDate) ?? 0;
   const maxDate = normalizeDate(params.maxDate) ?? 0;
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const fromUser = params.fromUser ? await resolvePeer(client, params.fromUser) : void 0;
   let { offset, addOffset } = params;
   let current = 0;
@@ -102631,9 +104826,9 @@ async function* iterSearchMessages(client, params) {
 __name(iterSearchMessages, "iterSearchMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/iter-unread-poll-votes.js
-async function* iterUnreadPollVotes(client, chatId, params) {
+async function* iterUnreadPollVotes(client, chatId2, params) {
   const { limit = Infinity, chunkSize = 100, ...rest } = params ?? {};
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   let { offset, addOffset } = rest;
   let current = 0;
   for (; ; ) {
@@ -102658,10 +104853,10 @@ __name(iterUnreadPollVotes, "iterUnreadPollVotes");
 // node_modules/@mtcute/core/highlevel/methods/messages/pin-message.js
 async function pinMessage(client, params) {
   const { notify, bothSides, shouldDispatch } = params ?? {};
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.updatePinnedMessage",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     id: message2,
     silent: !notify,
     pmOneside: !bothSides
@@ -102671,9 +104866,9 @@ async function pinMessage(client, params) {
 __name(pinMessage, "pinMessage");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/read-poll-votes.js
-async function readPollVotes(client, chatId, params) {
+async function readPollVotes(client, chatId2, params) {
   const { threadId, shouldDispatch } = params ?? {};
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   for (; ; ) {
     const res = await client.call({
       _: "messages.readPollVotes",
@@ -102691,9 +104886,9 @@ async function readPollVotes(client, chatId, params) {
 __name(readPollVotes, "readPollVotes");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/read-reactions.js
-async function readReactions(client, chatId, params) {
+async function readReactions(client, chatId2, params) {
   const { topicId, topicPeer, shouldDispatch } = params ?? {};
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.readReactions",
     peer,
@@ -102966,8 +105161,8 @@ __name(sendCopy, "sendCopy");
 // node_modules/@mtcute/core/highlevel/methods/messages/send-paid-reaction.js
 async function sendPaidReaction(client, params) {
   const { anonymous, asPeer, count = 1 } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
-  const peer = await resolvePeer(client, chatId);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
+  const peer = await resolvePeer(client, chatId2);
   let privacy;
   if (anonymous !== void 0) {
     privacy = { _: anonymous ? "paidReactionPrivacyAnonymous" : "paidReactionPrivacyDefault" };
@@ -103058,12 +105253,12 @@ __name(quoteWithMediaGroup, "quoteWithMediaGroup");
 // node_modules/@mtcute/core/highlevel/methods/messages/send-reaction.js
 async function sendReaction(client, params) {
   const { emoji: emoji3, big } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const emojis = Array.isArray(emoji3) ? emoji3 : [emoji3];
   const reactions = emojis.map(normalizeInputReaction);
   const res = await client.call({
     _: "messages.sendReaction",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     reaction: reactions,
     big
@@ -103074,10 +105269,10 @@ async function sendReaction(client, params) {
 __name(sendReaction, "sendReaction");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/send-rich-message.js
-async function sendRichMessage(client, chatId, params) {
+async function sendRichMessage(client, chatId2, params) {
   const { peer, replyTo, scheduleDate: scheduleDate2, chainId, quickReplyShortcut } = await _processCommonSendParameters(
     client,
-    chatId,
+    chatId2,
     params
   );
   const richMessage = await _normalizeInputRichMessage(client, peer, params.content, params);
@@ -103133,11 +105328,11 @@ __name(sendScheduled, "sendScheduled");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/send-vote.js
 async function sendVote(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   let { options } = params;
   if (options === null) options = [];
   if (!Array.isArray(options)) options = [options];
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   let poll2;
   if (options.some((it) => typeof it === "number")) {
     const [msg] = await getMessages(client, peer, message2);
@@ -103168,10 +105363,10 @@ async function sendVote(client, params) {
 __name(sendVote, "sendVote");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/stop-bot-draft.js
-async function stopBotDraft(client, chatId, draftId, params) {
+async function stopBotDraft(client, chatId2, draftId, params) {
   const r = await client.call({
     _: "messages.setTyping",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     action: { _: "sendMessageStopDraftAction", randomId: draftId },
     topMsgId: params?.threadId
   });
@@ -103181,10 +105376,10 @@ __name(stopBotDraft, "stopBotDraft");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/toggle-suggested-post-approval.js
 async function approveSuggestedPost(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.toggleSuggestedPostApproval",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     scheduleDate: normalizeDate(params.scheduleDate)
   });
@@ -103192,10 +105387,10 @@ async function approveSuggestedPost(client, params) {
 }
 __name(approveSuggestedPost, "approveSuggestedPost");
 async function declineSuggestedPost(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.toggleSuggestedPostApproval",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     reject: true,
     rejectComment: params.comment
@@ -103207,10 +105402,10 @@ __name(declineSuggestedPost, "declineSuggestedPost");
 // node_modules/@mtcute/core/highlevel/methods/messages/toggle-todo-completed.js
 async function toggleTodoCompleted(client, params) {
   const { shouldDispatch, completed, uncompleted } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.toggleTodoCompleted",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     msgId: message2,
     completed: Array.isArray(completed) ? completed : [completed],
     incompleted: Array.isArray(uncompleted) ? uncompleted : [uncompleted]
@@ -103222,10 +105417,10 @@ __name(toggleTodoCompleted, "toggleTodoCompleted");
 // node_modules/@mtcute/core/highlevel/methods/messages/translate-message.js
 async function translateMessage(client, params) {
   const { toLanguage, tone } = params;
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.translateText",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     id: [message2],
     toLang: toLanguage,
     tone
@@ -103263,9 +105458,9 @@ async function translateText(client, text, toLanguage, params) {
 __name(translateText, "translateText");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/unpin-all-messages.js
-async function unpinAllMessages(client, chatId, params) {
+async function unpinAllMessages(client, chatId2, params) {
   const { topicId, topicPeer, shouldDispatch } = params ?? {};
-  const peer = await resolvePeer(client, chatId);
+  const peer = await resolvePeer(client, chatId2);
   const res = await client.call({
     _: "messages.unpinAllMessages",
     peer,
@@ -103284,10 +105479,10 @@ __name(unpinAllMessages, "unpinAllMessages");
 
 // node_modules/@mtcute/core/highlevel/methods/messages/unpin-message.js
 async function unpinMessage(client, params) {
-  const { chatId, message: message2 } = normalizeInputMessageId(params);
+  const { chatId: chatId2, message: message2 } = normalizeInputMessageId(params);
   const res = await client.call({
     _: "messages.updatePinnedMessage",
-    peer: await resolvePeer(client, chatId),
+    peer: await resolvePeer(client, chatId2),
     id: message2,
     unpin: true
   });
@@ -103896,10 +106091,10 @@ async function replaceStickerInSet(client, sticker2, newSticker, params) {
 __name(replaceStickerInSet, "replaceStickerInSet");
 
 // node_modules/@mtcute/core/highlevel/methods/stickers/set-chat-sticker-set.js
-async function setChatStickerSet(client, chatId, setId) {
+async function setChatStickerSet(client, chatId2, setId) {
   const r = await client.call({
     _: "channels.setStickers",
-    channel: await resolveChannel(client, chatId),
+    channel: await resolveChannel(client, chatId2),
     stickerset: normalizeInputStickerSet(setId)
   });
   assertTrue("channels.setStickers", r);
@@ -108829,6 +111024,34 @@ function compact(obj) {
 }
 __name(compact, "compact");
 
+// src/cursor.ts
+function encodeCursor(offset) {
+  if (offset === void 0 || offset === null) return void 0;
+  const json3 = JSON.stringify(offset, (_key, value) => {
+    if (long_default.isLong(value)) return { $long: value.toString() };
+    if (value instanceof Uint8Array) return { $bytes: Buffer.from(value).toString("base64") };
+    return value;
+  });
+  return Buffer.from(json3, "utf8").toString("base64url");
+}
+__name(encodeCursor, "encodeCursor");
+function decodeCursor(cursor) {
+  if (!cursor) return void 0;
+  try {
+    return JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"), (_key, value) => {
+      if (value && typeof value === "object") {
+        const v = value;
+        if (typeof v.$long === "string") return long_default.fromString(v.$long);
+        if (typeof v.$bytes === "string") return new Uint8Array(Buffer.from(v.$bytes, "base64"));
+      }
+      return value;
+    });
+  } catch {
+    throw new Error("Invalid cursor. Pass the `next_cursor` value from a previous result unchanged.");
+  }
+}
+__name(decodeCursor, "decodeCursor");
+
 // src/telegram/summary.ts
 var FETCH_INTERVAL_MS = 6e4;
 var AFTER_ACTIVITY_MS = 2e4;
@@ -108857,9 +111080,9 @@ var UnreadSummary = class {
     this.#stale = true;
   }
   /** A chat the dashboard marked as read: it leaves the list and the counts at once. */
-  markRead(chatId) {
+  markRead(chatId2) {
     const last = this.#last;
-    const chat = last?.chats.find((c) => c.id === chatId);
+    const chat = last?.chats.find((c) => c.id === chatId2);
     if (!last || !chat) return;
     const { unread_mentions, ...v } = last.value;
     const mentions = (unread_mentions ?? 0) - (chat.mentions ?? 0);
@@ -108872,8 +111095,8 @@ var UnreadSummary = class {
     };
   }
   /** Whether the dashboard lists the chat as marked unread by hand. */
-  isMarkedUnread(chatId) {
-    return Boolean(this.#last?.chats.find((c) => c.id === chatId)?.marked);
+  isMarkedUnread(chatId2) {
+    return Boolean(this.#last?.chats.find((c) => c.id === chatId2)?.marked);
   }
   /** The summary with the unread chats the dashboard lists; `force` asks again unless it just did. */
   async dashboard(force = false) {
@@ -108926,7 +111149,7 @@ var UnreadSummary = class {
         chats++;
         messages2 += d.unreadCount;
         mentions += d.unreadMentionsCount ?? 0;
-        if (previews.length < DASHBOARD_CHATS && d.peer) previews.push(chatPreview(d, now));
+        if (previews.length < DASHBOARD_CHATS && d.peer) previews.push(withPhoto(this.#tg, d, now));
       }
     }
     const value = {
@@ -108941,6 +111164,12 @@ var UnreadSummary = class {
     return value;
   }
 };
+function withPhoto(tg, d, now) {
+  const item = chatPreview(d, now);
+  if (chatBrowser(tg).remember(d.peer)) item.photo = true;
+  return item;
+}
+__name(withPhoto, "withPhoto");
 var summaries = /* @__PURE__ */ new WeakMap();
 function unreadSummary(tg) {
   let summary = summaries.get(tg);
@@ -109189,7 +111418,7 @@ async function markChatRead(ctx, chat) {
   if (typeof chat !== "number" || !Number.isSafeInteger(chat)) throw new Error("chat must be a numeric chat id.");
   const client = await ctx.tg.authorized();
   await client.readHistory(parseChat(String(chat)), { clearMentions: true });
-  if (unreadSummary(ctx.tg).isMarkedUnread(chat)) {
+  if (unreadSummary(ctx.tg).isMarkedUnread(chat) || chatBrowser(ctx.tg).isMarkedUnread(chat)) {
     const peer = await client.resolvePeer(chat);
     await client.call({ _: "messages.markDialogUnread", peer: { _: "inputDialogPeer", peer }, unread: false });
   }
@@ -109197,6 +111426,329 @@ async function markChatRead(ctx, chat) {
   return { marked_read: true };
 }
 __name(markChatRead, "markChatRead");
+
+// src/telegram/shrink.ts
+var import_jpeg_js = __toESM(require_jpeg_js(), 1);
+function shrinkJpeg(bytes2, box, square = false, quality = 72) {
+  const img = import_jpeg_js.default.decode(bytes2, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 4, maxMemoryUsageInMB: 64 });
+  let { width: sw, height: sh } = img;
+  let sx = 0;
+  let sy = 0;
+  if (square) {
+    const side = Math.min(sw, sh);
+    sx = Math.floor((sw - side) / 2);
+    sy = Math.floor((sh - side) / 2);
+    sw = sh = side;
+  }
+  const scale = Math.min(1, box / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * scale));
+  const h2 = Math.max(1, Math.round(sh * scale));
+  const out = new Uint8Array(w * h2 * 4);
+  for (let y = 0; y < h2; y++) {
+    const y0 = sy + Math.floor(y * sh / h2);
+    const y1 = Math.max(y0 + 1, sy + Math.floor((y + 1) * sh / h2));
+    for (let x = 0; x < w; x++) {
+      const x0 = sx + Math.floor(x * sw / w);
+      const x1 = Math.max(x0 + 1, sx + Math.floor((x + 1) * sw / w));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * img.width + xx) * 4;
+          r += img.data[i];
+          g += img.data[i + 1];
+          b += img.data[i + 2];
+        }
+      }
+      const n = (y1 - y0) * (x1 - x0);
+      const o = (y * w + x) * 4;
+      out[o] = r / n;
+      out[o + 1] = g / n;
+      out[o + 2] = b / n;
+      out[o + 3] = 255;
+    }
+  }
+  return import_jpeg_js.default.encode({ data: out, width: w, height: h2 }, quality).data;
+}
+__name(shrinkJpeg, "shrinkJpeg");
+
+// src/telegram/browse.ts
+var CHAT_FILTERS = ["all", "unread", "personal", "groups", "channels"];
+var PAGE = 20;
+var SCAN = 300;
+var HISTORY = 30;
+var TEXT_LENGTH = 1200;
+var PICTURE_BYTES = 200 * 1024;
+var PICTURES_KEPT = 400;
+var DOWNLOADS = 2;
+var AVATAR_PX = 64;
+var PHOTO_PX = 240;
+var idText = /* @__PURE__ */ __name((v) => String(v), "idText");
+var ChatBrowser = class {
+  static {
+    __name(this, "ChatBrowser");
+  }
+  // Where each listed chat's photo and each listed message photo can be fetched from.
+  #avatars = /* @__PURE__ */ new Map();
+  #thumbs = /* @__PURE__ */ new Map();
+  #marked = /* @__PURE__ */ new Set();
+  // Fetched pictures, oldest first (a Map keeps insertion order), and the downloads running.
+  #pictures = /* @__PURE__ */ new Map();
+  #running = /* @__PURE__ */ new Map();
+  #active = 0;
+  #waiting = [];
+  #floodUntil = 0;
+  /** Remembers where a listed chat's photo is, and returns whether it has one. */
+  remember(peer) {
+    const photo2 = peer.photo;
+    if (!photo2) return false;
+    this.#avatars.set(peer.id, photo2.small);
+    return true;
+  }
+  isMarkedUnread(chat) {
+    return this.#marked.has(chat);
+  }
+  item(d, now) {
+    const item = chatPreview(d, now);
+    if (d.isMuted) item.muted = true;
+    if (this.remember(d.peer)) item.photo = true;
+    if (item.marked) this.#marked.add(item.id);
+    else this.#marked.delete(item.id);
+    return item;
+  }
+  message(chat, m3, now) {
+    const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
+    const item = { id: m3.id, time: `${pad(m3.date.getHours())}:${pad(m3.date.getMinutes())}`, day: dayLabel(m3.date, now) };
+    if (m3.isOutgoing) {
+      item.outgoing = true;
+      item.from = "You";
+    } else if (m3.sender && !(m3.chat.type === "chat" && m3.chat.chatType === "channel")) {
+      item.from = m3.sender.displayName;
+    }
+    if (m3.text) item.text = m3.text.length > TEXT_LENGTH ? `${m3.text.slice(0, TEXT_LENGTH - 1)}…` : m3.text;
+    if (m3.action) item.service = sentence(m3.action.type);
+    const media = m3.media;
+    if (media) {
+      item.media = mediaLabel(media);
+      if (media instanceof Photo$2 && !media.ttlSeconds) {
+        const thumb = ["m", "s"].map((t) => media.getThumbnail(t)).find((t) => t && (t.fileSize ?? 0) <= PICTURE_BYTES);
+        if (thumb) {
+          this.#thumbs.set(`${chat}:${m3.id}`, thumb);
+          item.photo = true;
+        }
+      }
+    }
+    return item;
+  }
+  /** A chat's photo, or a message's photo, as base64 JPEG; null where there is none. */
+  async picture(ctx, chat, message2) {
+    const key2 = message2 === void 0 ? `chat:${chat}:${idText(this.#avatars.get(chat)?.obj.photoId)}` : `msg:${chat}:${message2}`;
+    if (this.#pictures.has(key2)) return this.#pictures.get(key2);
+    const location = message2 === void 0 ? this.#avatars.get(chat) : this.#thumbs.get(`${chat}:${message2}`);
+    if (!location) return null;
+    const running = this.#running.get(key2);
+    if (running) return running;
+    const wait = this.#floodUntil - Date.now();
+    if (wait > 0) throw new Error(`Telegram asks to wait ${Math.ceil(wait / 1e3)} s before more pictures.`);
+    const job = this.#download(ctx, location, message2 === void 0).finally(() => this.#running.delete(key2));
+    this.#running.set(key2, job);
+    const picture = await job;
+    this.#pictures.set(key2, picture);
+    if (this.#pictures.size > PICTURES_KEPT) this.#pictures.delete(this.#pictures.keys().next().value);
+    return picture;
+  }
+  async #download(ctx, location, isAvatar) {
+    if (this.#active >= DOWNLOADS) await new Promise((resolve) => this.#waiting.push(resolve));
+    this.#active++;
+    try {
+      const client = await ctx.tg.authorized();
+      const parts = [];
+      let size = 0;
+      for await (const part of client.downloadAsIterable(location)) {
+        size += part.length;
+        if (size > PICTURE_BYTES) return null;
+        parts.push(part);
+      }
+      const small = shrinkJpeg(Buffer.concat(parts), isAvatar ? AVATAR_PX : PHOTO_PX, isAvatar);
+      return { mime: "image/jpeg", data: Buffer.from(small).toString("base64") };
+    } catch (e) {
+      if (inner_tl_exports.RpcError.is(e, "FLOOD_WAIT_%d")) this.#floodUntil = Date.now() + e.seconds * 1e3;
+      throw e;
+    } finally {
+      this.#active--;
+      this.#waiting.shift()?.();
+    }
+  }
+};
+function dayLabel(date5, now = /* @__PURE__ */ new Date()) {
+  const day = /* @__PURE__ */ __name((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), "day");
+  const days = Math.round((day(now) - day(date5)) / 864e5);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  const label = `${WEEKDAYS2[date5.getDay()]} ${date5.getDate()} ${MONTHS2[date5.getMonth()]}`;
+  return date5.getFullYear() === now.getFullYear() ? label : `${label} ${date5.getFullYear()}`;
+}
+__name(dayLabel, "dayLabel");
+var WEEKDAYS2 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var MONTHS2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function sentence(s) {
+  const words = s.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+__name(sentence, "sentence");
+function mediaLabel(media) {
+  const m3 = media;
+  switch (m3.type) {
+    case "photo":
+      return "Photo";
+    case "video":
+      return m3.isRound ? "Video message" : m3.isAnimation ? "GIF" : "Video";
+    case "voice":
+      return "Voice message";
+    case "audio":
+      return m3.title ? `Audio: ${m3.title}` : "Audio";
+    case "document":
+      return m3.fileName ? `File: ${m3.fileName}` : "File";
+    case "sticker":
+      return m3.emoji ? `Sticker ${m3.emoji}` : "Sticker";
+    case "poll":
+      return m3.question ? `Poll: ${m3.question}` : "Poll";
+    case "webpage":
+      return "Link preview";
+    default:
+      return sentence(m3.type);
+  }
+}
+__name(mediaLabel, "mediaLabel");
+var browsers = /* @__PURE__ */ new WeakMap();
+function chatBrowser(tg) {
+  let b = browsers.get(tg);
+  if (!b) browsers.set(tg, b = new ChatBrowser());
+  return b;
+}
+__name(chatBrowser, "chatBrowser");
+function matches(d, filter2) {
+  const p = d.peer;
+  switch (filter2) {
+    case "unread":
+      return d.unreadCount > 0 || d.unreadMentionsCount > 0 || d.isManuallyUnread;
+    case "personal":
+      return p.type === "user" && !p.isBot;
+    case "groups":
+      return p.type === "chat" && p.chatType !== "channel";
+    case "channels":
+      return p.type === "chat" && p.chatType === "channel";
+    default:
+      return true;
+  }
+}
+__name(matches, "matches");
+function chatId(value) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) throw new Error("chat must be a numeric chat id.");
+  return value;
+}
+__name(chatId, "chatId");
+async function listChats(ctx, body) {
+  const filter2 = CHAT_FILTERS.includes(body.filter) ? body.filter : "all";
+  if (body.cursor !== void 0 && typeof body.cursor !== "string") throw new Error("cursor must be a string.");
+  const client = await ctx.tg.authorized();
+  const browser = chatBrowser(ctx.tg);
+  const offset = decodeCursor(body.cursor);
+  const now = /* @__PURE__ */ new Date();
+  const chats = [];
+  let last;
+  let scanned = 0;
+  let exhausted = true;
+  for await (const d of client.iterDialogs({
+    archived: "exclude",
+    offsetDate: offset?.date,
+    offsetId: offset?.id,
+    offsetPeer: offset?.peer,
+    pinned: offset ? "exclude" : "include",
+    chunkSize: filter2 === "all" ? PAGE : 100
+  })) {
+    scanned++;
+    if (d.lastMessage) last = { date: d.lastMessage.date.getTime(), id: d.lastMessage.id, peer: d.peer.inputPeer };
+    if (matches(d, filter2)) chats.push(browser.item(d, now));
+    if (chats.length >= PAGE || scanned >= SCAN) {
+      exhausted = false;
+      break;
+    }
+  }
+  return exhausted ? { chats } : { chats, next_cursor: encodeCursor(last) };
+}
+__name(listChats, "listChats");
+async function chatHistory(ctx, body) {
+  const chat = body.chat === "me" ? "me" : chatId(body.chat);
+  if (body.before !== void 0 && (typeof body.before !== "number" || !Number.isSafeInteger(body.before) || body.before < 1)) {
+    throw new Error("before must be a message id.");
+  }
+  const client = await ctx.tg.authorized();
+  const browser = chatBrowser(ctx.tg);
+  const input2 = await client.resolvePeer(chat);
+  const before = body.before;
+  const page = await client.getHistory(input2, { limit: HISTORY, offset: before ? { id: before, date: 0 } : void 0 });
+  const peer = page[0]?.chat ?? await client.getPeer(input2);
+  browser.remember(peer);
+  const now = /* @__PURE__ */ new Date();
+  const messages2 = [...page].reverse().map((m3) => browser.message(peer.id, m3, now));
+  const type2 = peer.type === "user" ? peer.isBot ? "bot" : "user" : peer.chatType === "channel" ? "channel" : "group";
+  return {
+    chat: { id: peer.id, title: peer.displayName, username: peer.username ?? void 0, type: type2, photo: peer.photo ? true : void 0 },
+    messages: messages2,
+    older: page.next && messages2.length ? messages2[0].id : void 0
+  };
+}
+__name(chatHistory, "chatHistory");
+async function searchTelegram(ctx, body) {
+  const query = typeof body.query === "string" ? body.query.trim() : "";
+  if (!query || query.length > 128) throw new Error("query must be 1 to 128 characters.");
+  const client = await ctx.tg.authorized();
+  const browser = chatBrowser(ctx.tg);
+  const now = /* @__PURE__ */ new Date();
+  const found = await client.call({ _: "contacts.search", q: query, limit: 10 });
+  const index = PeersIndex.from(found);
+  const seen = /* @__PURE__ */ new Set();
+  const chats = [];
+  const mine = found.myResults.length;
+  for (const [n, raw] of [...found.myResults, ...found.results].entries()) {
+    let peer;
+    try {
+      peer = parsePeer(raw, index);
+    } catch {
+      continue;
+    }
+    if (seen.has(peer.id)) continue;
+    seen.add(peer.id);
+    const type2 = peer.type === "user" ? peer.isBot ? "bot" : "user" : peer.chatType === "channel" ? "channel" : "group";
+    const item = { id: peer.id, title: peer.displayName, type: type2, unread: 0 };
+    if (n >= mine) item.public = true;
+    if (peer.username) item.username = peer.username;
+    if (browser.remember(peer)) item.photo = true;
+    chats.push(item);
+  }
+  const page = await client.searchGlobal({ query, limit: 20 });
+  const messages2 = page.map((m3) => {
+    browser.remember(m3.chat);
+    const c = m3.chat;
+    const type2 = c.type === "user" ? c.isBot ? "bot" : "user" : c.chatType === "channel" ? "channel" : "group";
+    return {
+      chat: { id: c.id, title: c.displayName, username: c.username ?? void 0, type: type2, photo: c.photo ? true : void 0 },
+      ...browser.message(c.id, m3, now),
+      when: whenLabel(m3.date, now)
+    };
+  });
+  return { query, chats, messages: messages2 };
+}
+__name(searchTelegram, "searchTelegram");
+async function pictureOf(ctx, body) {
+  const chat = chatId(body.chat);
+  const message2 = body.message === void 0 ? void 0 : chatId(body.message);
+  const picture = await chatBrowser(ctx.tg).picture(ctx, chat, message2);
+  return picture ?? { none: true };
+}
+__name(pictureOf, "pictureOf");
 
 // src/tools/settings.ts
 function settingsView(ctx) {
@@ -109439,6 +111991,14 @@ async function paneRequest(ctx, path, body) {
     run = /* @__PURE__ */ __name(() => unreadSummary(ctx.tg).dashboard(body.refresh === true), "run");
   } else if (path === "/mark_read") {
     run = /* @__PURE__ */ __name(() => markChatRead(ctx, body.chat), "run");
+  } else if (path === "/chats") {
+    run = /* @__PURE__ */ __name(() => listChats(ctx, body), "run");
+  } else if (path === "/history") {
+    run = /* @__PURE__ */ __name(() => chatHistory(ctx, body), "run");
+  } else if (path === "/search") {
+    run = /* @__PURE__ */ __name(() => searchTelegram(ctx, body), "run");
+  } else if (path === "/picture") {
+    run = /* @__PURE__ */ __name(() => pictureOf(ctx, body), "run");
   } else {
     return null;
   }
@@ -109685,34 +112245,6 @@ import { createWriteStream } from "node:fs";
 import { mkdir, rm as rm2, stat as stat2 } from "node:fs/promises";
 import { extname, join as join3 } from "node:path";
 import { Writable } from "node:stream";
-
-// src/cursor.ts
-function encodeCursor(offset) {
-  if (offset === void 0 || offset === null) return void 0;
-  const json3 = JSON.stringify(offset, (_key, value) => {
-    if (long_default.isLong(value)) return { $long: value.toString() };
-    if (value instanceof Uint8Array) return { $bytes: Buffer.from(value).toString("base64") };
-    return value;
-  });
-  return Buffer.from(json3, "utf8").toString("base64url");
-}
-__name(encodeCursor, "encodeCursor");
-function decodeCursor(cursor) {
-  if (!cursor) return void 0;
-  try {
-    return JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"), (_key, value) => {
-      if (value && typeof value === "object") {
-        const v = value;
-        if (typeof v.$long === "string") return long_default.fromString(v.$long);
-        if (typeof v.$bytes === "string") return new Uint8Array(Buffer.from(v.$bytes, "base64"));
-      }
-      return value;
-    });
-  } catch {
-    throw new Error("Invalid cursor. Pass the `next_cursor` value from a previous result unchanged.");
-  }
-}
-__name(decodeCursor, "decodeCursor");
 
 // src/tools/images.ts
 var MAX_IMAGES = 10;

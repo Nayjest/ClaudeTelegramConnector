@@ -15,6 +15,7 @@
 import { tl } from '@mtcute/core'
 
 import type { TelegramService } from './client.ts'
+import { chatBrowser } from './browse.ts'
 import { chatPreview, DASHBOARD_CHATS } from './dashboard.ts'
 import type { ChatPreview } from './dashboard.ts'
 
@@ -141,7 +142,7 @@ export class UnreadSummary {
         chats++
         messages += d.unreadCount
         mentions += d.unreadMentionsCount ?? 0
-        if (previews.length < DASHBOARD_CHATS && d.peer) previews.push(chatPreview(d, now))
+        if (previews.length < DASHBOARD_CHATS && d.peer) previews.push(withPhoto(this.#tg, d, now))
       }
     }
     const value: Summary = {
@@ -155,6 +156,13 @@ export class UnreadSummary {
     this.#last = { userId, value, chats: previews }
     return value
   }
+}
+
+/** A dialog as the overview lists it, with whether its chat has a photo the pane can fetch. */
+function withPhoto(tg: object, d: Parameters<typeof chatPreview>[0], now: Date) {
+  const item = chatPreview(d, now)
+  if (chatBrowser(tg).remember(d.peer)) item.photo = true
+  return item
 }
 
 const summaries = new WeakMap<object, UnreadSummary>()

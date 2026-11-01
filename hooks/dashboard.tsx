@@ -1,49 +1,47 @@
-// The Telegram dashboard: the plugin's home, one pane with two tabs.
+// The Telegram dashboard: the plugin's home, one pane with three tabs.
 //
-// Overview: the account with Log in or Log out, the unread counts, quick
-// actions (Catch up on all, Search, Saved Messages) and the first unread
-// chats. Pressing a chat opens its actions: Catch up, Draft reply and Mark
-// read. Settings: the plugin's settings (hooks/settings-pane.tsx).
-// /telegram-dashboard opens it on Overview, /telegram-settings on Settings,
-// and so does the band's dashboard button.
+// Overview: the account with Log in or Log out, the unread counts, what to
+// ask Claude (Catch up on all), and the first unread chats; Saved Messages and
+// each chat open in the Chats tab. Chats: browse, search and read chats in the
+// pane (hooks/chats-tab.tsx). Settings: the plugin's settings
+// (hooks/settings-pane.tsx). /telegram-dashboard opens it on Overview,
+// /telegram-settings on Settings, and so does the band's dashboard button.
 //
-// Prompts go to Claude through $.prompt: Catch up submits one, Draft reply
-// and Search fill the prompt box for the person to finish. They name a chat by
-// its @username or numeric id, never by its title: titles are written by
-// other people, and a prompt is read as the person's own words. Mark read is
-// the only button that changes Telegram, and only for the chat pressed.
+// Navigation (tabs, chats, Saved Messages) never asks Claude. Asking does, and
+// sits apart under "Ask Claude": Catch up submits a prompt, Draft reply and
+// Ask fill the prompt box for the person to finish. Prompts name a chat by its
+// @username or numeric id, never by its title: titles are written by other
+// people, and a prompt is read as the person's own words. Mark read is the only
+// button that changes Telegram, and only for the chat pressed.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput, Register } from 'claude-code'
 
-import type { ChatPreview, DashboardPane, TelegramSummary } from '../types'
-import { avatar, badge, caption, clip, hint, hotkey, iconButton, placeholder, segmented, stat } from './kit'
+import type { DashboardPane, TelegramSummary } from '../types'
+import { chatRow, chatsTab, chooseChats, ensureChats, openSaved, showChats } from './chats-tab'
+import { avatar, caption, hint, hotkey, iconButton, placeholder, segmented, stat } from './kit'
 import { logOut, openLogin } from './login-pane'
-import { askClaude, callServer, glanceText, NOT_RUNNING, refreshSummary } from './server'
+import { wantPictures } from './pictures'
+import { askClaude, chatRef, glanceText, NOT_RUNNING, refreshSummary, reported } from './server'
 import { accessGlance, hasUnsavedSettings, loadSettings, settingsTab, settingsText } from './settings-pane'
 
 const PANE = 'telegram'
 const TITLE = 'Telegram'
 
 export const CATCH_UP = 'Catch me up on my unread Telegram chats'
-const SAVED = 'Show my latest Telegram Saved Messages'
-const SEARCH = 'Search my Telegram for '
 
 // The same value hooks/server.ts declares (an atom is read in the file that declares it).
 const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-2' })
 // Change the tag when DashboardPane changes: it declines what an earlier version stored.
-const view = atom({ plugin: 'unofficial-telegram-client', key: 'dashboard' } as const, { tab: 'overview' }, { shape: 'dashboard-1' })
-
-/** How a prompt names a chat: its @username, or its id. Never its title, which someone else wrote. */
-export function chatRef(c: Pick<ChatPreview, 'id' | 'username'>): string {
-  return c.username && /^\w{4,32}$/.test(c.username) ? `@${c.username}` : `with id ${c.id}`
-}
+const view = atom({ plugin: 'unofficial-telegram-client', key: 'dashboard' } as const, { tab: 'overview' }, { shape: 'dashboard-2' })
 
 /** Opens the dashboard on a tab, and loads what it shows. False when no surface can show the pane. */
 export async function openDashboard($: EngineInterface, tab: DashboardPane['tab'] = 'overview'): Promise<boolean> {
   await update($, view, (v) => ({ ...v, tab, isConfirmingLogout: undefined, error: undefined }))
   const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE, focus: true })
-  await Promise.all([loadSettings($), refreshSummary($)])
+  const s = await refreshSummary($)
+  wantPictures($, (s?.chats ?? []).filter((c) => c.photo).map((c) => ({ chat: c.id })))
+  await Promise.all([loadSettings($), tab === 'chats' ? ensureChats($) : undefined])
   return isPlaced
 }
 
@@ -51,20 +49,6 @@ async function refresh($: EngineInterface): Promise<void> {
   await update($, view, (v) => ({ ...v, isRefreshing: true, error: undefined }))
   await Promise.all([refreshSummary($, true), loadSettings($)])
   await update($, view, (v) => ({ ...v, isRefreshing: undefined }))
-}
-
-async function markRead($: EngineInterface, chat: ChatPreview): Promise<void> {
-  await update($, view, (v) => ({ ...v, marking: chat.id, error: undefined }))
-  let error: string | undefined
-  try {
-    const res = await callServer($, 'mark_read', { chat: chat.id })
-    if (!res) error = NOT_RUNNING
-    else if (res.isError) error = res.text
-  } catch (err) {
-    error = err instanceof Error ? err.message : String(err)
-  }
-  await refreshSummary($)
-  await update($, view, (v) => ({ ...v, marking: undefined, selected: error ? v.selected : undefined, error: error ? `Couldn't mark it as read: ${error}` : undefined }))
 }
 
 /** "Updated just now", "Updated 3 min ago", or why the counts are old. */
@@ -89,7 +73,7 @@ function overviewText(s: TelegramSummary | null): string {
 
 /** At the session's start (register.tsx): the commands. */
 export async function start($: EngineInterface): Promise<void> {
-  await $.command.register({ name: 'telegram-dashboard', description: 'Telegram dashboard: unread chats, quick actions, account and settings' })
+  await $.command.register({ name: 'telegram-dashboard', description: 'Telegram dashboard: unread chats, browse and search chats, account and settings' })
   await $.command.register({ name: 'telegram-settings', description: 'Telegram settings: access level, allowed chats, limits, downloads' })
 }
 
@@ -122,9 +106,11 @@ export const register: Register = (on) => {
             value: v.tab,
             options: [
               { value: 'overview', label: 'Overview', hotkey: 'o' },
+              { value: 'chats', label: 'Chats', hotkey: 'h' },
               { value: 'settings', label: unsaved ? 'Settings •' : 'Settings', hotkey: 's' },
             ],
-            onSelect: (tab) => void update($, view, (w) => ({ ...w, tab: tab as DashboardPane['tab'] })),
+            onSelect: (tab) =>
+              void update($, view, (w) => ({ ...w, tab: tab as DashboardPane['tab'] })).then(() => (tab === 'chats' ? chooseChats($, v.tab === 'chats') : undefined)),
           })}
         </Box>
         {v.isRefreshing ? (
@@ -135,7 +121,7 @@ export const register: Register = (on) => {
       </Box>
     )
 
-    const body = v.tab === 'settings' ? await settingsTab($, e) : await overview($, e)
+    const body = v.tab === 'settings' ? await settingsTab($, e) : v.tab === 'chats' ? await chatsTab($, e) : await overview($, e)
     return (
       <Box flexDirection="column" gap="lg">
         {tabs}
@@ -211,80 +197,21 @@ async function overview($: EngineInterface, e: RenderInput<'Pane'>): Promise<Ren
   )
 
   const hasUnread = Boolean(s.unreadMessages || s.unreadChats)
+  // Asking Claude, apart from the navigation below it.
   const actions = (
-    <Box key="actions" flexDirection="row" gap="xs" flexWrap="wrap">
-      {hasUnread ? (
-        <Button key="catch-up-all" label="Catch up on all" variant="primary" hotkey={hotkey(e.surface, 'a')} onPress={() => void askClaude($, CATCH_UP)} />
-      ) : null}
-      <Button key="search" label="Search" variant="secondary" hotkey={hotkey(e.surface, 'f')} onPress={() => void $.prompt.fill({ text: SEARCH })} />
-      <Button key="saved" label="Saved Messages" variant="secondary" hotkey={hotkey(e.surface, 'm')} onPress={() => void askClaude($, SAVED)} />
+    <Box key="actions" flexDirection="column" gap="xs">
+      {caption(ui, 'Ask Claude')}
+      <Box flexDirection="row" gap="xs" flexWrap="wrap">
+        {hasUnread ? (
+          <Button key="catch-up-all" label="Catch up on all" variant="primary" hotkey={hotkey(e.surface, 'a')} onPress={() => void askClaude($, CATCH_UP)} />
+        ) : null}
+        <Button key="ask" label="Ask about Telegram…" variant="secondary" hotkey={hotkey(e.surface, 'k')} onPress={() => void $.prompt.fill({ text: 'In my Telegram, ' })} />
+      </Box>
     </Box>
   )
 
   const chats = s.chats ?? []
   const fresh = freshness(s)
-  const nameWidth = Math.max(12, e.props.bodyColumns - (e.surface === 'terminal' ? 16 : 20))
-  const row = (c: ChatPreview, i: number) => {
-    const isSelected = v.selected === c.id
-    const select = () => void update($, view, (w) => ({ ...w, selected: w.selected === c.id ? undefined : c.id, error: undefined }))
-    const preview = c.last ? `${c.last.from ? `${c.last.from}: ` : ''}${c.last.text}` : ''
-    return (
-      <Box
-        key={`chat-${c.id}`}
-        flexDirection="column"
-        gap="xs"
-        backgroundColor={isSelected && e.surface !== 'terminal' ? '#8E8E931F' : undefined}
-        padding={e.surface !== 'terminal' ? 'xs' : undefined}
-      >
-        <Box flexDirection="row" gap={1} alignItems="center">
-          {avatar(ui, e.surface, c.title, c.id)}
-          <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-            <Box flexDirection="row" gap={1} alignItems="center">
-              <Box flexGrow={1} flexShrink={1} minWidth={0}>
-                <Button key={`open-${c.id}`} label={clip(c.title, nameWidth)} plain hotkey={hotkey(e.surface, i < 9 ? String(i + 1) : undefined)} onPress={select} />
-              </Box>
-              {c.last ? (
-                <Text size="caption" dimColor>
-                  {c.last.when}
-                </Text>
-              ) : null}
-            </Box>
-            {preview ? (
-              <Text dimColor wrap="truncate">
-                {preview}
-              </Text>
-            ) : null}
-          </Box>
-          {c.mentions ? badge(ui, e.surface, `@${c.mentions}`) : null}
-          {c.unread ? badge(ui, e.surface, c.unread > 999 ? '999+' : String(c.unread)) : badge(ui, e.surface, '•', 'muted')}
-        </Box>
-        {isSelected ? (
-          <Box flexDirection="row" gap="xs" flexWrap="wrap" paddingLeft={e.surface === 'terminal' ? 3 : 5}>
-            <Button
-              key={`catch-up-${c.id}`}
-              label="Catch up"
-              variant="primary"
-              hotkey={hotkey(e.surface, 'c')}
-              onPress={() => void askClaude($, `Catch me up on my unread messages in the Telegram chat ${chatRef(c)}`)}
-            />
-            <Button
-              key={`draft-${c.id}`}
-              label="Draft reply"
-              variant="secondary"
-              hotkey={hotkey(e.surface, 'd')}
-              onPress={() => void $.prompt.fill({ text: `Draft a reply in the Telegram chat ${chatRef(c)}: ` })}
-            />
-            {v.marking === c.id ? (
-              <Text dimColor>Marking as read…</Text>
-            ) : (
-              <Button key={`read-${c.id}`} label="Mark read" variant="secondary" onPress={() => void markRead($, c)} />
-            )}
-          </Box>
-        ) : null}
-      </Box>
-    )
-  }
-
   const more = (s.unreadChats ?? 0) - chats.length
   const list = (
     <Box key="chats" flexDirection="column" gap={1}>
@@ -299,11 +226,16 @@ async function overview($: EngineInterface, e: RenderInput<'Pane'>): Promise<Ren
           <Text dimColor>You're all caught up.</Text>
         )
       ) : (
-        chats.map(row)
+        await Promise.all(chats.map((c, i) => chatRow($, e, c, i)))
       )}
-      {more > 0 ? hint(ui, `${more} more unread ${more === 1 ? 'chat' : 'chats'}. Catch up on all covers them.`) : null}
+      {more > 0 ? hint(ui, `${more} more unread ${more === 1 ? 'chat' : 'chats'}.`) : null}
       {v.error ? hint(ui, v.error, 'error') : null}
-      {hint(ui, 'Muted and archived chats are left out.')}
+      {/* Navigation, drawn as links: it opens chats in the pane and asks Claude nothing. */}
+      <Box flexDirection="row" gap={1} flexWrap="wrap">
+        <Button key="all-chats" label="All chats ›" plain hotkey={hotkey(e.surface, 'h')} onPress={() => reported($, showChats($))} />
+        <Button key="saved" label="Saved Messages ›" plain hotkey={hotkey(e.surface, 'm')} onPress={() => reported($, openSaved($))} />
+      </Box>
+      {hint(ui, 'Muted and archived chats are left out of the counts.')}
     </Box>
   )
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Chats tab** in the dashboard: browse all your chats, filtered by All, Unread, Personal, Groups or Channels, and read one in the pane, its messages by day with photos and Load older. Reading costs no tokens, since Claude doesn't see the pane, and marks nothing as read.
+- **Search** in the dashboard is a real search field: it filters the chats as you type, and Enter searches Telegram for chats by name and messages across chats. Results open in the pane; **Ask Claude to search** hands the words to Claude instead.
+- **Chat photos** as avatars, with a mark for groups, channels and bots, and muted chats greyed. Photos are fetched only for the chats listed, two at a time, shrunk to a few KB and kept in memory.
+- The Overview keeps asking Claude (Catch up on all, Ask about Telegram…) apart from navigation (All chats, Saved Messages, the unread chats, which open in the pane). A chat's own buttons sit under **Ask Claude** in the chat.
+- A button whose work fails says why in a toast.
+
 ## 0.3.0
 
 ### Added
