@@ -1,27 +1,34 @@
 # Changelog
 
-## 0.2.8 (unreleased)
+## 0.3.0
 
-- Telegram dashboard in Claude Code (`/telegram-dashboard`, or **☰ Open** on the band): your account and access level, unread, chat and mention counts, Catch up on all, Search and Saved Messages, and the first eight unread chats with their last message. Press a chat for Catch up, Draft reply (fills the prompt box) and Mark read. Buttons name a chat to Claude by @username or id, never by its title. The unread chats come from the same request as the count, so the dashboard asks Telegram for nothing more.
-- `/telegram-settings` is the dashboard's Settings tab, redesigned: sections, the access level as three choices with the chosen one explained, allowed chats as removable chips, a check under each field before saving, and one Save bar that appears once something changed. Paths show your home folder as `~`.
-- The band gains a mentions badge, **☰ Open** (dashboard) and **↻ Refresh**. The panes, band and command rows share one look: the "Telegram" label in the theme's blue, section captions, count badges and avatars on the desktop, and key hints on the terminal.
-- Cheaper for Claude: the tool definitions take about 30% fewer tokens (shorter descriptions and schemas, and no `$schema` URLs, integer bounds or repeated titles in tools/list), and message lists about 20% fewer: each sender is named once in `peers` with `from` as its id, times are to the minute, a photo is just `"photo"`, and empty fields are left out. `get_history` reads 20 messages by default (was 30). Sends and edits no longer repeat the text back. `get_messages` returns full texts, also those cut short in a list.
-- Fewer Telegram requests: chats seen before are resolved from the session's cache, so `get_history` and `get_chat` make one request instead of two; the account is asked for once every 5 minutes, and the folder list once a minute. A flood wait up to 10 s is waited out and the request sent once more (mtcute retried up to 5 times); a longer one says how long to wait instead.
-- `node scripts/measure-tokens.ts` measures what the plugin costs in context (tools, instructions, skills, typical results).
-- `/telegram-settings` in Claude Code: a pane with the logged-in account (Log in, Log out) and the settings as a form: access level, allowed chats, download folder, send limit and message text length. Save checks the values by the same rules as at startup, writes `settings.json` (keeping its other keys) and applies it at once, with no new session; a changed access level adds or removes Claude's tools. Settings are saved only over the mod's local channel: there is no tool for Claude to change them.
-- At a glance in Claude Code: a band above the prompt reads "Telegram · @you · 12 unread in 3 chats", with Catch up and, when logged out, Log in. Hide turns it off; `/telegram-settings` turns it on again or moves it to the status line. "Unread" counts unread messages in the 100 most recent chats, without archived or muted ones. The server asks Telegram at most about once a minute.
-- The mod's local channel to the server now runs in the terminal too; there the mod asks the server where its file is.
-- `max_text_length` is documented in the README.
-- Three task skills next to the general `telegram` skill: `catch-up` summarises unread chats by importance without marking them read, `find` searches messages across chats or in one chat, and `draft-reply` saves a reply as a draft and never sends. In Claude Code they also run as `/unofficial-telegram-client:<name>`.
-- Eval suite for the skills (`claude plugin eval .`), with mocked Telegram tools and canned chats.
-- New `view_images` tool (read-only): Claude can look at the photos, static images and static stickers of up to 10 messages per call, returned as image content at a reduced size (small 320 px, medium 800 px by default, large 1280 px), at most 1 MB each and 5 MB per call. Videos, GIFs, animated stickers and self-destructing photos are not shown. The chat cards draw the images on the desktop and in VS Code; the terminal draws PNG images and a line per photo (JPEG) otherwise. PRIVACY.md and the README say that viewed images go to Claude.
-- Chat cards in Claude Code (terminal, Desktop, VS Code): Telegram calls and results are drawn as cards instead of raw JSON, folded runs of Telegram calls are unfolded, and outgoing messages are previewed (recipient and text) while the permission prompt asks. In the desktop app, which keeps such runs under its own toggle, each call opened from the run shows its result card.
-- Logout no longer fails on Windows when another Claude app or window has the session file open. It ends the session on Telegram's side (within 15 seconds, or says it couldn't), then deletes the session file, or erases its contents, including the authorization key, when the file can't be deleted. The result says what happened on each side. Calls that arrive during logout wait for it instead of reopening the file.
-- `/telegram-logout` in Claude Code logs out without asking Claude, also in auto mode, whose classifier refused the command's call for lacking a chat request.
-- QR login finishes as soon as the code is scanned. Telegram reports the scan as an update, and the plugin had the update stream off, so the login only went through when the code expired, up to 30 s later. Until someone is logged in, the client now takes the stream (and drops it unread); after the login it is off again.
-- Shorter messages: logout says "Logged out of Telegram account @name." (details only when something needs doing), the `/telegram-login` line turns into "Logged in to Telegram as …" once the login is done, and the rows of `/telegram-login` and `/telegram-logout` show a "Telegram" label instead of the plugin's full name.
-- The login pane and `/telegram-logout` work in Claude Desktop's auto mode. There the classifier refused every call the pane made, even approved ones, so the pane now reaches the server over a local channel (127.0.0.1, random port, a token in a file only your user can read) instead of MCP tool calls.
-- The session database zeroes deleted rows (`secure_delete`).
+### Added
+
+- **Dashboard** in Claude Code (`/telegram-dashboard`, or **☰ Open** on the band): your account and access level; unread, chat and mention counts; Catch up on all, Search and Saved Messages; and the first eight unread chats with their last message. Press a chat for Catch up, Draft reply or Mark read. Buttons name a chat to Claude by @username or id, never by its title.
+- **Settings tab** (`/telegram-settings`): access level, allowed chats, limits, download folder and where the at-a-glance line shows. Each field is checked as you type, and a Save bar above the form, shown once something changed, applies it at once, with no new session; a changed access level adds or removes Claude's tools. Claude has no tool that changes settings.
+- **At a glance**: a band above the prompt reads "Telegram · @you · 12 unread in 3 chats", with a mentions badge, Catch up, **☰ Open** (dashboard) and **↻ Refresh**, or Log in. Hide it with ×, or move it to the status line in Settings. Telegram is asked at most about once a minute, and not at all while it's off.
+- **Chat cards** in Claude Code: Telegram calls and results are drawn as cards (chats, messages, photos) instead of JSON, and an outgoing message is previewed (recipient and text) while the permission prompt asks.
+- **`view_images`** (read-only): Claude can look at the photos, static images and static stickers of up to 10 messages per call, at a reduced size (at most 1 MB each). Videos, GIFs, animated stickers and self-destructing photos are never sent.
+- **Task skills** next to the general `telegram` skill: `catch-up` summarises unread chats by importance without marking them read, `find` searches messages, and `draft-reply` saves a reply as a draft and never sends.
+
+### Changed
+
+- The login pane, `/telegram-logout` and the dashboard reach the plugin's server over a local channel (127.0.0.1, a token in a file only your user can read) instead of tool calls, so they work in Claude Desktop's auto mode, which refused the pane's own calls.
+- Cheaper for Claude: tool definitions take about 30% fewer tokens and message lists about 20% fewer (each sender named once, times to the minute, empty fields left out). `get_history` reads 20 messages by default (was 30). Sends and edits no longer repeat the text back; `get_messages` returns full texts.
+- Fewer Telegram requests: chats seen before are resolved from the session's cache, and the account and folder list are reused for a while. A flood wait up to 10 s is waited out and the request sent once more; a longer one says how long to wait.
+- Shorter messages: logout says "Logged out of Telegram account @name.", with details only when something needs doing, and command rows show a "Telegram" label instead of the plugin's full name.
+- Logout ends the session on Telegram's side within 15 seconds, or says it couldn't, then deletes the session file. Calls that arrive during logout wait for it.
+- The session database overwrites deleted data with zeros (`secure_delete`), and `settings.json` is saved readable only by you.
+- `send_file` refuses files in the plugin's data folder, so a message asking for "the session file" can't get the authorization key sent.
+- `download_media` saves a sender's file name without invisible formatting characters (which can disguise `.exe` as `.png`) or Windows device names, and keeps `max_size_mb` also when Telegram doesn't say the size up front.
+
+### Fixed
+
+- QR login finishes as soon as the code is scanned, instead of when it expired up to 30 s later.
+- Logout works on Windows when another Claude app or window has the session file open: the file's contents, including the authorization key, are erased instead.
+- `get_history` with `max_id` returns the messages before that id; without a cursor it used to return nothing for older ids.
+- `allowed_chats` now also limits archiving, muting, blocking, joining, creating groups and changing contacts, as the README said; before, only sends and message changes were checked.
+- A forward of more messages than `sends_per_minute` allows says so, instead of "try again in NaN s".
 
 ## 0.2.7
 

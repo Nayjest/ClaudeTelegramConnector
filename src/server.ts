@@ -43,8 +43,8 @@ async function main(): Promise<void> {
     const message = e.message
     server.registerTool(
       'status',
-      { title: 'Telegram connection status', description: 'Explains why the Telegram connector is not configured.', annotations: { readOnlyHint: true } },
-      async () => ({ isError: true, content: [{ type: 'text', text: `The Telegram connector is not configured: ${message}` }] }),
+      { title: 'Telegram connection status', description: 'Explains why the Telegram plugin is not configured.', annotations: { readOnlyHint: true } },
+      async () => ({ isError: true, content: [{ type: 'text', text: `The Telegram plugin is not configured: ${message}` }] }),
     )
     await server.connect(new StdioServerTransport())
     return

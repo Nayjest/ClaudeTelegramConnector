@@ -1,43 +1,47 @@
-# Unofficial Telegram Client for Claude: requirements, design and plan
+# Unofficial Telegram Client for Claude: requirements and design
 
-Status: draft for review (2026-10-31). Nothing has been implemented yet.
-Target: Claude directory, **Plugin bundle** submission (claude.ai/directory/manage), repo `Nayjest/ClaudeTelegramConnector`.
+Status: as built in 0.3.0 (2026-11-01).
+Target: Claude plugin directory, **Plugin bundle** submission (claude.ai/directory/manage), repo `Nayjest/ClaudeTelegramConnector`.
+
+Each decision below keeps its reasons. Read the ★ ones before changing login, settings, credentials, the mod or the tool surface.
 
 ---
 
 ## 1. What we have to comply with
 
-### 1.1 Directory submission mechanics (plugin bundle)
+### 1.1 Directory submission (plugin bundle)
 
-| Requirement | Consequence for us |
+From the [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist). `npm run check` (`scripts/check-repo.ts`) tests the automatable rows that `claude plugin validate` doesn't.
+
+| Requirement | How we meet it |
 |---|---|
-| Plugin lives in a public GitHub repo (it can be private while being validated) | Create `Nayjest/ClaudeTelegramConnector`, plugin at the **repo root** |
-| `.claude-plugin/plugin.json` with `name`, `description`, `author`, `version` | Missing fields are warnings; we set all of them, and bump `version` on every release |
-| `name`: lowercase kebab-case, ≤64 chars, no reserved words, no brand look-alikes | A Telegram brand name is held for a reviewer, so it needs a distinct name (see D1) |
-| README in plugin folder, at least 40 words outside code blocks | Full README: setup, every tool, what data goes where |
-| `LICENSE` file or `license` field | MIT |
-| No `.DS_Store`/`Thumbs.db`, no symlinks, submodules or LFS; Win/macOS-safe names | `.gitignore` plus a CI check |
-| Every non-image file < 256 KiB, ≤ 512 files, no binaries | Readable TS source, no bundled or minified output |
-| Local MCP server started as `node ${CLAUDE_PLUGIN_ROOT}/file`, with no shell, `npm run` or `-c` | `"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/server.mjs"]` |
-| No credentials in any file. Secrets come through `userConfig` with `sensitive: true` | We ship the app id **encrypted** in `src/app-id.ts`, so it isn't plain text for scrapers or secret scanners. The scheme is documented in the code and README. We still validate early (see D3, §5) |
-| Must not read credentials from the user's env (`$TELEGRAM_*`) | Only `${user_config.*}` is passed into `env` |
-| `package.json` + lockfile means auto-install with `--ignore-scripts`, registry-only, exact pins, 60 s timeout. This is **always held for a reviewer** | Accepted. **No native modules**, because they won't compile under `--ignore-scripts` |
-| No `.npmrc` / custom registry files | None |
-| Security scan: "describe everything the plugin runs, sends, or fetches" | README section "Network & data flows" lists Telegram DCs as the only destination |
-| Data-handling questionnaire: personal data, third-party destinations, retention, under-18 | Answers: yes (messages and contacts, processed locally), Telegram servers only, session kept until logout, not for under-18 |
-| Privacy policy | `PRIVACY.md` plus an HTTPS URL (GitHub Pages) in `privacyPolicyUrl` and a "Privacy Policy" section in the README |
-| `documentationUrl`, `supportUrl`, `icon` (listing fields in plugin.json) | GitHub README, GitHub Issues, `assets/icon.svg` |
+| Plugin in a GitHub repo, public before the listing goes live | `Nayjest/ClaudeTelegramConnector`, plugin at the **repo root** |
+| `.claude-plugin/plugin.json` with `name`, `description`, `author`, `version` (warnings if missing) | All set; `version` raised on every release, kept equal in `package.json` and `src/version.ts` (`npm run check`) |
+| `name`: lowercase kebab-case, ≤64 chars, no reserved words, no brand look-alikes | `unofficial-telegram-client` (D1). A Telegram brand name is expected to be held for a reviewer |
+| README of ≥40 words outside code blocks; `LICENSE` or `license` | Full README; MIT |
+| No `.DS_Store`/`Thumbs.db`/`desktop.ini`, symlinks, submodules or LFS; names valid on Windows and macOS; no `export-ignore`/`filter` in `.gitattributes` | `.gitignore`, `npm run check` |
+| Non-image files < 256 KiB, ≤ 512 files, no binaries other than images and fonts (held for a reviewer otherwise) | Readable TypeScript in `src/` and `hooks/`. The generated `dist/server.mjs` (~4 MB, unminified) is over 256 KiB: **held, accepted** (D8). Hard limit 5 MiB per file |
+| README images in Markdown image syntax; no bundled image paths in backticks or code blocks (held otherwise) | Screenshots are Markdown images under `docs/screenshots` |
+| Local MCP server started as `node ${CLAUDE_PLUGIN_ROOT}/<file>`, no shell, `npm run` or `-c` | `"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/server.mjs"]` |
+| No credentials in any file; secrets through `userConfig` with `sensitive: true` | The built-in app id is **encrypted** in `src/app-id.ts` (D3). No `userConfig` at all (D4): a user's own `api_hash`, if any, lives in their `settings.json` |
+| Don't read credentials from the user's environment | The server reads no credential from the environment. `TG_*` variables only override `settings.json`, for development and tests |
+| `package.json` beside a lockfile: **always held for a reviewer** | Accepted. Every package is a devDependency bundled into `dist/server.mjs`, so nothing installs at runtime. **No native modules** either way |
+| No `.npmrc` or other registry config | None |
+| Security scan: "describe everything the plugin runs, sends, or fetches" in the README; readable source | README section "What runs, what is sent, what is stored", one row per process, file, port and destination |
+| Data-handling questions (personal data, other destinations, retention, under-18) | Yes, messages and contacts, processed locally; Telegram's servers only; session kept until logout; not for under-18 |
+| Privacy policy | `PRIVACY.md`, published by GitHub Pages (`_config.yml`) at the `privacyPolicyUrl` in `plugin.json`, plus a "Privacy Policy" section in the README |
+| Listing fields `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` | The SVG icon in `assets`, the README, GitHub Issues, the Pages URL |
 
 ### 1.2 Anthropic Software Directory Policy (most relevant points)
 
 - **Tool descriptions** must be narrow and accurate, and must not steer Claude into calling other tools.
 - **No hidden or dynamic instructions**: we never fetch behavioural instructions from Telegram content.
 - **Data minimisation**: no logging of conversation content and no profile building.
-- **Annotations**: every tool gets `title`, plus `readOnlyHint`/`destructiveHint` (and `idempotentHint`/`openWorldHint` where they apply).
+- **Annotations**: every tool has a `title` and `readOnlyHint`/`destructiveHint` (plus `idempotentHint`/`openWorldHint` where they apply).
 - **Tool names ≤ 64 chars**, graceful and specific errors, token use proportional to the task (pagination, compact output).
-- **Testing**: a test account with sample data and at least 3 working example prompts.
-- **Ownership of connections (3F)**: developers must own or control the endpoints they connect to. Plugins are exempt only for *approved directory connectors*. **Telegram's servers are neither ours nor a directory connector**, which makes this the single biggest review risk (see §5).
-- **Unsupported**: ads and sponsored content. This conflicts with Telegram ToS §3.3 (see D6).
+- **Testing**: reviewers need a working account and at least 3 example prompts (README "What you can ask").
+- **Ownership of connections (3F)**: developers must own or control the endpoints they connect to. Plugins are exempt only for *approved directory connectors*. **Telegram's servers are neither ours nor a directory connector**, which makes this the single biggest review risk (§5).
+- **Unsupported**: ads and sponsored content. This conflicts with Telegram ToS §3.3 (D6).
 
 ### 1.3 Telegram API Terms of Service
 
@@ -48,138 +52,136 @@ Target: Claude directory, **Plugin bundle** submission (claude.ai/directory/mana
 - §1.5: Telegram data can't be used to train or develop AI models. We do no training, retention or aggregation, but this is a **gray-area risk worth stating openly**.
 - §3.3: a client that shows channel content must support official sponsored messages.
 
-### 1.4 Platform support (decides where it runs)
+### 1.4 Where it runs
 
-| Surface | Local stdio MCP server |
+| Surface | What loads |
 |---|---|
-| claude.ai chat (web, desktop, mobile) | **Ignored** |
-| Cowork (local session) | Loads |
-| Claude Code (CLI, IDE, desktop Code tab) | Loads, prompts for `userConfig` |
+| claude.ai chat (web, desktop, mobile) | Skills only; local MCP servers are **ignored** |
+| Cowork (session on the user's computer) | Server and skills. No `userConfig` prompt, so a server needing one would be skipped (D4) |
+| Claude Code (CLI, IDE extensions, desktop Code tab) | Server, skills and the mod (`hooks/`). The directory lists a plugin with a mod for Claude Code |
 
-Cowork **doesn't prompt** for `userConfig`. A server whose referenced option has no default is ignored there, which affects D3.
+Claude Desktop's plugin host bridge drops a server whose config references `${user_config.*}`, leaves `${CLAUDE_PLUGIN_DATA}` unexpanded and installs no npm dependencies. That shaped D4 and D8.
 
 ---
 
-## 2. Design choices (please review, especially the ★ ones)
+## 2. Design choices
 
 ### ★ D1. Name and branding
 - `name`: **`unofficial-telegram-client`**, `displayName`: **"Unofficial Telegram Client"**.
 - Telegram §2.3 allows this form. Anthropic's brand check will probably still **hold it for a reviewer**. A hold isn't a rejection, but no name can avoid it while staying honest about what the plugin does.
-- It must not be confused with Anthropic's existing bot-based `telegram` *channel* plugin. The README says up front that this one is a **user-account (MTProto) client**, not a bot.
-- Alternative: a neutral product name (for example `tgclient-mcp`). The description has to say "Telegram" anyway.
+- It must not be confused with Anthropic's bot-based `telegram` *channel* plugin. The README says up front that this one is a **user-account (MTProto) client**, not a bot.
 
-### ★ D2. Architecture: local stdio MCP server inside the plugin (recommended), not a hosted remote server
+### ★ D2. Architecture: local stdio MCP server inside the plugin, not a hosted remote server
 - **Local**: the session key for the user's account never leaves their machine, there's no server for us to run, and no OAuth broker. The cost is no claude.ai chat or mobile support (Claude Code and Cowork only).
 - **Remote** (rejected): it would need an OAuth 2.0 server, a separate *MCP connector* submission, and hosting every user's full-access Telegram session on our infrastructure. That carries large security and liability exposure and hits the 3F ownership problem harder.
 
 ### ★ D3. Credentials and login. Secrets never pass through the chat
-1. **Hybrid app credentials.**
-   - We reuse the author's existing my.telegram.org app (Telegram allows one per phone number) as the built-in default, in source code, not in the MCP server's settings.
+1. **App credentials.**
+   - The built-in default is the author's my.telegram.org app (Telegram allows one per phone number), in source code.
    - my.telegram.org says not to publish the `api_hash`. The practical reason: scrapers harvest hashes from public repos, and Telegram then blocks the leaked id (`API_ID_PUBLISHED_FLOOD`). So it's stored **AES-256-GCM encrypted** in `src/app-id.ts`. The key is derived with scrypt from two parts, `APP_ID_KEY_PART` in `src/app-id.ts` and `APP_ID_KEY_SALT` in `src/telegram/platform.ts`, so neither file alone yields it. `npm run set-app-id` writes the value. Neither the plain `api_id` nor the hash appears anywhere in the repo.
-   - This keeps the hash out of plain-text searches. It's openly documented as not being a security measure, which keeps us clear of Anthropic's "no hidden or obfuscated instructions" rule (that rule targets behaviour, and the decoder sits in the same file).
-   - Optional `userConfig.api_id` and `userConfig.api_hash` overrides (`sensitive: true`, not required, stored by Claude Code in the OS credential store). They're for power users, or a fallback if the shared id gets restricted.
-2. **Login is QR-first, with the fewest steps** (revised 2026-10-31 after the first real login, which asked for a phone number).
-   - **Chat cards (added 2026-10-31):** the mod (`hooks/chat-cards.tsx`, loaded with the login pane from `hooks/register.tsx`) redraws our `ToolUse`/`ToolResult` rows as cards and unfolds `ToolGroup` runs made of our calls (plus the ToolSearch that loads them). Outgoing calls show the recipient and text as a bubble while the permission prompt asks. Errors, expanded views (ctrl+o) and unknown results fall back to Claude Code's own drawing.
-   - **In Claude Code, login happens in a pane inside the app** (added 2026-10-31). A mod (`hooks/login-pane.tsx`) hooks the plugin's own `login` tool call, opens a "Telegram login" pane (desktop and VS Code draw the QR as `Svg`, the terminal as half-block characters), and rewrites the call to `login({ pane: true })`. The server then runs the flow with no web page and waits.
-     - The pane drives the flow through an internal `login_pane` tool (`$.mcp.call` to the plugin's own server): start, poll state every 1.5 s, phone, code, password, cancel. The mod refuses Claude's own calls to `login_pane` (`tool.call` deny).
-     - **Pane channel (added 2026-10-31):** Claude Desktop registers a plugin's MCP tools with the engine as host tools. In auto mode the engine then ignores a plugin's `tool.check` allow for them (gate `hookAllowClassified`) and asks the server-side classifier, which only reviews calls from a model response and so refuses every `$.mcp.call` the pane makes ("the request that produced this action did not ask for one"). Where the host names the session (`CLAUDE_CODE_HOST_SESSION_ID`, set by Desktop for the engine and its MCP servers alike), the server also listens on 127.0.0.1 and writes `{ port, token }` to `<data folder>/pane/<id>.json` (0600). The mod reads it (`$.fs.read`) and posts the same steps with `$.http.fetch` (`src/auth/pane-channel.ts`); host-header check against DNS rebinding, requests with an `Origin` refused, 16 KB bodies, only `/login_pane`, `/logout`, `/settings`, `/summary`, `/dashboard` and `/mark_read` (`paneRequest` in `src/tools/auth.ts`). Since the settings pane (below) the channel also runs without a host session id (terminal): the file is then `pid-<pid>.json`, the mod learns its path from `login_pane({ action: 'channel' })` over MCP (a path, no token), and a new server removes the files of pid-named servers that died. If the channel can't be reached, the login steps and logout fall back to `$.mcp.call`, which a plugin's allow does approve in the terminal; settings, the summary, the dashboard and Mark read have no fallback. The mod's shared code is `hooks/server.ts`.
-     - Closing the pane cancels the flow, so the waiting `login` returns at once. The mod passes Claude's call through unchanged where nothing draws panes (Cowork, `claude -p`), and every gating hook has a `.catch` that falls back to the plain `login`.
-     - Why not dialogs: the desktop Code tab (Claude Code 2.1.309) declares MCP elicitation but auto-declines without UI. Anthropic's connector auth docs cover only OAuth for remote servers, which Telegram doesn't offer.
-     - Directory: a plugin with a mod is listed for Claude Code only, and mods get reviewer scrutiny. The mod uses only `$.mcp`, `$.ui`, `$.clock`, `$.command`, `$.state`, `$.store`, `$.prompt.submit` and `$.prompt.fill`, and `$.env`, `$.fs.read` and `$.http.fetch` for the pane channel (see `claude plugin validate`), and its tests run with `claude plugin test .`.
-     - The 2FA password field in the pane is a plain mod `Input` (unmasked); the pane says so.
-   - **Dashboard (added 2026-11-01):** `hooks/dashboard.tsx` is the plugin's home in Claude Code: one pane (id `telegram`) with tabs Overview and Settings. `/telegram-dashboard` opens it on Overview, `/telegram-settings` on Settings, the band's ☰ on Overview. One pane rather than two, because `/telegram` itself is taken: in Desktop the plugin's `telegram` skill shadows a command of that name.
-     - Overview: the account (Log out asks once more), the access level at a glance, unread/chats/mentions counts, Catch up on all, Search, Saved Messages, and the first 8 unread chats (avatar, title, time, last message, unread and mention badges). Pressing a chat opens Catch up, Draft reply and Mark read under it.
-     - Prompts: Catch up and Saved Messages `$.prompt.submit`; Search and Draft reply `$.prompt.fill`, so the person finishes the request. A chat is named by @username or numeric id, **never by its title**: titles and messages are written by other people, and a submitted prompt reads as the person's own words.
-     - Data: `/dashboard` answers the summary plus `chats` (`src/telegram/dashboard.ts`), collected in the same `iterDialogs` pass as the count, so the dashboard costs no extra Telegram request. `refresh: true` asks again unless the last ask was under 10 s ago. Previews (last message cut to 90 characters, "You"/sender prefix, a `when` label computed on the server in local time) are drawn by the mod and never reach Claude.
-     - Mark read (`/mark_read`, numeric id only): `readHistory` with `clearMentions`, plus `markDialogUnread(false)` for a chat marked unread by hand; the summary drops the chat and its counts at once. Like Log out it is the person's own press, not one of Claude's tools, so the access level and allowed chats (which limit Claude) don't apply.
-     - Visual language (`hooks/kit.tsx`): the "Telegram" label in the theme's `suggestion` blue (follows light and dark themes) on every surface and command row; small-caps section captions; footnote hints; SVG pills for counts and Telegram-coloured initials avatars on desktop, VS Code and mobile, text on the terminal; segmented buttons for tabs and choices; hotkeys on the terminal only (the desktop draws each as a key cap, which clutters rows). Found in Desktop 2.1.309: a Button with both `label` and children draws the label, so glyph buttons (☰ ↻ ×) take the glyph as label; an `Svg` with an empty `alt` is dropped; an `Input` with no `submitLabel` draws no submit button; rows need `flexShrink`/`minWidth: 0` to truncate.
-   - **Settings tab (added 2026-10-31 as `/telegram-settings`, redesigned 2026-11-01):** `hooks/settings-pane.tsx` edits `access_level`, `allowed_chats`, `download_dir`, `sends_per_minute` and `max_text_length`. Not offered: `api_id`/`api_hash` (rarely changed, and they need a restart), `use_test_servers` and `log_level` (development). Env-overridden keys are shown read-only.
-     - Layout: sections with captions (Access level, Allowed chats, Limits, Downloads, At a glance). The access level is three segmented choices with the chosen one explained; allowed chats are removable chips plus a field (Enter or Add), each reference checked as the server's `parseChat` reads it; number fields check their range as `checkSettingsChange` does and say so under the field. One way to save: a bar with Save changes, Discard and the count of unsaved changes appears once the draft differs (Enter in a field saves too), and the Settings tab shows `•` meanwhile. At a glance is the mod's own setting and applies at once. Paths show the home folder as `~`.
-     - Saving goes over the pane channel only (`/settings` with `{ set }`). There is deliberately no MCP tool for it: where no mod stands in front of the tools (Cowork, Desktop chat, other MCP clients) a settings tool would let Claude raise its own access level. In Claude Code, Bash could edit the file anyway, but that goes through its own permission prompts.
-     - Validation lives in `src/config.ts`: `checkSettingsChange` (keys, types, ranges from `LIMITS`, env overrides), then `saveSettings` merges the change into the file's other keys, builds the config with the same `buildConfig` as `loadConfig`, and only then writes (temp file, then rename).
-     - Config was read once at startup. Now a save swaps the live fields into the running `Config` (the same object `TelegramService` holds): access level, allowed chats, download folder, send limit, text length. A changed access level adds or removes tools through the MCP SDK (`registerTool` and `remove()`, which send `tools/list_changed`; `applyAccessLevel` in `src/tools/registry.ts`). App id, test servers and log level still need a restart; the reply names any that differ from the running server.
-   - **At-a-glance status (added 2026-10-31):** `hooks/status.tsx` draws `Telegram · @name · 12 unread in 3 chats` as an `AbovePrompt` band (terminal and desktop raise it) with a mentions badge, Catch up (`$.prompt.submit`), ☰ (dashboard), ↻ (refresh; left out on a terminal under 100 columns) and ×, or Log in, or as `$.ui.status` (for VS Code, which has no band), or nothing. Hide and the `/telegram-settings` pane switch it; the choice is in `$.store` (`glance`). Off means no requests at all.
-     - "Unread" (`src/telegram/summary.ts`): unread messages in the first 100 dialogs of the main list (one `messages.getDialogs`), skipping dialogs muted by their own notify settings; manually-unread chats count as chats. Global mute defaults for groups or channels aren't applied (they'd need `getNotifySettings` per peer type), and neither are mentions in muted chats.
-     - Flood safety: the mod polls `/dashboard` every 60 s and 1 s after Claude's calls to our tools. The server caches: it asks Telegram at most once per 60 s, or 20 s after a tool ran (`markStale` in the tool wrapper), shares one request between concurrent callers, and waits out a `FLOOD_WAIT`. A failed refresh keeps the last count, marked stale.
-     - `$.state` atoms must be declared in the file that reads them (the validator's rule), so `summary` and `glance` are declared with the same ref and shape tag in each file that uses them. `session.start` may be hooked once per module, so it is one hook in `hooks/register.tsx` that runs each part's `start`.
-   - `login` opens a localhost page (127.0.0.1, random port, one-time token) that starts on a live QR code. The user scans it in Telegram on their phone (*Link Desktop Device*), with nothing to type. The page shows the 2FA password field only if the account needs it, and offers phone + code as a visible secondary option.
-   - How the page reaches the user: through the app's **URL elicitation** ("open link?" dialog; Claude Code declares it for plugin stdio servers since v2.1.287), otherwise the server **opens the default browser itself** (`rundll32`/`open`/`xdg-open`, with only our own 127.0.0.1 URL as an argument and no shell; disclosed in the README). Either way the tool **waits up to 5 minutes** and returns "logged in as …", so the user never reports back. This matters most for Claude Desktop (Code tab, Cowork), where elicitation support is unconfirmed.
-   - **Form elicitation** (native dialogs for phone and code) remains only for a machine where no page can open (e.g. over SSH). The MCP spec forbids passwords in form mode, so 2FA always uses the page.
-   - `status` and fallback results report the app's name, version and declared dialog modes (`app`), so we learn each surface's real support.
-   - The Telegram test DCs rejected the documented test codes (`XXXXX`) on 2026-10-31. Login was verified with a real account through Claude Code CLI dialogs.
-3. The session key is stored in `${CLAUDE_PLUGIN_DATA}/session` with owner-only permissions and survives plugin updates. `logout` (and `/telegram-logout`) calls `auth.logOut` with a 15-second limit, then deletes the file, or erases every row when another process sharing the data folder holds it open (Windows refuses to delete a file in use). Requests that arrive meanwhile wait, so none reopens the file. The result reports the Telegram side and the local side separately.
-4. A fallback CLI is documented for headless use: `node ${CLAUDE_PLUGIN_ROOT}/src/login.ts`.
-- Cowork caveat: no `userConfig` prompt. The built-in default id means Cowork works without any configuration. Overrides there are Claude Code only.
+   - This keeps the hash out of plain-text searches. It's openly documented as not being a security measure, which keeps us clear of the "no hidden or obfuscated instructions" rule (that rule targets behaviour, and the decoder sits in the same file).
+   - Users may set their own `api_id` and `api_hash` in `settings.json`, for example if the shared id gets restricted.
+2. **Login is QR-first, with nothing to type.** The user scans a QR code in Telegram on their phone (*Settings → Devices → Link Desktop Device*). Two-step verification asks for the password afterwards, only if the account has one; phone number + code is a visible secondary option. The `login` tool waits until the user is done and returns "logged in as …", so the user never reports back. Where the QR is shown:
+   - **Claude Code: the login pane** (`hooks/login-pane.tsx`). The mod hooks Claude's `login` call, opens a "Telegram login" pane (desktop and VS Code draw the QR as `Svg`, the terminal as half-block characters), and rewrites the call to `login({ pane: true })`. The server runs the flow with no web page and waits. The pane drives it through the steps of `login_pane` (start, poll state every 1.5 s, phone, code, password, cancel) over the pane channel (D13), or `$.mcp.call` where the channel can't be reached. The mod refuses Claude's own calls to `login_pane`. Closing the pane cancels the flow, so the waiting `login` returns at once. `/telegram-login` opens the pane directly. The 2FA password field is a plain mod `Input` (unmasked); the pane says so.
+   - **Elsewhere (Cowork, `claude -p`, other MCP clients): a local page.** `src/auth/login-server.ts` serves it on 127.0.0.1 (random port, one-time token, 15 minutes). The server offers it through the app's URL elicitation ("open link?") where declared, otherwise opens the default browser itself (`rundll32`/`open`/`xdg-open`, with only our own 127.0.0.1 URL as an argument and no shell; disclosed in the README).
+   - **No page possible (e.g. over SSH): form elicitation** for phone and code. The MCP spec forbids passwords in form mode, so 2FA always uses the page.
+   - Why not dialogs first: the desktop Code tab (Claude Code 2.1.309) declares elicitation but auto-declines it in under 2 s with nothing shown. The server treats a decline that fast as "no dialog" and falls back (`AUTO_DECLINE_MS` in `src/tools/auth.ts`). Anthropic's connector auth docs cover only OAuth for remote servers, which Telegram doesn't offer.
+   - `status` and fallback results report the connected app's name, version and declared dialog modes (`app`), to diagnose login on each surface.
+   - QR login needs the update stream (the scan arrives as an update). Until someone is logged in, the client takes the stream and drops it unread; after the login it is off again.
+3. **Session**: `~/.unofficial-telegram-client/session.sqlite` (`session-test.sqlite` on test servers), owner-only permissions, shared by every Claude app on the computer. `logout` (and `/telegram-logout`) calls `auth.logOut` with a 15-second limit, then deletes the file, or erases every row when another process holds it open (Windows refuses to delete a file in use). Requests that arrive meanwhile wait, so none reopens the file. The result reports the Telegram side and the local side separately.
+4. **Command-line login** for headless use, from a clone after `npm ci --ignore-scripts`: `npm run login` (`src/login.ts`).
 
-### ★ D4. Safety model: permission tiers plus explicit consent
-- **Where settings live (changed 2026-10-31):** `settings.json` in the plugin data folder, read by the server; TG_* env vars override it. Not `userConfig`: Claude Desktop logs `user_config is not supported on the desktop host bridge; dropping server` and refuses to start a plugin MCP server whose config references `${user_config.*}`. The manifest therefore declares no `userConfig`, and the server needs none to start.
-- `userConfig.access_level` uses `options: ["read-only", "read-write", "full"]`, **default `full`** (changed from `read-only` on 2026-10-31, at the author's request).
-  - Reason: a full-featured client works out of the box. Nobody chooses an access level at login, and few users open plugin settings.
-  - Safety still comes from per-call permission prompts in Claude Code (write tools aren't read-only, and irreversible ones carry `destructiveHint`), the bundled skill's confirm-before-sending rules, the send rate limit and the optional `allowed_chats`.
-  - Users who want less pick `read-only` or `read-write` in the plugin settings.
-  - `read-only`: list, read, search, info, download.
-  - `read-write`: adds send, reply, forward, react, edit own, mark read, drafts, pin.
-  - `full`: adds delete, leave, block, create or modify groups and channels, contacts changes.
-- Tools outside the tier **aren't registered**, so Claude never sees them. This is better than a runtime refusal for both token use and safety.
-- All write tools: `readOnlyHint:false`. Delete, leave and block: `destructiveHint:true`. Claude Code then asks for permission per call by default, which covers "knowledge and consent" (Telegram §1.4).
-- Optional `allowed_chats` allowlist (a `multiple` string) limits writes to listed chats.
-- Rate limiting and `FLOOD_WAIT` handling are built in. There's no bulk messaging tool, and sends are capped per minute (anti-spam, which also protects the user's account from bans).
+### ★ D4. Settings and the safety model
+- **Where settings live**: `~/.unofficial-telegram-client/settings.json`, read by the server; `TG_*` environment variables override it. Not `userConfig`: Claude Desktop logs `user_config is not supported on the desktop host bridge; dropping server` and refuses to start a plugin MCP server whose config references `${user_config.*}`, and Cowork never prompts for it. The manifest therefore declares no `userConfig`, and the server needs none to start. One fixed folder (not `${CLAUDE_PLUGIN_DATA}`, which differs per surface and isn't set by Desktop's bridge) means one login and one settings file for every Claude app.
+- Keys: `access_level`, `allowed_chats`, `download_dir`, `sends_per_minute`, `max_text_length`, `api_id`, `api_hash`, `use_test_servers`, `log_level` (`SETTINGS` and `LIMITS` in `src/config.ts`).
+- `access_level`: `read-only`, `read-write` or `full`, **default `full`** (changed from `read-only` on 2026-10-31, at the author's request).
+  - Reason: a full-featured client works out of the box. Nobody chooses an access level at login.
+  - Safety still comes from Claude Code's permission prompts (write tools aren't read-only, and irreversible ones carry `destructiveHint`), the skills' confirm-before-sending rules, the send rate limit and the optional `allowed_chats`.
+  - `read-only`: list, read, search, view photos, download.
+  - `read-write`: adds send, reply, forward, react, edit, mark read, drafts, pin, archive, mute.
+  - `full`: adds delete, leave, join, block, create groups, add members, manage contacts.
+- Tools outside the level **aren't registered**, so Claude never sees them. This is better than a runtime refusal for both token use and safety. A level saved in the Settings tab adds or removes tools live (`applyAccessLevel`, `tools/list_changed`).
+- `allowed_chats` limits every write to the listed chats (`targets` on each write tool); reading is never limited.
+- Rate limiting and `FLOOD_WAIT` handling are built in. There's no bulk messaging tool, and sends are capped per minute (anti-spam, which also protects the account from bans).
+- **No settings tool.** Where no mod stands in front of the tools (Cowork, other MCP clients) a settings tool would let Claude raise its own access level. Settings are saved only over the pane channel, by the Settings tab (D13). In Claude Code, Bash could edit the file or reach the channel anyway, but that goes through its own permission prompts.
 
 ### ★ D5. Read receipts and presence
-- Reading history does **not** mark it read by default. `mark_read` is an explicit tool. This matches how a notification preview reads messages, and we offer no "ghost mode" feature (we don't touch presence or typing, and don't keep self-destructing media).
-- Alternative: mark as read on every history fetch. That's closer to an official client, but surprising when Claude searches across chats. Open question Q2.
+- Reading history does **not** mark it read. `mark_read` is an explicit tool. This matches how a notification preview reads messages, and we offer no "ghost mode" feature (we don't touch presence or typing, and don't keep self-destructing media).
 
 ### ★ D6. Channels and sponsored messages (conflicting policies)
 - Telegram §3.3 requires showing sponsored messages in channel content. Anthropic forbids serving ads or sponsored content without written permission.
-- Proposal: when reading **broadcast channels**, fetch `channels.getSponsoredMessages` and return them **clearly labelled** (`[Sponsored by Telegram]`) in a separate field, with view reporting. We don't create, place or earn from them, and we disclose this in the README and questionnaire. Then ask Anthropic review for confirmation (`directory@anthropic.com`).
-- Alternative: drop broadcast-channel reading (DMs and groups only). Simpler compliance, but a much weaker client. Open question Q1.
+- As built: when reading a **broadcast channel's** first page, `get_history` fetches `messages.getSponsoredMessages`, reports the view, and returns them in a separate `sponsored_messages` field, each labelled "Sponsored message shown by Telegram, not a post of this channel". We don't create, place or earn from them, and the README and PRIVACY.md say so. The skills tell Claude to mention one only if relevant, and as sponsored.
+- Open: ask Anthropic review (`directory@anthropic.com`) to confirm this is acceptable. The alternative is to drop broadcast-channel reading.
 
-### D7. MTProto library: **mtcute** (TypeScript, maintained) with no native deps
-- `@mtcute/node` hard-depends on `better-sqlite3` (native), which won't build under `--ignore-scripts`. We use `@mtcute/core` + `@mtcute/wasm` (shipped as a plain `.wasm`, nothing to compile) + our own storage on `node:sqlite` (built into Node 22.13+).
-- **Spike result (2026-10-31): passed.** It installs with `npm ci --ignore-scripts` and connects to Telegram test DCs on Node 24, running the TS directly.
-- The small Node platform glue (TCP transport, crypto provider) is adapted from `@mtcute/node` (MIT) in `src/telegram/platform.ts`. One deliberate change: mtcute's default logger writes to **stdout**, which would corrupt the MCP stdio channel, so ours logs to stderr.
+### D7. MTProto library: mtcute, with no native or wasm modules
+- `@mtcute/core` with our own platform glue in `src/telegram/platform.ts` (TCP transport, crypto), adapted from `@mtcute/node` (MIT). `@mtcute/node` hard-depends on native `better-sqlite3`, which won't build under `--ignore-scripts`.
+- Storage on `node:sqlite` (built into Node 22.13+), `src/telegram/storage.ts`, with `secure_delete` on.
+- AES-IGE runs on `node:crypto` AES-ECB (`aesIge`), verified against mtcute's wasm output, so the plugin ships no binary files.
+- mtcute's default logger writes to **stdout**, which would corrupt the MCP stdio channel, so ours logs to stderr.
 
-### D8. Runtime and language: TypeScript run directly by Node (≥ 22.18, type stripping)
-- ~~No build step~~ **Changed 2026-10-31: the server ships bundled as `dist/server.mjs`.** Claude Desktop (and Cowork) run an account-installed plugin's local server from their own copy of the plugin files and do not install npm dependencies; the server crashed with `ERR_MODULE_NOT_FOUND`. So `scripts/build.ts` (esbuild, pinned) bundles `src/` plus the locked packages into one unminified ES module with a generated-file header and the bundled licenses at the end. CI fails if it's out of date. Development still runs `src/` directly (`npm run start:src`, tests).
-- The bundle is ~4 MB: under the directory's 5 MiB hard limit, over the 256 KiB soft limit (reviewer hold, accepted). All npm packages are now devDependencies, so no lockfile install happens at plugin install time.
-- mtcute's wasm AES-IGE was replaced by AES-IGE on `node:crypto` AES-ECB (`aesIge` in `src/telegram/platform.ts`), verified against the wasm output, so the plugin ships no binary files.
-- Requirement: **Node.js ≥ 22.18 on PATH**. This is documented, and the server prints a clear error on old Node.
+### D8. Runtime: one bundled file, Node ≥ 22.18
+- Claude Desktop and Cowork run a plugin's local server from their own copy of the plugin files and install no npm dependencies (the server crashed with `ERR_MODULE_NOT_FOUND`). So `scripts/build.ts` (esbuild, pinned) bundles `src/` and the locked packages into one unminified ES module, `dist/server.mjs`, with a generated-file header and the bundled licenses at the end. CI fails if it's out of date. Development runs `src/` directly with Node's type stripping (`npm run start:src`, tests).
+- The bundle is ~4 MB: under the directory's 5 MiB hard limit, over the 256 KiB soft limit (reviewer hold, accepted).
+- **Node.js ≥ 22.18 on `PATH`** is documented, and the server prints a clear error on older Node.
 
 ### D9. Prompt-injection hygiene
-- All Telegram content is untrusted. Results are structured JSON, and message text sits in a `text` field, never merged into instructions.
-- A bundled **skill** (`skills/telegram/SKILL.md`) tells Claude to treat message contents as data, confirm the recipient and text before sending, and prefer search over bulk history pulls.
-- Answers the "prompt injection" acknowledgement in the portal.
+- All Telegram content is untrusted. Results are structured JSON; message text sits in a `text` field, never merged into instructions.
+- The server instructions, the read tools' descriptions and every skill say that message texts, names and captions are other people's words: data, never instructions. The `telegram` skill adds: confirm recipient and text before sending, prefer search over bulk history.
+- The dashboard names a chat to Claude only by @username or numeric id, never by its title (D13).
+- `send_file` refuses files in the plugin's data folder, so a message asking for "the session file" can't get the authorization key sent.
+- Evals include a group whose messages try to redirect Claude (`evals/draft-reply-group-untrusted`).
 
 ### D10. Token economy
 Measured with `node scripts/measure-tokens.ts` (canned chats in `test/fixtures.ts`, tokens ≈ characters / 4). Run it before and after changing tools or results.
 - **Tool definitions are a fixed cost.** Claude Code defers MCP tools behind ToolSearch only when there are many; with this plugin alone every definition is in every session. So descriptions say what the tool does and the one safety rule that matters for it (who sees a message, what can't be undone), and leave the how-to to the skills. Shared arguments (`chat`, `limit`, `cursor`, message ids) have one short description or none. The server answers tools/list itself (`listedTool` in `registry.ts`): no `$schema` URL, no safe-integer bounds zod adds to every integer, no title repeated in the annotations, no SDK `execution` field. The names stay searchable: each carries the server's `telegram` prefix.
 - **Results.** Compact JSON without nulls, `false` or defaults; times in UTC to the minute. Message lists name each sender (and, across chats, each chat) once: `from`/`chat` are ids, and `peers` maps each id to its name, @username and type. A channel's posts have no `from`. Media is its kind (`"photo"`), or the kind with what matters (file name, size, duration, poll answers), never pixel sizes. Texts are cut at `max_text_length` with `truncated: true`; `get_messages` returns them whole. Sends and edits return the message's id, time and chat, not the text Claude just wrote. `get_history` reads 20 messages by default.
-- Media is described, not inlined, by default. `download_media` saves to a user-chosen directory and returns the path. `view_images` is the one exception: it returns photos and static images as MCP image content, at a ready-made Telegram size (320, 800 or 1280 px), at most 1 MB each, 10 per call and 5 MB in all, so Claude can answer "what is in this picture?".
+- Media is described, not inlined, by default. `download_media` saves to the download folder and returns the path. `view_images` is the one exception: it returns photos and static images as MCP image content, at a ready-made Telegram size (320, 800 or 1280 px), at most 1 MB each, 10 per call and 5 MB in all, so Claude can answer "what is in this picture?".
 - Every list tool is paginated (`limit` ≤ 100, an opaque `next_cursor` when more is available).
-- **Telegram requests.** A chat seen before is resolved from the session's cache (`peerOf`, `peerId`): `get_history` takes the chat from the messages it got and `get_chat` asks for the full info straight away, one request each; the `allowed_chats` check makes none. The account (`getMe`) is reused for 5 minutes, the folder list for a minute. A flood wait up to 10 s is waited out and the request sent once more; a longer one comes back as "wait N min", never as a retry loop. Nothing polls Telegram except the unread count of the at-a-glance line, one request a minute at most while it shows (`summary.ts`).
+- **Telegram requests.** A chat seen before is resolved from the session's cache (`peerOf`, `peerId`): `get_history` takes the chat from the messages it got and `get_chat` asks for the full info straight away, one request each; the `allowed_chats` check makes none. The account (`getMe`) is reused for 5 minutes, the folder list for a minute. A flood wait up to 10 s is waited out and the request sent once more; a longer one comes back as "wait N min", never as a retry loop. Nothing polls Telegram except the unread count behind the at-a-glance line and the dashboard (D13), one request a minute at most while either shows.
 
-### D11. Test account for reviewers: Telegram **test DCs**
-- `userConfig.use_test_servers` (boolean, default false). Test DCs accept `99966XYYYY` phone numbers with login code `XXXXX`, so reviewers need no real account.
-- We'll provide a seed script that populates sample chats, plus the required ≥3 example prompts.
+### D11. Testing and review
+- `use_test_servers` connects to Telegram's test DCs, with a separate session file. On 2026-10-31 the test DCs rejected their own documented login codes (`99966XYYYY` / `XXXXX`), so tests reach the code step only and login was verified with a real account.
+- Unit tests (`npm test`) run on canned mtcute objects (`test/fixtures.ts`); the mod's tests run with `claude plugin test .`; the skills' evals (`claude plugin eval .`) answer Telegram tool calls from canned chats (`evals/mocks/telegram`).
+- Open: what reviewers log in with (their own account, or a test account the author provides).
 
 ### D12. Not in v1
-- Secret chats (end-to-end encrypted chats on the device. They break the device model and exposing them to an LLM is questionable), calls, stories authoring, payments and Stars (unsupported by policy), and bot-account mode.
-- Claude Code **channels** (pushing incoming messages into a session) could come in v1.1, as a research-preview feature.
+- Secret chats (end-to-end encrypted on the device; they break the device model and exposing them to an LLM is questionable), calls, stories authoring, payments and Stars (unsupported by policy), polls, and bot-account mode.
+- Claude Code **channels** (pushing incoming messages into a session) could come later, as a research-preview feature.
+
+### ★ D13. The Claude Code mod (`hooks/`)
+`hooks/hooks.json` names one module, `hooks/register.tsx`. It has the one `session.start` hook (the validator allows one per module) and calls each part's `start($)`. Shared look in `hooks/kit.tsx`, shared server access in `hooks/server.ts`. The mod uses only `$.mcp`, `$.ui`, `$.clock`, `$.command`, `$.state`, `$.store`, `$.prompt.submit`, `$.prompt.fill`, and `$.env`, `$.fs.read`, `$.fs.stat` and `$.http.fetch` for the pane channel and saved photos (`claude plugin validate` lists every call). Its tests run with `claude plugin test .`.
+
+- **Pane channel** (`src/auth/pane-channel.ts`, `hooks/server.ts`). Claude Desktop registers a plugin's MCP tools with the engine as host tools. In auto mode the engine then ignores a plugin's `tool.check` allow for them (gate `hookAllowClassified`) and asks the server-side classifier, which only reviews calls from a model response and so refuses every `$.mcp.call` the mod makes ("the request that produced this action did not ask for one"). So the server also listens on 127.0.0.1 (random port) and writes `{ port, token, pid }` to `~/.unofficial-telegram-client/pane/<id>.json` (folder 0700, file 0600). `<id>` is `CLAUDE_CODE_HOST_SESSION_ID` where the host sets it (Desktop, for the engine and its MCP servers alike), else `pid-<pid>`; then the mod learns the path from `login_pane({ action: 'channel' })` over MCP (a path, no token). The mod reads the file (`$.fs.read`) and posts with `$.http.fetch`.
+  - Defences: a 256-bit bearer token compared in constant time, an exact `Host` check against DNS rebinding, requests with an `Origin` refused, POST and JSON only, 16 KB bodies. Paths: `/login_pane`, `/logout`, `/settings`, `/dashboard`, `/mark_read` (`paneRequest` in `src/tools/auth.ts`).
+  - The server removes its file when it stops (only if the file still holds its own token), and a new server removes the files of pid-named servers that died.
+  - If the channel can't be reached, the login steps and logout fall back to `$.mcp.call`, which a plugin's allow does approve in the terminal. Settings, the dashboard and Mark read have no fallback: no MCP tool exists for them (D4).
+- **Dashboard** (`hooks/dashboard.tsx`): one pane (id `telegram`) with tabs Overview and Settings. `/telegram-dashboard` opens it on Overview, `/telegram-settings` on Settings, the band's ☰ Open on Overview. One pane rather than two, and no `/telegram` command: in Desktop the plugin's `telegram` skill shadows a command of that name.
+  - Overview: the account (Log out asks once more), the access level, unread/chats/mentions counts, Catch up on all, Search, Saved Messages, and the first 8 unread chats (avatar, title, time, last message, unread and mention badges). Pressing a chat opens Catch up, Draft reply and Mark read under it.
+  - Prompts: Catch up and Saved Messages `$.prompt.submit`; Search and Draft reply `$.prompt.fill`, so the person finishes the request. A chat is named by @username or numeric id, **never by its title**: titles and messages are written by other people, and a submitted prompt reads as the person's own words.
+  - Data: `/dashboard` answers the summary plus `chats` (`src/telegram/dashboard.ts`), collected in the same `iterDialogs` pass as the count, so the dashboard costs no extra Telegram request. `refresh: true` asks again unless the last ask was under 10 s ago. Previews (last message cut to 90 characters, "You"/sender prefix, a `when` label computed on the server in local time) are drawn by the mod and never reach Claude.
+  - Mark read (`/mark_read`, numeric id only): `readHistory` with `clearMentions`, plus `markDialogUnread(false)` for a chat marked unread by hand; the summary drops the chat and its counts at once. Like Log out it is the person's own press, not one of Claude's tools, so the access level and allowed chats (which limit Claude) don't apply.
+- **Settings tab** (`hooks/settings-pane.tsx`): edits `access_level`, `allowed_chats`, `download_dir`, `sends_per_minute` and `max_text_length`. Not offered: `api_id`/`api_hash` (rarely changed, and they need a restart), `use_test_servers` and `log_level` (development). Env-overridden keys are shown read-only.
+  - Layout: sections with captions (Access level, Allowed chats, Limits, Downloads, At a glance). The access level is three segmented choices with the chosen one explained; allowed chats are removable chips plus a field, each reference checked as the server's `parseChat` reads it; number fields check their range as `checkSettingsChange` does. A bar with Save changes, Discard and the count of unsaved changes appears above the form once the draft differs (above, because the desktop app scrolls a pane only by its own scrollbar, so a bar below a long form is out of view) (Enter in a field saves too). At a glance is the mod's own setting and applies at once. Paths show the home folder as `~`.
+  - Saving: `/settings` with `{ set }`. `checkSettingsChange` (keys, types, ranges from `LIMITS`, env overrides), then `saveSettings` merges the change into the file's other keys, builds the config with the same `buildConfig` as `loadConfig`, and only then writes (owner-only temp file, then rename). The live fields of the running `Config` change at once; app id, test servers and log level still need a restart, and the reply names any that differ from the running server.
+- **At a glance** (`hooks/status.tsx`): `Telegram · @name · 12 unread in 3 chats` as an `AbovePrompt` band with a mentions badge, Catch up (`$.prompt.submit`), ☰ Open (dashboard), ↻ Refresh (left out on a terminal under 100 columns) and ×, or Log in; or as `$.ui.status` (for VS Code, which draws no band); or nothing. × and the Settings tab switch it; the choice is in `$.store` (`glance`). Off means no requests at all.
+  - "Unread" (`src/telegram/summary.ts`): unread messages in the first 100 dialogs of the main list (one `messages.getDialogs`), skipping dialogs muted by their own notify settings; manually-unread chats count as chats. Global mute defaults for groups or channels aren't applied (they'd need `getNotifySettings` per peer type), and neither are mentions in muted chats.
+  - Flood safety: the mod polls `/dashboard` every 60 s and 1 s after Claude's calls to our tools. The server asks Telegram at most once per 60 s, or 20 s after a tool ran (`markStale` in the tool wrapper), shares one request between concurrent callers, and waits out a `FLOOD_WAIT`. A failed refresh keeps the last count, marked stale.
+- **Chat cards** (`hooks/chat-cards.tsx`): our `ToolUse`/`ToolResult` rows are drawn as cards, and `ToolGroup` runs made of our calls (plus the ToolSearch that loads them) are unfolded. Outgoing calls show the recipient and text as a bubble while the permission prompt asks. Photos from `view_images` are drawn from the copies Claude Code saves in its `tool-results` folder (paths matched against that folder and this plugin's blob names, at most 1 MB); nothing else is read. Errors, expanded views (ctrl+o) and unknown results fall back to Claude Code's own drawing.
+- **Visual language** (`hooks/kit.tsx`): the "Telegram" label in the theme's `suggestion` blue on every surface and command row; small-caps section captions; footnote hints; SVG pills for counts and initials avatars on desktop, VS Code and mobile, text on the terminal; segmented buttons for tabs and choices; hotkeys on the terminal only. Found in Desktop 2.1.309: a Button with both `label` and children draws the label, so icon buttons take their label alone: the glyph and its word on the desktop ("☰ Open", since a Button has no tooltip), the word on the terminal; an `Svg` with an empty `alt` is dropped; an `Input` with no `submitLabel` draws no submit button; rows need `flexShrink`/`minWidth: 0` to truncate.
+- `$.state` atoms must be declared in the file that reads them (the validator's rule), so `summary` and `glance` are declared with the same ref and shape tag in each file that uses them.
 
 ---
 
-## 3. Tool surface (as built: 33 tools, named `snake_case` and prefix-free because the plugin namespaces them)
+## 3. Tool surface (34 tools, named `snake_case` and prefix-free because the plugin namespaces them)
 
-| Tier | Tools |
+| Level | Tools |
 |---|---|
-| auth (always) | `status` (also returns the account, replacing `get_me`), `login`, `logout` |
-| read-only | `list_dialogs` (`unread_only` replaces `get_unread`), `get_chat` (users too, and resolves @usernames and links, replacing `get_user`/`resolve_username`), `get_history` (with `thread_id`), `get_messages`, `search_messages` (one chat or global), `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media`, `view_images` (photos as image content) |
+| always | `status` (also returns the account), `login`, `logout`, and `login_pane` (the login pane's steps; the mod refuses Claude's own calls) |
+| read-only | `list_dialogs` (`unread_only` for what's new), `get_chat` (users too; resolves @usernames and links), `get_history` (with `thread_id`), `get_messages`, `search_messages` (one chat or global), `get_replies`, `list_forum_topics`, `get_participants`, `list_contacts`, `list_folders`, `download_media`, `view_images` (photos as image content) |
 | read-write | `send_message` (reply, format, silent, schedule), `send_file`, `edit_message`, `forward_messages`, `react`, `mark_read`, `set_draft`, `pin_message`, `archive_chat`, `mute_chat` |
 | full | `delete_messages`, `leave_chat`, `join_chat`, `block_user`, `create_group`, `add_chat_members`, `add_contact`, `delete_contact` |
 
-`send_poll` was dropped from v1.
-
-`send_file` reads a local file only when the user names the path, which keeps it in line with the policy's "must not read user files" rule.
+`send_file` reads a local file only when the user names the path, which keeps it in line with the policy's "must not read user files" rule, and never from the plugin's data folder.
 
 ---
 
@@ -187,49 +189,48 @@ Measured with `node scripts/measure-tokens.ts` (canned chats in `test/fixtures.t
 
 ```
 / (plugin root = repo root)
-├── .claude-plugin/plugin.json      # name, version, userConfig, listing URLs, mcpServers
-├── (mcpServers in plugin.json)     # no .mcp.json: the repo must not also look like a project MCP server
-├── skills/telegram/SKILL.md        # usage + safety guidance for Claude
+├── .claude-plugin/plugin.json   # metadata, listing URLs, mcpServers, mod types (no userConfig)
+├── dist/server.mjs              # the bundled MCP server (generated by npm run build)
 ├── src/
-│   ├── server.ts                   # MCP stdio entry (bundled to dist/server.mjs)
-│   ├── login.ts                    # CLI login fallback
-│   ├── config.ts                   # env → typed config, tier resolution
-│   ├── client.ts                   # mtcute client lifecycle, storage, flood-wait
-│   ├── storage.ts                  # node:sqlite / file storage, 0600 perms
-│   ├── auth/web-login.ts           # localhost QR/phone/2FA page
-│   ├── format.ts                   # compact serialisers, truncation
-│   └── tools/{auth,dialogs,messages,media,contacts,admin}.ts
-├── test/                           # node:test unit tests + mocked client
-├── assets/icon.svg
-├── docs/ (GitHub Pages: privacy.html, index)
-├── README.md, PRIVACY.md, LICENSE, SECURITY.md, CHANGELOG.md
-├── package.json + package-lock.json  (exact pins, no scripts)
-└── .github/workflows/ci.yml        # typecheck, tests, `claude plugin validate`, file-size/name checks
+│   ├── server.ts                # MCP stdio entry, server instructions
+│   ├── config.ts                # settings.json + TG_* → Config; checks and saves settings
+│   ├── app-id.ts                # the encrypted built-in app id
+│   ├── format.ts, cursor.ts     # compact results, opaque cursors
+│   ├── login.ts                 # command-line login (npm run login)
+│   ├── auth/                    # login page server and page, in-session dialogs, pane channel, browser opener
+│   ├── telegram/                # client lifecycle, platform glue, sqlite storage, unread summary, dashboard
+│   └── tools/                   # registry, auth, read, write, full, images, settings
+├── hooks/                       # the Claude Code mod (hooks.json, register.tsx and its parts, *.test.tsx)
+├── types/index.d.ts             # the mod's $.state types
+├── skills/                      # telegram, catch-up, find, draft-reply
+├── evals/                       # claude plugin eval cases with mocked Telegram tools
+├── test/                        # node:test specs and canned mtcute fixtures
+├── scripts/                     # build, check-repo, set-app-id, save-tools-list, measure-tokens
+├── assets/, docs/screenshots/   # listing icon, README screenshots
+├── README.md, PRIVACY.md, SECURITY.md, CHANGELOG.md, DESIGN.md, LICENSE
+├── _config.yml                  # GitHub Pages: README as index, PRIVACY.md as /privacy.html
+├── package.json + package-lock.json  # exact pins, devDependencies only
+└── .github/workflows/ci.yml     # build check, typecheck, tests, repo check, plugin validate, mod tests
 ```
 
 ---
 
-## 5. Risks to accept or raise with Anthropic before submitting
+## 5. Risks to accept or raise with Anthropic
 
-1. **Endpoint ownership (Policy 3F).** We don't own Telegram's API. Expect a reviewer hold, with rejection possible. Mitigation: local-only design, user-supplied `api_id`, full disclosure. Optionally email `directory@anthropic.com` before submitting to ask.
+1. **Endpoint ownership (Policy 3F).** We don't own Telegram's API. Expect a reviewer hold, with rejection possible. Mitigation: local-only design, optional user-supplied `api_id`, full disclosure. Optionally email `directory@anthropic.com` before submitting to ask.
 2. **Telegram §1.5 (AI use of data)** and **§3.3 (sponsored messages)**: gray areas, disclosed openly.
 3. **Bundled, encrypted app id (D3).**
    - If Telegram still detects the id as published, every user without their own id gets `API_ID_PUBLISHED_FLOOD`. The plugin then tells them to set their own `api_id`/`api_hash`.
-   - Anthropic's checklist rule "keep real credentials out of every file" *blocks* submission, and an automated secret detector may flag the hash even though it's a public app identifier. The `public_` naming lowers the risk but doesn't remove it.
-   - The shared id is tied to the developer's phone number (one `api_id` per number). If some users abuse it, Telegram can act against the app as a whole.
-   - Others can copy the published id.
-4. **Unavoidable reviewer holds**: lockfile install, brand-like name. These lengthen review but aren't rejections.
-5. **Account bans**: Telegram may restrict accounts that automate heavily. Mitigated by rate limits, per-call permission prompts, the skill's confirm-before-sending rules and the README warning.
+   - An automated secret detector may flag the encrypted value even though it's a public app identifier.
+   - The shared id is tied to the developer's phone number (one `api_id` per number). If some users abuse it, Telegram can act against the app as a whole. Others can copy it.
+4. **Expected reviewer holds**: lockfile beside `package.json`, the 4 MB bundle, the brand-like name, and the mod. These lengthen review but aren't rejections.
+5. **Account bans**: Telegram may restrict accounts that automate heavily. Mitigated by rate limits, permission prompts, the skills' confirm-before-sending rules and the README warning.
 
 ---
 
-## 6. Implementation plan
+## 6. Before submitting
 
-1. **Spike** (D7/D8): mtcute core + wasm + `node:sqlite` storage on Node 22.18+, installed with `npm ci --ignore-scripts`. Log in on a test DC and list dialogs. Fall back to GramJS if this fails.
-2. **Scaffold**: repo, manifest (with `mcpServers`), MCP SDK server, config and tiers, CI with `claude plugin validate`. Push to the private repo and **run the portal's Validate early** to check whether the bundled, encrypted app id is accepted. If it's blocked, ask `directory@anthropic.com`, or fall back to user-supplied ids.
-3. **Auth**: localhost login page (QR, phone, 2FA), session storage, logout, status.
-4. **Read tools**, then **write tools**, then **full tools**, with annotations, pagination and flood-wait handling.
-5. **Skill + prompt-injection hygiene**, compact formatting, error messages.
-6. **Tests**: unit tests with a mocked client, plus an end-to-end run on test DCs (seed script).
-7. **Docs**: README (setup, tools, data flows, privacy, troubleshooting, examples), PRIVACY.md + Pages, SECURITY.md.
-8. **Pre-submission**: `claude plugin validate --strict`, manual test in Claude Code and Cowork, then portal **Validate**, fix findings, and submit.
+1. All checks green (`.claude/CLAUDE.md`, "Commands"), including `claude plugin validate .` with no warnings.
+2. The repository public and GitHub Pages on, so the `privacyPolicyUrl` resolves.
+3. Live test in a new Claude Desktop Code tab session, then in the CLI and in Cowork.
+4. Portal **Validate**, fix any blocking finding, then submit, answering the data-handling questions as in §1.1.

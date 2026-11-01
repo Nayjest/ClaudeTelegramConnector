@@ -11,6 +11,8 @@ const ADDITIVE = { readOnlyHint: false, destructiveHint: false, openWorldHint: t
 
 const ONLY_ON_REQUEST = 'Only on an explicit request for this exact action.'
 
+const INVITE_LINK = /^(https?:\/\/)?t(elegram)?\.me\/(\+|joinchat\/)/
+
 export const fullTools = [
   defineTool({
     name: 'delete_messages',
@@ -53,13 +55,17 @@ export const fullTools = [
     tier: 'full',
     annotations: { ...ADDITIVE, idempotentHint: true },
     input: { chat: z.string().min(1).describe('@username, t.me link or invite link.') },
+    // An invite link names no chat until it's used, so with allowed_chats set only public chats can be joined.
+    targets: (a) => (INVITE_LINK.test(a.chat) ? [] : [a.chat]),
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
-      const ref = /^(https?:\/\/)?t(elegram)?\.me\/(\+|joinchat\/)/.test(a.chat) ? a.chat : parseChat(a.chat)
+      const invite = INVITE_LINK.test(a.chat)
+      if (invite && ctx.config.allowedChats.length > 0) throw new Error("Invite links can't be checked against allowed_chats. Use the chat's @username.")
+      const ref = invite ? a.chat : parseChat(a.chat)
       const res = await client.joinChat(ref)
       if (res.status === 'ok') return { joined: true, chat: peerRef(res.chat) }
       if (res.status === 'request_sent') return { joined: false, request_sent: true, note: 'The chat admins must approve the join request.' }
-      return { joined: false, note: 'This chat requires completing a bot web app to join, which this connector does not support.' }
+      return { joined: false, note: 'Joining this chat needs a bot web app, which this plugin does not support.' }
     },
   }),
 
@@ -70,6 +76,7 @@ export const fullTools = [
     tier: 'full',
     annotations: { ...DESTRUCTIVE, idempotentHint: true },
     input: { user: chatArg, unblock: z.boolean().optional() },
+    targets: (a) => [a.user],
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       if (a.unblock) await client.unblockUser(parseChat(a.user))
@@ -85,6 +92,7 @@ export const fullTools = [
     tier: 'full',
     annotations: ADDITIVE,
     input: { title: z.string().min(1).max(128), users: z.array(chatArg).min(1).max(50) },
+    targets: (a) => a.users,
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       const res = await client.createGroup({ title: a.title, users: a.users.map(parseChat) })
@@ -119,6 +127,7 @@ export const fullTools = [
       last_name: z.string().max(64).optional(),
       share_phone: z.boolean().optional().describe("Share the user's own phone number with them."),
     },
+    targets: (a) => [a.user],
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       const user = await client.addContact({ userId: parseChat(a.user), firstName: a.first_name, lastName: a.last_name, sharePhone: a.share_phone })
@@ -133,6 +142,7 @@ export const fullTools = [
     tier: 'full',
     annotations: { ...DESTRUCTIVE, idempotentHint: true },
     input: { users: z.array(chatArg).min(1).max(50) },
+    targets: (a) => a.users,
     async run(ctx, a) {
       const client = await ctx.tg.authorized()
       const removed = await client.deleteContacts(a.users.map(parseChat))

@@ -10,8 +10,9 @@ You can expect an acknowledgement within 3 working days, and a fix or mitigation
 
 ## Scope
 
-- The MCP server in `src/`, including the local login page (`src/auth/`).
-- How the session file is stored (`src/telegram/storage.ts`).
+- The MCP server in `src/`, including the local login page and the panes' local channel (`src/auth/`).
+- The Claude Code mod in `hooks/`: the login pane, dashboard, settings, at-a-glance line and chat cards.
+- How the session file and `settings.json` are stored (`src/telegram/storage.ts`, `src/config.ts`).
 - Ways message content from other Telegram users could make the plugin take actions the user didn't request.
 
 ## Supported versions

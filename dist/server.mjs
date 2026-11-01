@@ -4211,50 +4211,50 @@ var require_fast_uri = __commonJS({
       return serialize2(resolved, schemelessOptions);
     }
     __name(resolve, "resolve");
-    function resolveComponent(base, relative, options, skipNormalization) {
+    function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
         base = parse7(serialize2(base, options), options);
-        relative = parse7(serialize2(relative, options), options);
+        relative2 = parse7(serialize2(relative2, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative.scheme) {
-        target.scheme = relative.scheme;
-        target.userinfo = relative.userinfo;
-        target.host = relative.host;
-        target.port = relative.port;
-        target.path = removeDotSegments(relative.path || "");
-        target.query = relative.query;
+      if (!options.tolerant && relative2.scheme) {
+        target.scheme = relative2.scheme;
+        target.userinfo = relative2.userinfo;
+        target.host = relative2.host;
+        target.port = relative2.port;
+        target.path = removeDotSegments(relative2.path || "");
+        target.query = relative2.query;
       } else {
-        if (relative.userinfo !== void 0 || relative.host !== void 0 || relative.port !== void 0) {
-          target.userinfo = relative.userinfo;
-          target.host = relative.host;
-          target.port = relative.port;
-          target.path = removeDotSegments(relative.path || "");
-          target.query = relative.query;
+        if (relative2.userinfo !== void 0 || relative2.host !== void 0 || relative2.port !== void 0) {
+          target.userinfo = relative2.userinfo;
+          target.host = relative2.host;
+          target.port = relative2.port;
+          target.path = removeDotSegments(relative2.path || "");
+          target.query = relative2.query;
         } else {
-          if (!relative.path) {
+          if (!relative2.path) {
             target.path = base.path;
-            if (relative.query !== void 0) {
-              target.query = relative.query;
+            if (relative2.query !== void 0) {
+              target.query = relative2.query;
             } else {
               target.query = base.query;
             }
           } else {
-            if (relative.path[0] === "/") {
-              target.path = removeDotSegments(relative.path);
+            if (relative2.path[0] === "/") {
+              target.path = removeDotSegments(relative2.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target.path = "/" + relative.path;
+                target.path = "/" + relative2.path;
               } else if (!base.path) {
-                target.path = relative.path;
+                target.path = relative2.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative.path;
+                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
               }
               target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
             }
-            target.query = relative.query;
+            target.query = relative2.query;
           }
           target.userinfo = base.userinfo;
           target.host = base.host;
@@ -4262,7 +4262,7 @@ var require_fast_uri = __commonJS({
         }
         target.scheme = base.scheme;
       }
-      target.fragment = relative.fragment;
+      target.fragment = relative2.fragment;
       return target;
     }
     __name(resolveComponent, "resolveComponent");
@@ -55374,36 +55374,36 @@ var Message = class {
     if (this.raw._ === "messageService" || !this.raw.replyMarkup) {
       return null;
     }
-    const rm2 = this.raw.replyMarkup;
-    switch (rm2._) {
+    const rm3 = this.raw.replyMarkup;
+    switch (rm3._) {
       case "replyKeyboardHide":
         return {
           type: "reply_hide",
-          selective: rm2.selective
+          selective: rm3.selective
         };
       case "replyKeyboardForceReply":
         return {
           type: "force_reply",
-          singleUse: rm2.singleUse,
-          selective: rm2.selective,
-          placeholder: rm2.placeholder
+          singleUse: rm3.singleUse,
+          selective: rm3.selective,
+          placeholder: rm3.placeholder
         };
       case "replyKeyboardMarkup":
         return {
           type: "reply",
-          resize: rm2.resize,
-          singleUse: rm2.singleUse,
-          selective: rm2.selective,
-          persistent: rm2.persistent,
-          forceReply: rm2.forceReply,
-          placeholder: rm2.placeholder,
-          buttons: _rowsTo2d(rm2.rows)
+          resize: rm3.resize,
+          singleUse: rm3.singleUse,
+          selective: rm3.selective,
+          persistent: rm3.persistent,
+          forceReply: rm3.forceReply,
+          placeholder: rm3.placeholder,
+          buttons: _rowsTo2d(rm3.rows)
         };
       case "replyInlineMarkup":
         return {
           type: "inline",
-          forceReply: rm2.forceReply,
-          buttons: _inlineRowsTo2d(rm2.rows)
+          forceReply: rm3.forceReply,
+          buttons: _inlineRowsTo2d(rm3.rows)
         };
       default:
         assertNever2();
@@ -96607,7 +96607,7 @@ function saveSettings(running, change) {
   mkdirSync2(running.dataDir, { recursive: true, mode: 448 });
   const tmp = `${running.settingsFile}.${process.pid}.tmp`;
   writeFileSync2(tmp, `${JSON.stringify(file2, null, 2)}
-`);
+`, { mode: 384 });
   renameSync(tmp, running.settingsFile);
   const restartNeeded = Object.entries(RESTART_FIELDS).filter(([field]) => config2[field] !== running[field]).map(([, name]) => name);
   return { config: config2, restartNeeded };
@@ -106195,7 +106195,7 @@ TelegramClient.prototype.recreateDc = function(...args) {
 };
 
 // src/version.ts
-var VERSION = "0.2.8";
+var VERSION = "0.3.0";
 
 // src/telegram/storage.ts
 import { chmodSync, closeSync, existsSync, mkdirSync as mkdirSync3, openSync } from "node:fs";
@@ -106442,7 +106442,7 @@ var TelegramService = class {
     let timer;
     const timeout = new Promise((_, reject) => {
       const ms = this.logoutTimeoutMs;
-      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${ms / 1e3}s.`)), ms);
+      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${ms / 1e3} s.`)), ms);
     });
     try {
       return await Promise.race([
@@ -106465,11 +106465,12 @@ var TelegramService = class {
   checkSendRate(count = 1) {
     const now = Date.now();
     this.#sendTimes = this.#sendTimes.filter((t) => now - t < 6e4);
-    if (this.#sendTimes.length + count > this.config.sendsPerMinute) {
-      const waitSec = Math.ceil((6e4 - (now - this.#sendTimes[0])) / 1e3);
-      throw new Error(
-        `Send limit reached (${this.config.sendsPerMinute} per minute, set by sends_per_minute). Try again in ${waitSec}s. The limit protects the account from Telegram's anti-spam restrictions.`
-      );
+    const limit = this.config.sendsPerMinute;
+    if (count > limit) throw new Error(`At most ${limit} messages a minute (sends_per_minute): send fewer at once.`);
+    if (this.#sendTimes.length + count > limit) {
+      const freeAt = this.#sendTimes[this.#sendTimes.length + count - limit - 1];
+      const waitSec = Math.ceil((6e4 - (now - freeAt)) / 1e3);
+      throw new Error(`Send limit reached (${limit} a minute, sends_per_minute). Try again in ${waitSec} s.`);
     }
     for (let i = 0; i < count; i++) this.#sendTimes.push(now);
   }
@@ -108578,33 +108579,17 @@ __name(describeError, "describeError");
 
 // src/auth/in-session.ts
 var MAX_ATTEMPTS = 3;
-async function loginInSession(client, form, opts = {}) {
-  const allowQr = opts.allowQr ?? true;
+async function loginInSession(client, form) {
   let note = "";
   let phone = "";
   let sent2 = null;
   for (let attempt = 0; attempt < MAX_ATTEMPTS && !sent2; attempt++) {
-    const properties = {
-      phone: { type: "string", title: "Phone number", description: "International format, for example +44 7700 900123" }
-    };
-    if (allowQr) {
-      properties.method = {
-        type: "string",
-        title: "How to log in",
-        oneOf: [
-          { const: "qr", title: "Scan a QR code with Telegram on my phone (opens a page on this computer)" },
-          { const: "phone", title: "Phone number and login code" }
-        ],
-        default: "qr"
-      };
-    }
     const answer = await form(`${note}Log in to your Telegram account. Your phone number goes only to Telegram; Claude does not see it.`, {
       type: "object",
-      properties,
-      required: allowQr ? ["method"] : ["phone"]
+      properties: { phone: { type: "string", title: "Phone number", description: "International format, for example +44 7700 900123" } },
+      required: ["phone"]
     });
     if (!answer) return { status: "cancelled" };
-    if (allowQr && answer.method === "qr") return { status: "use_page" };
     phone = String(answer.phone ?? "").replace(/[\s()-]/g, "");
     if (!/^\+?\d{6,15}$/.test(phone)) {
       note = "That does not look like a phone number. ";
@@ -109097,9 +109082,7 @@ async function checkAllowed(ctx, refs) {
   for (const ref of refs) {
     if (allowedIds.has(await peerId(client, ref))) continue;
     const peer = await peerOf(client, ref);
-    throw new Error(
-      `"${peer.displayName}" is not in the allowed_chats setting, so this plugin will not change it. If the user wants to allow it, they can add it to allowed_chats in the plugin settings.json (the status tool shows where it is).`
-    );
+    throw new Error(`"${peer.displayName}" isn't in allowed_chats, so this plugin won't change it. The user can add it in /telegram-settings or settings.json.`);
   }
 }
 __name(checkAllowed, "checkAllowed");
@@ -109202,7 +109185,7 @@ function chatPreview(d, now = /* @__PURE__ */ new Date()) {
 }
 __name(chatPreview, "chatPreview");
 async function markChatRead(ctx, chat) {
-  if (typeof chat !== "number" || !Number.isSafeInteger(chat)) throw new Error("chat must be a numeric chat id");
+  if (typeof chat !== "number" || !Number.isSafeInteger(chat)) throw new Error("chat must be a numeric chat id.");
   const client = await ctx.tg.authorized();
   await client.readHistory(parseChat(String(chat)), { clearMentions: true });
   if (unreadSummary(ctx.tg).isMarkedUnread(chat)) {
@@ -109443,16 +109426,14 @@ async function paneRequest(ctx, path, body) {
   if (path === "/login_pane") {
     const { action, value } = body;
     if (!PANE_ACTIONS.includes(action)) return { isError: true, text: `Unknown action: ${String(action)}` };
-    if (value !== void 0 && (typeof value !== "string" || value.length > 256)) return { isError: true, text: "value must be a string of up to 256 characters" };
+    if (value !== void 0 && (typeof value !== "string" || value.length > 256)) return { isError: true, text: "value must be a string of up to 256 characters." };
     run = /* @__PURE__ */ __name(() => paneStep(ctx, action, value), "run");
   } else if (path === "/logout") {
     run = /* @__PURE__ */ __name(() => logOut2(ctx), "run");
   } else if (path === "/settings") {
     const { set: set2 } = body;
-    if (set2 !== void 0 && (!set2 || typeof set2 !== "object" || Array.isArray(set2))) return { isError: true, text: "set must be an object of settings" };
+    if (set2 !== void 0 && (!set2 || typeof set2 !== "object" || Array.isArray(set2))) return { isError: true, text: "set must be an object of settings." };
     run = /* @__PURE__ */ __name(async () => set2 === void 0 ? settingsView(ctx) : saveSettingsChange(ctx, set2), "run");
-  } else if (path === "/summary") {
-    run = /* @__PURE__ */ __name(() => unreadSummary(ctx.tg).get(), "run");
   } else if (path === "/dashboard") {
     run = /* @__PURE__ */ __name(() => unreadSummary(ctx.tg).dashboard(body.refresh === true), "run");
   } else if (path === "/mark_read") {
@@ -109519,7 +109500,7 @@ var authTools = [
       page.stop();
       let result;
       try {
-        result = await loginInSession(client, (message2, schema) => formDialog(ctx, message2, schema), { allowQr: false });
+        result = await loginInSession(client, (message2, schema) => formDialog(ctx, message2, schema));
       } catch (e) {
         if (e instanceof DialogsUnavailable) return linkResult(ctx, await startPage(ctx, client, "qr"), "qr");
         throw e;
@@ -109532,8 +109513,6 @@ var authTools = [
           return { logged_in: false, cancelled: true, note: "The user closed the login dialog. Only try again if they ask." };
         case "failed":
           throw new Error(`Login failed: ${result.error}`);
-        case "use_page":
-          return linkResult(ctx, await startPage(ctx, client, "qr"), "qr");
         case "need_password": {
           const passwordPage = await startPage(ctx, client, "password");
           return linkResult(ctx, passwordPage, "password");
@@ -109568,6 +109547,7 @@ var authTools = [
 var DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: true };
 var ADDITIVE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
 var ONLY_ON_REQUEST = "Only on an explicit request for this exact action.";
+var INVITE_LINK = /^(https?:\/\/)?t(elegram)?\.me\/(\+|joinchat\/)/;
 var fullTools = [
   defineTool({
     name: "delete_messages",
@@ -109608,13 +109588,17 @@ var fullTools = [
     tier: "full",
     annotations: { ...ADDITIVE, idempotentHint: true },
     input: { chat: external_exports.string().min(1).describe("@username, t.me link or invite link.") },
+    // An invite link names no chat until it's used, so with allowed_chats set only public chats can be joined.
+    targets: /* @__PURE__ */ __name((a) => INVITE_LINK.test(a.chat) ? [] : [a.chat], "targets"),
     async run(ctx, a) {
       const client = await ctx.tg.authorized();
-      const ref = /^(https?:\/\/)?t(elegram)?\.me\/(\+|joinchat\/)/.test(a.chat) ? a.chat : parseChat(a.chat);
+      const invite = INVITE_LINK.test(a.chat);
+      if (invite && ctx.config.allowedChats.length > 0) throw new Error("Invite links can't be checked against allowed_chats. Use the chat's @username.");
+      const ref = invite ? a.chat : parseChat(a.chat);
       const res = await client.joinChat(ref);
       if (res.status === "ok") return { joined: true, chat: peerRef(res.chat) };
       if (res.status === "request_sent") return { joined: false, request_sent: true, note: "The chat admins must approve the join request." };
-      return { joined: false, note: "This chat requires completing a bot web app to join, which this connector does not support." };
+      return { joined: false, note: "Joining this chat needs a bot web app, which this plugin does not support." };
     }
   }),
   defineTool({
@@ -109624,6 +109608,7 @@ var fullTools = [
     tier: "full",
     annotations: { ...DESTRUCTIVE, idempotentHint: true },
     input: { user: chatArg, unblock: external_exports.boolean().optional() },
+    targets: /* @__PURE__ */ __name((a) => [a.user], "targets"),
     async run(ctx, a) {
       const client = await ctx.tg.authorized();
       if (a.unblock) await client.unblockUser(parseChat(a.user));
@@ -109638,6 +109623,7 @@ var fullTools = [
     tier: "full",
     annotations: ADDITIVE,
     input: { title: external_exports.string().min(1).max(128), users: external_exports.array(chatArg).min(1).max(50) },
+    targets: /* @__PURE__ */ __name((a) => a.users, "targets"),
     async run(ctx, a) {
       const client = await ctx.tg.authorized();
       const res = await client.createGroup({ title: a.title, users: a.users.map(parseChat) });
@@ -109670,6 +109656,7 @@ var fullTools = [
       last_name: external_exports.string().max(64).optional(),
       share_phone: external_exports.boolean().optional().describe("Share the user's own phone number with them.")
     },
+    targets: /* @__PURE__ */ __name((a) => [a.user], "targets"),
     async run(ctx, a) {
       const client = await ctx.tg.authorized();
       const user = await client.addContact({ userId: parseChat(a.user), firstName: a.first_name, lastName: a.last_name, sharePhone: a.share_phone });
@@ -109683,6 +109670,7 @@ var fullTools = [
     tier: "full",
     annotations: { ...DESTRUCTIVE, idempotentHint: true },
     input: { users: external_exports.array(chatArg).min(1).max(50) },
+    targets: /* @__PURE__ */ __name((a) => a.users, "targets"),
     async run(ctx, a) {
       const client = await ctx.tg.authorized();
       const removed = await client.deleteContacts(a.users.map(parseChat));
@@ -109693,7 +109681,7 @@ var fullTools = [
 
 // src/tools/read.ts
 import { createWriteStream } from "node:fs";
-import { mkdir, stat as stat2 } from "node:fs/promises";
+import { mkdir, rm as rm2, stat as stat2 } from "node:fs/promises";
 import { extname, join as join3 } from "node:path";
 import { Writable } from "node:stream";
 
@@ -109979,7 +109967,8 @@ var readTools = [
     async run(ctx, { chat, limit, thread_id, min_id, max_id, cursor }) {
       const client = await ctx.tg.authorized();
       const input2 = await client.resolvePeer(parseChat(chat));
-      const page = thread_id ? await client.searchMessages({ chatId: input2, threadId: thread_id, limit, minId: min_id, maxId: max_id, offset: decodeCursor(cursor) }) : await client.getHistory(input2, { limit, minId: min_id, maxId: max_id, offset: decodeCursor(cursor) });
+      const offset = decodeCursor(cursor) ?? (max_id ? { id: max_id, date: 0 } : void 0);
+      const page = thread_id ? await client.searchMessages({ chatId: input2, threadId: thread_id, limit, minId: min_id, maxId: max_id, offset: decodeCursor(cursor) }) : await client.getHistory(input2, { limit, minId: min_id, maxId: max_id, offset });
       const peer = page[0]?.chat ?? await peerOf(client, input2);
       return compact({
         chat: peerRef(peer),
@@ -110142,7 +110131,7 @@ var readTools = [
       const [msg] = await client.getMessages(parseChat(chat), [message_id]);
       if (!msg) throw new Error("No message with that id in this chat.");
       const media = msg.media;
-      if (!(media instanceof FileLocation$1)) throw new Error(`This message has no downloadable file (${media ? media.type : "no media"}).`);
+      if (!(media instanceof FileLocation$1)) throw new Error(media ? `This message's ${media.type} can't be downloaded.` : "This message has no file.");
       const size = media.fileSize;
       if (size && size > max_size_mb * 1024 * 1024) {
         throw new Error(`The file is ${(size / 1024 / 1024).toFixed(1)} MB, above max_size_mb (${max_size_mb}).`);
@@ -110151,16 +110140,30 @@ var readTools = [
       const path = await freePath(ctx.config.downloadDir, fileNameFor(msg));
       const out = Writable.toWeb(createWriteStream(path, { flags: "wx" }));
       const writer = out.getWriter();
-      for await (const chunk of client.downloadAsIterable(media)) await writer.write(chunk);
+      let written = 0;
+      for await (const chunk of client.downloadAsIterable(media)) {
+        written += chunk.length;
+        if (written > max_size_mb * 1024 * 1024) {
+          await writer.abort();
+          await rm2(path, { force: true });
+          throw new Error(`The file is larger than max_size_mb (${max_size_mb}).`);
+        }
+        await writer.write(chunk);
+      }
       await writer.close();
       return { saved_to: path, size_bytes: (await stat2(path)).size, type: media.type };
     }
   }),
   viewImagesTool
 ];
+function safeFileName(name) {
+  const clean = name.replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, "_").replace(new RegExp("\\p{Cf}", "gu"), "").trim().replace(/[. ]+$/, "");
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean) ? `_${clean}` : clean;
+}
+__name(safeFileName, "safeFileName");
 function fileNameFor(msg) {
   const media = msg.media;
-  const original = media.fileName?.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim();
+  const original = media.fileName ? safeFileName(media.fileName) : "";
   if (original) return original;
   const ext = media.type === "photo" ? ".jpg" : mimeExt(media.mimeType);
   return `telegram-${Math.abs(msg.chat.id)}-${msg.id}${ext}`;
@@ -110186,8 +110189,8 @@ async function freePath(dir, name) {
 __name(freePath, "freePath");
 
 // src/tools/write.ts
-import { stat as stat3 } from "node:fs/promises";
-import { isAbsolute } from "node:path";
+import { realpath, stat as stat3 } from "node:fs/promises";
+import { isAbsolute, relative } from "node:path";
 
 // node_modules/entities/dist/esm/decode-codepoint.js
 var _a3;
@@ -113351,6 +113354,12 @@ function scheduleDate(iso) {
   return date5;
 }
 __name(scheduleDate, "scheduleDate");
+async function inDataDir(path, dataDir) {
+  const [file2, dir] = await Promise.all([realpath(path).catch(() => path), realpath(dataDir).catch(() => dataDir)]);
+  const rel = process.platform === "win32" ? relative(dir.toLowerCase(), file2.toLowerCase()) : relative(dir, file2);
+  return rel === "" || !rel.startsWith("..") && !isAbsolute(rel);
+}
+__name(inDataDir, "inDataDir");
 function sent(msg) {
   return { sent: true, message: sentMessage(msg) };
 }
@@ -113407,6 +113416,7 @@ var writeTools = [
       if (!isAbsolute(a.path)) throw new Error("path must be absolute.");
       const info = await stat3(a.path).catch(() => null);
       if (!info?.isFile()) throw new Error(`No file at ${a.path}.`);
+      if (await inDataDir(a.path, ctx.config.dataDir)) throw new Error("Files in the plugin's data folder (the Telegram session) can't be sent.");
       const client = await ctx.tg.authorized();
       ctx.tg.checkSendRate();
       const media = a.send_as === "document" ? factories_exports.document(a.path) : a.send_as === "photo" ? factories_exports.photo(a.path) : factories_exports.auto(a.path);
@@ -113537,6 +113547,7 @@ var writeTools = [
     tier: "read-write",
     annotations: { ...WRITE, idempotentHint: true, openWorldHint: false },
     input: { chat: chatArg, archived: external_exports.boolean().default(true) },
+    targets: /* @__PURE__ */ __name((a) => [a.chat], "targets"),
     async run(ctx, a) {
       const client = await ctx.tg.authorized();
       if (a.archived) await client.archiveChats(parseChat(a.chat));
@@ -113554,6 +113565,7 @@ var writeTools = [
       chat: chatArg,
       mute_hours: external_exports.number().min(0).optional().describe("0 unmutes; omit for forever.")
     },
+    targets: /* @__PURE__ */ __name((a) => [a.chat], "targets"),
     async run(ctx, a) {
       const client = await ctx.tg.authorized();
       const peer = await client.resolvePeer(parseChat(a.chat));
@@ -113594,8 +113606,8 @@ async function main() {
     const message2 = e.message;
     server.registerTool(
       "status",
-      { title: "Telegram connection status", description: "Explains why the Telegram connector is not configured.", annotations: { readOnlyHint: true } },
-      async () => ({ isError: true, content: [{ type: "text", text: `The Telegram connector is not configured: ${message2}` }] })
+      { title: "Telegram connection status", description: "Explains why the Telegram plugin is not configured.", annotations: { readOnlyHint: true } },
+      async () => ({ isError: true, content: [{ type: "text", text: `The Telegram plugin is not configured: ${message2}` }] })
     );
     await server.connect(new StdioServerTransport());
     return;

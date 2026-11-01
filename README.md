@@ -20,11 +20,11 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 
 ## How it looks
 
-In Claude Code, the plugin's tool calls are drawn as Telegram-style cards: here, reading Saved Messages, and Claude looking at a photo there with `view_images`.
+In Claude Code, the plugin's tool calls are drawn as Telegram-style cards. Here Claude reads Saved Messages, then looks at a photo there with `view_images`.
 
-<img src="docs/screenshots/chat-cards.png" alt="A Claude desktop app session: the request to show the last 3 Saved Messages, then a Read history card with each message's sender, time, id and file, and a View images row" width="600">
+![A Claude desktop app session: the request to show the last 3 Saved Messages, then a Read history card with each message's sender, time, id and file, and a View images row](docs/screenshots/chat-cards.png)
 
-<img src="docs/screenshots/photo-card.png" alt="A View images card in the Claude desktop app: the photo from Saved Messages with its size and message id, then Claude's description of it" width="600">
+![A View images card in the Claude desktop app: the photo from Saved Messages with its size and message id, then Claude's description of it](docs/screenshots/photo-card.png)
 
 ## Requirements
 
@@ -33,7 +33,7 @@ In Claude Code, the plugin's tool calls are drawn as Telegram-style cards: here,
 
 ## Install and log in
 
-1. Install **Unofficial Telegram Client** from the Claude plugin directory, or in Claude Code run `/plugin` and pick it.
+1. Install **Unofficial Telegram Client** from the Claude plugin directory: *Customize → Plugins → Discover* in the Claude app, or `/plugin directory` in Claude Code.
 2. Optionally adjust the settings (see below). The default access level is **full**: Claude can do everything a Telegram app can. Choose `read-only` or `read-write` if you want less.
 3. Ask Claude: "Log me in to Telegram", or run `/telegram-login`. In Claude Code (terminal, desktop Code tab, VS Code) a **Telegram login** pane opens beside the conversation with a live QR code. In other apps, such as Cowork, a login page opens in your browser instead (`http://127.0.0.1:…`).
 4. Scan the QR code with Telegram on your phone: *Settings → Devices → Link Desktop Device*. There's nothing to type. If your account has two-step verification, the same page then asks for that password.
@@ -43,7 +43,7 @@ Prefer not to scan? Choose **Log in with phone number instead** on the page. On 
 
 **Claude never sees your phone number, login code or password.** Page input goes from your browser straight to the plugin's local process, and dialog answers go from Claude Code straight to it. Neither enters the conversation.
 
-Command-line alternative, for headless machines: run `node src/login.ts` from the plugin folder.
+Command-line alternative, for headless machines: in a clone of this repository, run `npm ci --ignore-scripts`, then `npm run login`. It prompts in the terminal and saves the same session the plugin uses.
 
 ## Dashboard (Claude Code)
 
@@ -54,7 +54,7 @@ Run `/telegram-dashboard`, or press **☰ Open** on the band above the prompt. A
 - **Catch up on all**, **Search** (fills the prompt box: type what to find) and **Saved Messages**;
 - the first eight unread chats, with their last message. Press a chat for **Catch up** on it, **Draft reply** (fills the prompt box: say what to answer, and Claude saves a draft) and **Mark read**.
 
-<img src="docs/screenshots/dashboard.png" alt="The Telegram dashboard in the Claude desktop app: the account with Log out, counts of unread messages, chats and mentions, Catch up on all, Search and Saved Messages, and six unread chats with avatars, last messages and unread badges; the first chat is open with Catch up, Draft reply and Mark read" width="464">
+![The Telegram dashboard in the Claude desktop app: the account with Log out, counts of unread messages, chats and mentions, Catch up on all, Search and Saved Messages, and six unread chats with avatars, last messages and unread badges; the first chat is open with Catch up, Draft reply and Mark read](docs/screenshots/dashboard.png)
 
 The pane is drawn on your computer; Claude doesn't see it. Its buttons name a chat to Claude by @username or id, never by its title. Only **Mark read** and **Log out** change anything in Telegram. In the terminal, keys work too: `1`–`8` open a chat, `c` and `d` catch up or draft, `a` catches up on all, `f` searches, `r` refreshes.
 
@@ -62,7 +62,7 @@ The pane is drawn on your computer; Claude doesn't see it. Its buttons name a ch
 
 Everything works without configuration. In Claude Code, run `/telegram-settings` (the dashboard's Settings tab): the access level, explained; allowed chats, added and removed one by one; limits; the download folder; and where the at-a-glance line shows. Each field says under it what's wrong before you save. **Save changes** appears once something changed: it writes `settings.json` and applies it at once, with no new session, and the plugin's server checks every value first, by the same rules it reads the file with. Claude has no tool that changes settings.
 
-<img src="docs/screenshots/settings-pane.png" alt="The dashboard's Settings tab in the Claude desktop app: access level as three choices with the chosen one explained, allowed chats with a field to add one, sends per minute and message text length with their ranges, the download folder with Change, and where the at-a-glance line shows" width="464">
+![The dashboard's Settings tab in the Claude desktop app: access level as three choices with the chosen one explained, allowed chats with a field to add one, sends per minute and message text length with their ranges, the download folder with Change, and where the at-a-glance line shows](docs/screenshots/settings-pane.png)
 
 Elsewhere, create `~/.unofficial-telegram-client/settings.json` (`%USERPROFILE%\.unofficial-telegram-client\settings.json` on Windows; the Telegram `status` tool shows the exact path), then start a new session. For example:
 
@@ -75,16 +75,17 @@ Settings live in this file rather than in Claude's plugin settings dialog becaus
 | Setting | Default | Meaning |
 |---|---|---|
 | `access_level` | `full` | `full`: everything below, plus delete messages, join/leave chats, block users, create groups, manage contacts. `read-write`: read, plus send, edit, forward, react, mark read, drafts, pin, archive, mute. `read-only`: read, search, view photos, download. Tools above your level aren't offered to Claude at all. |
-| `allowed_chats` | empty | List (or comma-separated string) of @usernames or ids. When set, sending and other changes work only in these chats. Reading is never limited. |
+| `allowed_chats` | empty | List (or comma-separated string) of @usernames, t.me links or ids. When set, Claude can send and change things only in these chats and with these people; joining then needs the chat's @username, since an invite link can't be checked. Reading is never limited. |
 | `download_dir` | `~/Downloads/Telegram (Claude)` | Where `download_media` saves files. |
 | `sends_per_minute` | `20` | Upper limit on messages Claude can send per minute (1-120). |
 | `max_text_length` | `2000` | Longer message texts are cut to this many characters in what Claude reads (100-100000). |
 | `api_id`, `api_hash` | empty | Optional: use your own Telegram app from [my.telegram.org](https://my.telegram.org) instead of the built-in one. |
 | `use_test_servers` | `false` | Connect to Telegram's separate test environment (for development and review). |
+| `log_level` | `1` | How much the server logs to stderr (0-5). |
 
 The Settings tab edits the settings above `api_id`; the rest stay in the file and need a new session. A setting that a `TG_*` environment variable sets is shown there but not offered, since the file's value would have no effect.
 
-Claude Code also asks for permission before each tool call, unless you allow a tool permanently.
+Claude Code also asks for permission before tool calls, as your permission mode sets.
 
 ### At a glance (Claude Code)
 
@@ -109,7 +110,7 @@ Every tool declares MCP annotations: `readOnlyHint` for reads, and `destructiveH
 
 Claude picks the right skill from what you ask. In Claude Code you can also start one as `/unofficial-telegram-client:<name>`.
 
-<img src="docs/screenshots/skills-menu.png" alt="The Claude desktop app's command menu listing the plugin's skills: telegram, catch-up, draft-reply and find" width="400">
+![The Claude desktop app's command menu listing the plugin's skills: telegram, catch-up, draft-reply and find](docs/screenshots/skills-menu.png)
 
 | Skill | What it does |
 |---|---|
@@ -127,8 +128,8 @@ Everything happens in one local process started by Claude: `node <plugin>/dist/s
 | What | Where it goes |
 |---|---|
 | Telegram API requests (MTProto over TCP, encrypted) | **Telegram's servers only**. No other network destination is contacted. |
-| Mod (Claude Code) | A small mod (`hooks/`): code that runs inside Claude Code. It opens the "Telegram login" pane and the dashboard pane, adds `/telegram-dashboard`, `/telegram-settings`, `/telegram-login` and `/telegram-logout`, draws the at-a-glance band or status line, redraws this plugin's tool calls as cards (below), and watches calls to this plugin's own tools (to show the login pane, and to refresh the unread count). It starts no processes. **Reads:** the pane channel's file (below), and the copies of this plugin's photos that Claude Code saves under its own `tool-results` folder (to draw them in the cards), found through the environment variables `CLAUDE_CODE_HOST_SESSION_ID`, `USERPROFILE` or `HOME`, and `TG_DATA_DIR`. **Writes:** no files; where the at-a-glance line shows (band, status line or off) goes in Claude Code's own store for the plugin. **Network:** only `http://127.0.0.1:<port>`, this plugin's own server; its MCP calls go to that server too. **Prompts:** only when you press a button: **Catch up** submits "Catch me up on my unread Telegram chats"; the dashboard's chat buttons submit or fill a prompt that names the chat by @username or id; **Search** and **Draft reply** only fill the prompt box. What you type in its panes goes to the plugin's server, not to Claude. `claude plugin validate` lists every call. |
-| Pane channel (Claude Code) | The mod reaches the server over a local channel rather than MCP tool calls (the desktop app has auto mode review even the plugin's own calls, and refuses them): the server listens on `127.0.0.1` (random port, not reachable from other computers) and writes the port and a random token to `~/.unofficial-telegram-client/pane/<id>.json`, readable only by your user. `<id>` is the desktop app's session id, else `pid-<process id>`, and then the mod asks the server for the file's path. The channel answers only the login pane's steps, logout, reading and saving settings, the unread count and chats, and the dashboard's Mark read; only with that token; and refuses browsers. The file is removed when the server stops, or by the next server if it didn't. |
+| Mod (Claude Code) | A small mod (`hooks/`): code that runs inside Claude Code. It opens the "Telegram login" pane and the dashboard pane, adds `/telegram-dashboard`, `/telegram-settings`, `/telegram-login` and `/telegram-logout`, draws the at-a-glance band or status line, redraws this plugin's tool calls as cards (below), and watches calls to this plugin's own tools (to show the login pane, and to refresh the unread count). It starts no processes. **Reads:** the pane channel's file (below), found through the environment variables `CLAUDE_CODE_HOST_SESSION_ID`, `USERPROFILE` or `HOME`, and `TG_DATA_DIR`; and the copies of this plugin's photos that Claude Code saves in its own `tool-results` folder, to draw them in the cards. **Writes:** no files; where the at-a-glance line shows (band, status line or off) goes in Claude Code's own store for the plugin. **Network:** only `http://127.0.0.1:<port>`, this plugin's own server; its MCP calls go to that server too. **Prompts:** only when you press a button: **Catch up** submits "Catch me up on my unread Telegram chats"; the dashboard's chat buttons submit or fill a prompt that names the chat by @username or id; **Search** and **Draft reply** only fill the prompt box. What you type in its panes goes to the plugin's server, not to Claude. `claude plugin validate` lists every call. |
+| Pane channel (Claude Code) | The mod reaches the server over a local channel rather than MCP tool calls (the desktop app has auto mode review even the plugin's own calls, and refuses them): the server listens on `127.0.0.1` (random port, not reachable from other computers) and writes the port and a random token to `~/.unofficial-telegram-client/pane/<id>.json`, readable only by your user. `<id>` is the desktop app's session id, else `pid-<process id>`, and then the mod asks the server for the file's path. The channel answers only the login pane's steps, logout, reading and saving settings, the unread count and chats, and the dashboard's Mark read; only with that token; and refuses browsers. The server removes the file when it stops. |
 | Unread count and dashboard | While the at-a-glance line is on or the dashboard is open, the server asks Telegram for your 100 most recent chats about once a minute (one request; the dashboard's refresh at most every 10 s). It gives the mod your @username, the counts, and the first eight unread chats: title, @username, counts and the last message cut to one line. The mod draws them on your computer; none of it enters the conversation unless you press a button that asks Claude. |
 | Chat cards (Claude Code) | The same mod (`hooks/chat-cards.tsx`) redraws this plugin's tool calls in the transcript as Telegram-style cards: chats with unread counts, messages with sender, time and media, the photos `view_images` showed Claude, and a preview of any message before it's sent. Drawing only: it calls nothing, and reads nothing but those saved photos (the desktop app hands a card the photo only as such a file; nothing else is opened). |
 | Login page | Fallback where no pane can be shown: local HTTP server on `127.0.0.1`, random port, one-time link, closes after login or 15 minutes. Not reachable from other computers. |
@@ -150,7 +151,7 @@ The plugin has **no analytics, telemetry, logging of message content or server o
 The full policy is in [PRIVACY.md](PRIVACY.md) and at <https://nayjest.github.io/ClaudeTelegramConnector/privacy.html>. In short:
 
 - **Data collection:** the plugin's author collects nothing. The plugin accesses your Telegram data (chats, messages, contacts, media) only when Claude calls a tool you allowed, and only to answer that call.
-- **Use and storage:** results go to your Claude conversation, including the photos Claude views with `view_images`. Locally the plugin stores only the Telegram session file and files you choose to download. Claude's handling of conversation content is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
+- **Use and storage:** results go to your Claude conversation, including the photos Claude views with `view_images`. Locally the plugin stores only the Telegram session, `settings.json`, while it runs a file that lets its panes reach it, and files you choose to download. Claude's handling of conversation content is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
 - **Third-party sharing:** data is exchanged only with Telegram, as needed to run the requests you make. Nothing is sold or shared with anyone else.
 - **Retention:** the session file stays until you log out (ask Claude, or run `/telegram-logout` in Claude Code). Logout ends the session on Telegram's side and deletes the file; if another Claude app still has it open, it erases the file's contents, including the authorization key, instead. Uninstalling the plugin doesn't delete `~/.unofficial-telegram-client`; remove that folder yourself if you uninstall without logging out. Downloads stay until you delete them.
 - **Contact:** <mail@vitaliy.in> or [GitHub issues](https://github.com/Nayjest/ClaudeTelegramConnector/issues).
@@ -175,7 +176,7 @@ Not intended for users under 18.
 | `API_ID_PUBLISHED_FLOOD` or app id errors | Create your own app at my.telegram.org and set `api_id`/`api_hash`. |
 | Login page link expired | Ask Claude to log in again for a fresh link. |
 
-Logs go to stderr, which Claude Code shows with `claude --debug`. Set `TG_LOG_LEVEL` (0-5) for more detail.
+Logs go to stderr, which Claude Code shows with `claude --debug`. Set `log_level` (or `TG_LOG_LEVEL`, 0-5) for more detail.
 
 ## Development
 
@@ -184,6 +185,7 @@ npm ci --ignore-scripts
 npm run build          # regenerate dist/server.mjs after changing src/ (CI checks it's current)
 npm run typecheck
 npm test
+npm run test:mod       # the mod's tests (hooks/*.test.tsx)
 npm run check          # repository rules from the directory checklist
 claude plugin validate .
 claude --plugin-dir .  # try it in a session

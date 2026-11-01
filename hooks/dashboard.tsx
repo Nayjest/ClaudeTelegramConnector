@@ -19,7 +19,7 @@ import type { EngineInterface, RenderElement, RenderInput, Register } from 'clau
 import type { ChatPreview, DashboardPane, TelegramSummary } from '../types'
 import { avatar, badge, caption, clip, hint, hotkey, iconButton, placeholder, segmented, stat } from './kit'
 import { logOut, openLogin } from './login-pane'
-import { callServer, glanceText, refreshSummary } from './server'
+import { callServer, glanceText, NOT_RUNNING, refreshSummary } from './server'
 import { accessGlance, hasUnsavedSettings, loadSettings, settingsTab, settingsText } from './settings-pane'
 
 const PANE = 'telegram'
@@ -36,7 +36,7 @@ const view = atom({ plugin: 'unofficial-telegram-client', key: 'dashboard' } as 
 
 /** How a prompt names a chat: its @username, or its id. Never its title, which someone else wrote. */
 export function chatRef(c: Pick<ChatPreview, 'id' | 'username'>): string {
-  return c.username ? `@${c.username}` : `with id ${c.id}`
+  return c.username && /^\w{4,32}$/.test(c.username) ? `@${c.username}` : `with id ${c.id}`
 }
 
 /** Opens the dashboard on a tab, and loads what it shows. False when no surface can show the pane. */
@@ -58,7 +58,7 @@ async function markRead($: EngineInterface, chat: ChatPreview): Promise<void> {
   let error: string | undefined
   try {
     const res = await callServer($, 'mark_read', { chat: chat.id })
-    if (!res) error = "The Telegram plugin server can't be reached."
+    if (!res) error = NOT_RUNNING
     else if (res.isError) error = res.text
   } catch (err) {
     error = err instanceof Error ? err.message : String(err)
@@ -76,11 +76,14 @@ function freshness(s: TelegramSummary): { text: string; isStale: boolean } {
   return { text: minutes < 2 ? 'Updated just now' : `Updated ${minutes} min ago`, isStale: false }
 }
 
-/** The dashboard as plain lines, for where no pane can be shown. */
+/**
+ * The dashboard as one line, for where no pane can be shown. A command's output can reach the conversation,
+ * so it names chats as prompts do, never by their titles.
+ */
 function overviewText(s: TelegramSummary | null): string {
-  if (!s) return "The Telegram plugin server isn't running."
+  if (!s) return NOT_RUNNING
   if (!s.isLoggedIn) return 'Not logged in. Run /telegram-login.'
-  const chats = (s.chats ?? []).map((c) => `${c.title} (${c.unread || 'marked'})`).join(', ')
+  const chats = (s.chats ?? []).map((c) => `${chatRef(c).replace(/^with id /, 'id ')} (${c.unread || 'marked'})`).join(', ')
   return `${glanceText(s)}.${chats ? ` ${chats}.` : ''}`
 }
 
@@ -95,7 +98,7 @@ export const register: Register = (on) => {
   on('command.run', { command: 'telegram-dashboard' }, async ($) => {
     const isPlaced = await openDashboard($, 'overview')
     const s = await read($, summary)
-    if (isPlaced) return { text: s?.isLoggedIn ? glanceText(s) : s ? 'Not logged in.' : "The plugin server isn't running." }
+    if (isPlaced) return { text: s?.isLoggedIn ? glanceText(s) : s ? 'Not logged in.' : NOT_RUNNING }
     return { text: overviewText(s) }
   })
 
@@ -149,7 +152,7 @@ async function overview($: EngineInterface, e: RenderInput<'Pane'>): Promise<Ren
   const v = await read($, view)
   const s = await read($, summary)
 
-  if (!s) return placeholder(ui, "The Telegram plugin server isn't running.", 'Restart the session to start it.', 'error')
+  if (!s) return placeholder(ui, NOT_RUNNING, 'Restart the session to start it.', 'error')
   if (!s.isLoggedIn) {
     return placeholder(
       ui,

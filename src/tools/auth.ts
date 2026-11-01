@@ -252,16 +252,14 @@ export async function paneRequest(ctx: ToolContext, path: string, body: Record<s
   if (path === '/login_pane') {
     const { action, value } = body
     if (!PANE_ACTIONS.includes(action as PaneAction)) return { isError: true, text: `Unknown action: ${String(action)}` }
-    if (value !== undefined && (typeof value !== 'string' || value.length > 256)) return { isError: true, text: 'value must be a string of up to 256 characters' }
+    if (value !== undefined && (typeof value !== 'string' || value.length > 256)) return { isError: true, text: 'value must be a string of up to 256 characters.' }
     run = () => paneStep(ctx, action as PaneAction, value as string | undefined)
   } else if (path === '/logout') {
     run = () => logOut(ctx)
   } else if (path === '/settings') {
     const { set } = body
-    if (set !== undefined && (!set || typeof set !== 'object' || Array.isArray(set))) return { isError: true, text: 'set must be an object of settings' }
+    if (set !== undefined && (!set || typeof set !== 'object' || Array.isArray(set))) return { isError: true, text: 'set must be an object of settings.' }
     run = async () => (set === undefined ? settingsView(ctx) : saveSettingsChange(ctx, set))
-  } else if (path === '/summary') {
-    run = () => unreadSummary(ctx.tg).get()
   } else if (path === '/dashboard') {
     run = () => unreadSummary(ctx.tg).dashboard(body.refresh === true)
   } else if (path === '/mark_read') {
@@ -337,7 +335,7 @@ export const authTools = [
       page.stop()
       let result
       try {
-        result = await loginInSession(client, (message, schema) => formDialog(ctx, message, schema), { allowQr: false })
+        result = await loginInSession(client, (message, schema) => formDialog(ctx, message, schema))
       } catch (e) {
         if (e instanceof DialogsUnavailable) return linkResult(ctx, await startPage(ctx, client, 'qr'), 'qr')
         throw e
@@ -350,8 +348,6 @@ export const authTools = [
           return { logged_in: false, cancelled: true, note: 'The user closed the login dialog. Only try again if they ask.' }
         case 'failed':
           throw new Error(`Login failed: ${result.error}`)
-        case 'use_page':
-          return linkResult(ctx, await startPage(ctx, client, 'qr'), 'qr')
         case 'need_password': {
           const passwordPage = await startPage(ctx, client, 'password')
           return linkResult(ctx, passwordPage, 'password')

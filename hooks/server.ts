@@ -21,6 +21,9 @@ import type { ChatPreview, Glance, TelegramSummary } from '../types'
 
 export const TOOL_PREFIX = 'mcp__plugin_unofficial-telegram-client_telegram__'
 
+/** What every surface says when the plugin's server can't be reached. */
+export const NOT_RUNNING = "The Telegram plugin server isn't running."
+
 /** What a server call answered: the tool's result text. */
 export type Reply = { text: string; isError: boolean }
 

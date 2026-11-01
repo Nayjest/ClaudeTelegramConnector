@@ -336,9 +336,16 @@ export function fakeClient(f: Fixtures) {
     },
     // As mtcute: "me" is inputPeerSelf, which has no id of its own.
     resolvePeer: async (ref: unknown) => (ref === 'me' ? { _: 'inputPeerSelf' } : find(ref).inputPeer),
-    getHistory: async (ref: unknown, { limit = 100 }: { limit?: number } = {}) => {
+    // As Telegram: the page starts below the offset, and max_id / min_id filter that page afterwards.
+    getHistory: async (ref: unknown, { limit = 100, offset, minId = 0, maxId = 0 }: { limit?: number; offset?: { id: number }; minId?: number; maxId?: number } = {}) => {
       count('getHistory')
-      return page(f.history.get(find(ref).id) ?? [], limit)
+      const list = (f.history.get(find(ref).id) ?? []).filter((m) => !offset?.id || m.id < offset.id)
+      const res = page(list, limit)
+      return makeArrayPaginated(
+        res.filter((m) => (!maxId || m.id < maxId) && m.id > minId),
+        res.total,
+        res.next,
+      )
     },
     searchMessages: async ({ chatId, limit = 100 }: { chatId: unknown; limit?: number }) => {
       count('searchMessages')

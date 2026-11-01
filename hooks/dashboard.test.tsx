@@ -272,11 +272,12 @@ test("when the server can't be reached the pane says so", async ($, on) => {
   await pane.unmount()
 })
 
-test('where no pane can be shown, /telegram-dashboard answers with the counts and the chats', async ($, on) => {
+test('where no pane can be shown, /telegram-dashboard answers with the counts and the chats, never their titles', async ($, on) => {
   session(on, { isPlaced: false })
   const { text } = await $.command.run(cmd('telegram-dashboard'))
   expect(text).toContain('@tester · 10 unread in 5 chats · 2 mentions.')
-  expect(text).toContain('Alice Smith (3)')
+  expect(text).toContain('@alice (3), id -1001 (7)')
+  expect(text).not.toContain('Alice Smith')
 })
 
 // Settings

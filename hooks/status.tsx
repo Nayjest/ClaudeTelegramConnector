@@ -56,7 +56,7 @@ export const register: Register = (on) => {
       $.clock.after(1_000, () => void tick($))
     }
     return result
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => (next.called ? undefined : next(e)))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // The desktop app may leave `view` out; a throw here would draw no band at all.

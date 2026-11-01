@@ -19,9 +19,9 @@ import type { ElementConstructor, EngineInterface, InputProps, RenderElement, Re
 
 import type { Glance, SettingsDraft, SettingsPane, SettingsValues, SettingsView } from '../types'
 import { caption, clip, hint, homePath, placeholder, segmented } from './kit'
-import { callServer, setGlance } from './server'
+import { callServer, NOT_RUNNING, setGlance } from './server'
 
-export const UNREACHABLE = "The Telegram plugin server can't be reached from here. Restart the session, or edit settings.json by hand."
+export const UNREACHABLE = `${NOT_RUNNING} Restart the session, or edit settings.json by hand.`
 
 // The same value hooks/server.ts declares (an atom is read in the file that declares it).
 const glance = atom({ plugin: 'unofficial-telegram-client', key: 'glance' } as const, 'band')

@@ -93,9 +93,9 @@ describe('logoutSummary', () => {
   })
 
   it('points to Settings → Devices when Telegram could not confirm', () => {
-    const r = logoutSummary({ telegram: 'unreachable', telegramError: 'Telegram did not answer within 15s.', local: 'deleted' }, file)
+    const r = logoutSummary({ telegram: 'unreachable', telegramError: 'Telegram did not answer within 15 s.', local: 'deleted' }, file)
     assert.match(r.summary, /^Logged out of Telegram on this computer\./)
-    assert.match(r.summary, /did not answer within 15s/)
+    assert.match(r.summary, /did not answer within 15 s/)
     assert.match(r.action_needed!, /Settings → Devices/)
   })
 

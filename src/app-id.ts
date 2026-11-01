@@ -1,4 +1,4 @@
-// Built-in Telegram application id of this connector.
+// Built-in Telegram application id of this plugin.
 //
 // Every Telegram client identifies itself with an app id (api_id + api_hash)
 // registered at https://my.telegram.org. It identifies the *application*, not

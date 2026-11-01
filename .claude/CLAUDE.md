@@ -29,7 +29,7 @@ claude plugin validate .
 
 ## When you change something
 
-- **Tools:** update the tool count in `test/bundle.spec.ts`, then `npm run build && node scripts/save-tools-list.ts` (eval mocks). Every description and schema is in each session's context: check the cost with `node scripts/measure-tokens.ts` (DESIGN.md D10).
+- **Tools:** a write tool that names a chat or user declares `targets`, so `allowed_chats` applies (`test/units.spec.ts` checks it). Update the tool count in `test/bundle.spec.ts`, then `npm run build && node scripts/save-tools-list.ts` (eval mocks). Every description and schema is in each session's context: check the cost with `node scripts/measure-tokens.ts` (DESIGN.md D10).
 - **Result shapes:** `hooks/chat-cards.tsx` parses the results (`peers`, `from` ids, media as a string or object). Change the cards and `hooks/chat-cards.test.tsx` with them, and the eval fixtures in `evals/mocks/telegram/`. Update the README tools table, "What runs, what is sent, what is stored", PRIVACY.md if data leaves the machine, DESIGN.md §3, and `skills/telegram/SKILL.md`.
 - **Every user-visible change:** add a bullet at the top of the top section of `CHANGELOG.md`.
 - **A version that installs need to pick up:** bump `.claude-plugin/plugin.json`, `package.json` and `src/version.ts` together (`npm run check` verifies). `claude plugin update` compares versions, so new commits under the same version don't install ("already at the latest version").

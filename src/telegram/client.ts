@@ -184,7 +184,7 @@ export class TelegramService {
     let timer: NodeJS.Timeout | undefined
     const timeout = new Promise<never>((_, reject) => {
       const ms = this.logoutTimeoutMs
-      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${ms / 1000}s.`)), ms)
+      timer = setTimeout(() => reject(new Error(`Telegram did not answer within ${ms / 1000} s.`)), ms)
     })
     try {
       return await Promise.race([
@@ -209,11 +209,13 @@ export class TelegramService {
   checkSendRate(count = 1): void {
     const now = Date.now()
     this.#sendTimes = this.#sendTimes.filter((t) => now - t < 60_000)
-    if (this.#sendTimes.length + count > this.config.sendsPerMinute) {
-      const waitSec = Math.ceil((60_000 - (now - this.#sendTimes[0]!)) / 1000)
-      throw new Error(
-        `Send limit reached (${this.config.sendsPerMinute} per minute, set by sends_per_minute). Try again in ${waitSec}s. The limit protects the account from Telegram's anti-spam restrictions.`,
-      )
+    const limit = this.config.sendsPerMinute
+    if (count > limit) throw new Error(`At most ${limit} messages a minute (sends_per_minute): send fewer at once.`)
+    if (this.#sendTimes.length + count > limit) {
+      // The slot that frees first is the oldest send's, or the count's-th oldest for a batch.
+      const freeAt = this.#sendTimes[this.#sendTimes.length + count - limit - 1]!
+      const waitSec = Math.ceil((60_000 - (now - freeAt)) / 1000)
+      throw new Error(`Send limit reached (${limit} a minute, sends_per_minute). Try again in ${waitSec} s.`)
     }
     for (let i = 0; i < count; i++) this.#sendTimes.push(now)
   }
