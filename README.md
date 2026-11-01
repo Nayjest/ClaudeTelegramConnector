@@ -76,7 +76,7 @@ Run `/telegram-dashboard`, or press **☰ Open** on the band above the prompt. A
 
 **Chats** lists all your chats (archive left out), filtered by **All**, **Unread**, **Personal**, **Groups** or **Channels**, with chat photos, a mark for groups, channels and bots, and muted chats greyed. Your own Telegram folders follow as a second row, with their emoji, then **Archive**; with more than six folders, they're a **Folder** picker instead. The search field filters the list as you type; **Enter** searches Telegram for chats by name and for messages. **Ask Claude to search** hands the words to Claude instead.
 
-![The Chats tab: a search field, the filters All, Unread, Personal, Groups and Channels, and nine chats with avatars, marks for groups, channels and bots, muted chats greyed, last messages and times](docs/screenshots/chats.png)
+![The Chats tab: a search field, the filters All, Unread, Personal, Groups and Channels, a second row with the folders Work, Family and Running and Archive, and nine chats with avatars, marks for groups, channels and bots, muted chats greyed, last messages and times](docs/screenshots/chats.png)
 
 ![Search results for Valencia: two chats, one of them a public channel, and two messages with their chats and senders](docs/screenshots/search.png)
 
@@ -95,7 +95,11 @@ Press a chat to read it in the pane: its recent messages by day, newest last, wi
 
 ![A group's details in the pane: Design Team, 14 members, 3 online, its description, invite link with Copy, admins, your role and notifications, the pinned message, and Ask about this group](docs/screenshots/chat-info.png)
 
-![A group chat open in the pane: Back, the chat's name with Info, the Ask Claude buttons Catch up, Ask, Draft reply and Mark read, Load older, messages from yesterday and today with senders, times, a file and your own replies, then the composer replying to Alex's message with a draft, ✨ and Send](docs/screenshots/chat-view.png)
+![A group chat open in the pane: Back, the chat's name with Info, the Ask Claude buttons Catch up, Ask, Draft reply and Mark read, Load older, messages from yesterday and today with senders, times, a file, reactions with counts (your heart highlighted) and your own replies, then the composer replying to Alex's message with a draft, 📎, ✨ and Send](docs/screenshots/chat-view.png)
+
+![A message's ⋯ open: the reactions 👍 ❤️ 😂 😮 😢 🔥 👏 in a row, then Copy, Reply and Reply with Claude](docs/screenshots/reactions.png)
+
+![📎 in the composer: "Send onboarding-copy-v3.pdf (1.2 MB) to Design Team?" with a caption, Send file, Other file and Cancel, above the reply and the draft](docs/screenshots/attach.png)
 
 ![The Suggested replies dialog for Design Team: three short replies, each with Use this, then Try again and Cancel, and a note that the chat's last messages go to Anthropic's model and not into the conversation](docs/screenshots/replies.png)
 
@@ -145,6 +149,10 @@ A one-line band above the prompt reads, for example, `Telegram · @you · 12 unr
 ### New messages (Claude Code)
 
 When a message arrives, the window shows a short note, for example `Telegram · Maria Lopez: Running late…`, and the band gets a second row with the chat and **Open**, which opens it in the pane. **×** dismisses the row, and it goes by itself once the chat is read. In the terminal, Claude Code's own notification channel also raises a system notification, which names only the chat. In Settings → **New messages**, choose **Mentions & personal** (the default: someone writes to you, or mentions you in a group), **All** (any chat you haven't muted) or **Off**. Notes come from the same once-a-minute count as the band, so they ask Telegram nothing more. A message is never put into the conversation: Claude doesn't see the notes.
+
+![The band above the prompt with a second row: an envelope, "Maria Lopez: Found a table by the window, see you there!", Open and a close button](docs/screenshots/new-message.png)
+
+![Settings: At a glance with Band, Status line and Off, then New messages with Mentions & personal, All and Off, and what the chosen one does](docs/screenshots/settings-notes.png)
 
 ## Tools
 
