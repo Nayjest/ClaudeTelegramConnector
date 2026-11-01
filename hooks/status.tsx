@@ -20,7 +20,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { CATCH_UP, openDashboard } from './dashboard'
 import { badge, brand, hotkey, iconButton } from './kit'
 import { openLogin } from './login-pane'
-import { refreshSummary, setGlance, TOOL_PREFIX, unreadText } from './server'
+import { askClaude, refreshSummary, setGlance, TOOL_PREFIX, unreadText } from './server'
 
 // The same values hooks/server.ts declares (an atom is read in the file that declares it).
 const summary = atom({ plugin: 'unofficial-telegram-client', key: 'summary' } as const, null, { shape: 'summary-2' })
@@ -86,7 +86,7 @@ export const register: Register = (on) => {
             label="Catch up"
             variant="primary"
             hotkey={hotkey(e.surface, 'c')}
-            onPress={() => void $.prompt.submit({ text: CATCH_UP })}
+            onPress={() => void askClaude($, CATCH_UP)}
           />
         ) : null}
         {s.isLoggedIn ? null : <Button key="tg-log-in" label="Log in" variant="primary" hotkey={hotkey(e.surface, 'l')} onPress={() => void openLogin($)} />}

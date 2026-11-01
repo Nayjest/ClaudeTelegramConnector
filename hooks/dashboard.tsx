@@ -19,7 +19,7 @@ import type { EngineInterface, RenderElement, RenderInput, Register } from 'clau
 import type { ChatPreview, DashboardPane, TelegramSummary } from '../types'
 import { avatar, badge, caption, clip, hint, hotkey, iconButton, placeholder, segmented, stat } from './kit'
 import { logOut, openLogin } from './login-pane'
-import { callServer, glanceText, NOT_RUNNING, refreshSummary } from './server'
+import { askClaude, callServer, glanceText, NOT_RUNNING, refreshSummary } from './server'
 import { accessGlance, hasUnsavedSettings, loadSettings, settingsTab, settingsText } from './settings-pane'
 
 const PANE = 'telegram'
@@ -214,10 +214,10 @@ async function overview($: EngineInterface, e: RenderInput<'Pane'>): Promise<Ren
   const actions = (
     <Box key="actions" flexDirection="row" gap="xs" flexWrap="wrap">
       {hasUnread ? (
-        <Button key="catch-up-all" label="Catch up on all" variant="primary" hotkey={hotkey(e.surface, 'a')} onPress={() => void $.prompt.submit({ text: CATCH_UP })} />
+        <Button key="catch-up-all" label="Catch up on all" variant="primary" hotkey={hotkey(e.surface, 'a')} onPress={() => void askClaude($, CATCH_UP)} />
       ) : null}
       <Button key="search" label="Search" variant="secondary" hotkey={hotkey(e.surface, 'f')} onPress={() => void $.prompt.fill({ text: SEARCH })} />
-      <Button key="saved" label="Saved Messages" variant="secondary" hotkey={hotkey(e.surface, 'm')} onPress={() => void $.prompt.submit({ text: SAVED })} />
+      <Button key="saved" label="Saved Messages" variant="secondary" hotkey={hotkey(e.surface, 'm')} onPress={() => void askClaude($, SAVED)} />
     </Box>
   )
 
@@ -265,7 +265,7 @@ async function overview($: EngineInterface, e: RenderInput<'Pane'>): Promise<Ren
               label="Catch up"
               variant="primary"
               hotkey={hotkey(e.surface, 'c')}
-              onPress={() => void $.prompt.submit({ text: `Catch me up on my unread messages in the Telegram chat ${chatRef(c)}` })}
+              onPress={() => void askClaude($, `Catch me up on my unread messages in the Telegram chat ${chatRef(c)}`)}
             />
             <Button
               key={`draft-${c.id}`}

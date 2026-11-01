@@ -27,6 +27,24 @@ export const NOT_RUNNING = "The Telegram plugin server isn't running."
 /** What a server call answered: the tool's result text. */
 export type Reply = { text: string; isError: boolean }
 
+// When a button last sent each prompt. A press gives no sign while Claude is busy, so people press
+// again; each press queued the same question (four "Show my latest Telegram Saved Messages" in a row).
+const sentPrompts = new Map<string, number>()
+const REPEAT_MS = 15_000
+
+/** A button's question to Claude: sent once, confirmed with a toast; the same one again within 15 s is dropped. */
+export async function askClaude($: EngineInterface, text: string): Promise<void> {
+  const now = await $.clock.now()
+  const last = sentPrompts.get(text)
+  if (last !== undefined && now - last < REPEAT_MS) {
+    $.ui.toast('Already asked. Claude answers in the conversation.')
+    return
+  }
+  sentPrompts.set(text, now)
+  await $.prompt.submit({ text })
+  $.ui.toast('Asked Claude.')
+}
+
 type Path = 'login_pane' | 'logout' | 'settings' | 'dashboard' | 'mark_read'
 type Channel = { port: number; token: string }
 

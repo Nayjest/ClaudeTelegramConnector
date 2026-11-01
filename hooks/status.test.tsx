@@ -104,6 +104,27 @@ test('Catch up asks Claude for a summary of the unread chats', async ($, on) => 
   expect(prompts).toEqual(['Catch me up on my unread Telegram chats'])
 })
 
+test('a second press soon after asks nothing more; later it asks again', async ($, on) => {
+  const { clock, toasts } = session(on)
+  const prompts: string[] = []
+  on('prompt.submit', (_, e) => {
+    prompts.push(e.text)
+    return { text: e.text } as never
+  })
+  await start($, clock)
+
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  await band.press({ key: 'tg-catch-up' })
+  await band.press({ key: 'tg-catch-up' })
+  expect(prompts).toHaveLength(1)
+  expect(toasts).toEqual(['Asked Claude.', 'Already asked. Claude answers in the conversation.'])
+
+  await clock.advance(16_000)
+  await band.press({ key: 'tg-catch-up' })
+  await band.unmount()
+  expect(prompts).toHaveLength(2)
+})
+
 test('logged out, the band offers Log in and no Catch up', async ($, on) => {
   const { clock } = session(on, () => ({ logged_in: false }))
   await start($, clock)
