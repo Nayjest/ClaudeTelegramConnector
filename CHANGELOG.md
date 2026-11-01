@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **Chats tab** in the dashboard: browse all your chats, filtered by All, Unread, Personal, Groups or Channels, and read one in the pane, its messages by day with photos and Load older. Reading costs no tokens, since Claude doesn't see the pane, and marks nothing as read.
 - **Search** in the dashboard is a real search field: it filters the chats as you type, and Enter searches Telegram for chats by name and messages across chats. Results open in the pane; **Ask Claude to search** hands the words to Claude instead.

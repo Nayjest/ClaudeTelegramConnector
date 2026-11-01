@@ -108390,7 +108390,7 @@ TelegramClient.prototype.recreateDc = function(...args) {
 };
 
 // src/version.ts
-var VERSION = "0.3.0";
+var VERSION = "0.4.0";
 
 // src/telegram/storage.ts
 import { chmodSync, closeSync, existsSync, mkdirSync as mkdirSync3, openSync } from "node:fs";
