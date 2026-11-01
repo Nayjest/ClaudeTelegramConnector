@@ -1,21 +1,39 @@
 // The dashboard's Chats tab (hooks/dashboard.tsx draws it): browse chats and read them in the pane, and
 // search Telegram, without Claude.
 //
-// The list pages through the main chat list with a filter (All, Unread, Personal, Groups, Channels). The
+// The list pages through the main chat list with a filter (All, Unread, Personal, Groups, Channels), one of
+// the person's folders, or the archive. The
 // search field filters the loaded chats as it is typed; Enter searches Telegram for chats by name and for
 // messages (the server's /search). Pressing a chat opens it here: its recent messages, older ones on
 // request. None of it is a prompt, so browsing costs no tokens.
 //
 // The open chat's buttons ask Claude (Catch up, Ask Claude, Draft reply). Like every prompt of the mod
 // they name the chat by @username or id, never by its title or its messages, which other people wrote.
-// Mark read and Send are the only buttons here that change Telegram, each the person's own press. The ✨
+// Mark read, Send, Send file and the reactions are the only buttons here that change Telegram, each the
+// person's own press, held to the same rules as Claude's tools (src/telegram/compose.ts). The ✨
 // button asks a model (the session's own, through $.model, not the conversation) for three replies and
 // shows them in a small dialog pane; the one chosen goes into the composer, never straight out.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
 
-import type { ChatFilter, ChatHeader, ChatInfo, ChatPreview, ChatsView, DashboardPane, DetailsView, FoundMessage, MessageItem, OpenChat, Profile, RepliesView } from '../types'
+import type {
+  AttachView,
+  ChatFilter,
+  ChatHeader,
+  ChatInfo,
+  ChatPreview,
+  ChatsView,
+  DashboardPane,
+  DetailsView,
+  FolderItem,
+  FoundMessage,
+  MessageItem,
+  OpenChat,
+  Profile,
+  ReactionItem,
+  RepliesView,
+} from '../types'
 import { avatar, badge, caption, clip, hint, hotkey, iconButton, kindWords, placeholder, segmented } from './kit'
 import { pictureOf, wantPictures } from './pictures'
 import { askClaude, callServer, chatRef, NOT_RUNNING, refreshSummary, reported } from './server'
@@ -27,8 +45,8 @@ const PANE = 'telegram'
 const view = atom({ plugin: 'unofficial-telegram-client', key: 'dashboard' } as const, { tab: 'overview' }, { shape: 'dashboard-2' })
 const pictures = atom({ plugin: 'unofficial-telegram-client', key: 'pictures' } as const, 0)
 // Change the tags when ChatsView or OpenChat change: they decline what an earlier version stored.
-const chats = atom({ plugin: 'unofficial-telegram-client', key: 'chats' } as const, { filter: 'all', items: [], query: '' }, { shape: 'chats-1' })
-const open = atom({ plugin: 'unofficial-telegram-client', key: 'chat' } as const, null, { shape: 'chat-2' })
+const chats = atom({ plugin: 'unofficial-telegram-client', key: 'chats' } as const, { filter: 'all', items: [], query: '' }, { shape: 'chats-2' })
+const open = atom({ plugin: 'unofficial-telegram-client', key: 'chat' } as const, null, { shape: 'chat-3' })
 const details = atom({ plugin: 'unofficial-telegram-client', key: 'details' } as const, null, { shape: 'details-1' })
 const replies = atom({ plugin: 'unofficial-telegram-client', key: 'replies' } as const, null, { shape: 'replies-1' })
 
@@ -44,6 +62,10 @@ const FILTERS: { value: ChatFilter; label: string }[] = [
 ]
 
 const SAVED_TITLE = 'Saved Messages'
+/** Past this many folders (the archive counts), they are a picker rather than chips. */
+const MANY_FOLDERS = 7
+/** The reactions ⋯ offers; the server holds the same list (src/telegram/compose.ts). */
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '👏']
 
 /** A server answer's JSON, or throws its error text. */
 function answer<T>(res: { text: string; isError: boolean } | null): T {
@@ -54,11 +76,22 @@ function answer<T>(res: { text: string; isError: boolean } | null): T {
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
+/** Asks once for the person's folders, drawn as chips after the filters; none on failure. */
+async function loadFolders($: EngineInterface): Promise<void> {
+  try {
+    const { folders } = answer<{ folders: FolderItem[] }>(await callServer($, 'folders', {}))
+    await update($, chats, (c) => ({ ...c, folders }))
+  } catch {
+    await update($, chats, (c) => ({ ...c, folders: [] }))
+  }
+}
+
 /** Loads the first page of chats for a filter, or the next page of the current one. */
 export async function loadChats($: EngineInterface, filter?: ChatFilter, more = false): Promise<void> {
   const before = await read($, chats)
   const f = filter ?? before.filter
   if (before.isLoading && f === before.filter) return
+  if (!before.folders) void loadFolders($)
   await update($, chats, (c) => ({ ...c, filter: f, items: more ? c.items : f === c.filter ? c.items : [], isLoading: true, error: undefined }))
   try {
     const page = answer<{ chats: ChatPreview[]; next_cursor?: string }>(
@@ -271,14 +304,28 @@ async function chatList($: EngineInterface, e: RenderInput<'Pane'>): Promise<Ren
     </Box>
   ) : null
 
+  // The person's folders and the archive, after the kinds of chat; a picker where there are many.
+  const places = [
+    ...(c.folders ?? []).map((f) => ({ value: `folder:${f.id}`, label: clip(f.emoji ? `${f.emoji} ${f.title}` : f.title, 24) })),
+    { value: 'archive', label: 'Archive' },
+  ]
+  const pick = (value: string) => reported($, loadChats($, value as ChatFilter))
+  const folderRow =
+    places.length > MANY_FOLDERS && 'Select' in ui ? (
+      <ui.Select key="folder-pick" label="Folder" options={places} value={places.some((p) => p.value === c.filter) ? c.filter : undefined} onSelect={pick} />
+    ) : (
+      segmented(ui, e.surface, { key: 'folders', value: c.filter, options: places, onSelect: pick })
+    )
+
   const list = (
     <Box key="list" flexDirection="column" gap="xs">
       {segmented(ui, e.surface, {
         key: 'filter',
         value: c.filter,
         options: FILTERS,
-        onSelect: (value) => reported($, loadChats($, value as ChatFilter)),
+        onSelect: pick,
       })}
+      {folderRow}
       {c.items.length === 0 && c.isLoading ? <Text dimColor>Loading chats…</Text> : null}
       {c.error ? hint(ui, c.error, 'error') : null}
       {!c.isLoading && !c.error && shown.length === 0 ? <Text dimColor>{q ? 'No loaded chat has that name. Press Enter to search Telegram.' : 'No chats here.'}</Text> : null}
@@ -404,6 +451,8 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
     </Box>
   )
 
+  // Below read-write the composer, 📎 and React give way to a hint: the server would refuse them.
+  const sendable = await canSend($)
   const items: RenderElement[] = []
   let day = ''
   for (const m of o.messages) {
@@ -415,7 +464,7 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
         </Box>,
       )
     }
-    items.push(messageRow($, e, o, m, ref))
+    items.push(messageRow($, e, o, m, ref, sendable !== false))
   }
 
   const messages = (
@@ -431,7 +480,6 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
     </Box>
   )
 
-  const sendable = await canSend($)
   const canType = e.surface !== 'mobile' && 'Input' in ui
   const composer = !canType ? null : sendable === false ? (
     hint(ui, 'To send from here, set the access level to Read & write or Full in Settings.')
@@ -448,6 +496,7 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
           <Button key="reply-cancel" label="×" plain dimColor onPress={() => void update($, open, (x) => (x ? { ...x, replyTo: undefined } : x))} />
         </Box>
       ) : null}
+      {o.attach ? attachBox($, e, o, o.attach) : null}
       <Box flexDirection="row" gap="xs" alignItems="center">
         {/* No flexGrow: Desktop draws an Input at a fixed width, so a growing box only pushes Send away. */}
         <Box flexShrink={1} minWidth={0}>
@@ -462,6 +511,12 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
             />
           ) : null}
         </Box>
+        <Button
+          key="attach"
+          label="📎"
+          plain
+          onPress={() => void update($, open, (x) => (x ? { ...x, attach: x.attach ? undefined : { path: '' } } : x))}
+        />
         {isSaved ? null : (
           <Button key="suggest" label="✨" plain onPress={() => reported($, suggestReplies($))} />
         )}
@@ -479,6 +534,57 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
       {messages}
       {composer}
       {hint(ui, "Read here, not by Claude: nothing in this chat goes into the conversation. Reading it here doesn't mark it as read.")}
+    </Box>
+  )
+}
+
+/**
+ * 📎's box: a field for the file's path (the pane has no file picker), then the file the server found,
+ * by name and size, with a caption and Send file. Nothing is sent before that press.
+ */
+function attachBox($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat, a: AttachView): RenderElement {
+  const ui = $.ui.resolve(e)
+  const { Box, Button, Text } = ui
+  const cancel = () => void update($, open, (x) => (x ? { ...x, attach: undefined } : x))
+  if (!('Input' in ui)) return <Text dimColor>Files can be sent from the desktop app or the terminal.</Text>
+  const f = a.file
+  return (
+    <Box key="attach-box" flexDirection="column" gap="xs">
+      {f ? (
+        <Box key="attach-confirm" flexDirection="column" gap="xs">
+          <Text>
+            {f.kind === 'photo' ? '🖼' : f.kind === 'video' ? '🎬' : '📄'} Send <Text weight="semibold">{f.name}</Text> ({fileSize(f.size)}) to {o.isSaved ? SAVED_TITLE : o.chat.title}?
+          </Text>
+          <ui.Input
+            key={`attach-caption-${a.field ?? 0}`}
+            placeholder="Caption (optional)"
+            value={a.caption ?? ''}
+            onInput={(value: string) => void setAttach($, (x) => ({ ...x, caption: value }))}
+            onSubmit={() => reported($, sendAttach($))}
+          />
+          <Box flexDirection="row" gap="xs" flexWrap="wrap">
+            <Button key="attach-send" label={a.isSending ? 'Sending…' : 'Send file'} variant="primary" onPress={() => reported($, sendAttach($))} />
+            <Button key="attach-change" label="Other file" variant="secondary" onPress={() => void setAttach($, (x) => ({ path: x.path, field: (x.field ?? 0) + 1 }))} />
+            <Button key="attach-cancel" label="Cancel" variant="secondary" onPress={cancel} />
+          </Box>
+        </Box>
+      ) : (
+        <Box key="attach-path" flexDirection="column" gap="xs">
+          <ui.Input
+            key={`attach-path-${a.field ?? 0}`}
+            placeholder="File path, e.g. ~/Downloads/photo.jpg"
+            value={a.path}
+            onInput={(value: string) => void setAttach($, (x) => ({ ...x, path: value, error: undefined }))}
+            onSubmit={(value: string) => reported($, checkAttach($, value))}
+          />
+          <Box flexDirection="row" gap="xs" flexWrap="wrap">
+            <Button key="attach-check" label={a.isChecking ? 'Checking…' : 'Choose file'} variant="primary" onPress={() => reported($, checkAttach($))} />
+            <Button key="attach-cancel" label="Cancel" variant="secondary" onPress={cancel} />
+          </Box>
+        </Box>
+      )}
+      {a.error ? hint(ui, a.error, 'error') : null}
+      {f ? null : hint(ui, 'Paste or type the whole path. You see the file’s name and size before anything is sent.')}
     </Box>
   )
 }
@@ -502,6 +608,72 @@ async function sendDraft($: EngineInterface, text?: string): Promise<void> {
     void $.ui.scroll({ in: PANE, to: 'end' as never }).catch(() => undefined)
   } catch (err) {
     await update($, open, (x) => (x ? { ...x, isSending: false, sendError: `Not sent: ${message(err)}` } : x))
+  }
+}
+
+/** Sets the person's reaction on a message (null takes it off), and shows the message's reactions as Telegram has them. */
+async function react($: EngineInterface, id: number, emoji: string | null): Promise<void> {
+  const o = await read($, open)
+  if (!o || o.reacting !== undefined) return
+  await update($, open, (x) => (x ? { ...x, reacting: id, selected: undefined, reactError: undefined } : x))
+  try {
+    const res = answer<{ reactions: ReactionItem[] }>(await callServer($, 'react', { chat: o.isSaved ? 'me' : o.chat.id, message: id, emoji }))
+    await update($, open, (x) =>
+      x && x.chat.id === o.chat.id
+        ? { ...x, reacting: undefined, messages: x.messages.map((m) => (m.id === id ? { ...m, reactions: res.reactions.length ? res.reactions : undefined } : m)) }
+        : x,
+    )
+  } catch (err) {
+    await update($, open, (x) => (x ? { ...x, reacting: undefined, reactError: { id, text: `No reaction: ${message(err)}` } } : x))
+  }
+}
+
+/** "340 KB", "2.4 MB". */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`
+}
+
+async function setAttach($: EngineInterface, change: (a: AttachView) => AttachView | undefined): Promise<void> {
+  await update($, open, (x) => (x ? { ...x, attach: x.attach ? change(x.attach) : undefined } : x))
+}
+
+/** 📎: asks the server about the typed path, for the person to confirm the file by its name and size. Sends nothing. */
+async function checkAttach($: EngineInterface, typed?: string): Promise<void> {
+  const a = (await read($, open))?.attach
+  if (!a || a.isChecking) return
+  const path = (typed ?? a.path).trim()
+  if (!path) return
+  await setAttach($, (x) => ({ ...x, path, isChecking: true, error: undefined }))
+  try {
+    const file = answer<NonNullable<AttachView['file']>>(await callServer($, 'file', { path }))
+    await setAttach($, (x) => ({ ...x, file, isChecking: false }))
+  } catch (err) {
+    await setAttach($, (x) => ({ ...x, isChecking: false, error: message(err) }))
+  }
+}
+
+/** Sends the file the person confirmed, with the caption and the reply they set, and shows it in the chat. */
+async function sendAttach($: EngineInterface): Promise<void> {
+  const o = await read($, open)
+  const a = o?.attach
+  if (!o || !a?.file || a.isSending) return
+  await setAttach($, (x) => ({ ...x, isSending: true, error: undefined }))
+  try {
+    const res = answer<{ message: MessageItem }>(
+      await callServer($, 'send_file', {
+        chat: o.isSaved ? 'me' : o.chat.id,
+        path: a.file.path,
+        size: a.file.size,
+        ...(a.caption?.trim() ? { caption: a.caption.trim() } : {}),
+        ...(o.replyTo ? { reply_to: o.replyTo.id } : {}),
+      }),
+    )
+    await update($, open, (x) => (x && x.chat.id === o.chat.id ? { ...x, messages: [...x.messages, res.message], attach: undefined, replyTo: undefined } : x))
+    $.ui.toast(`Sent ${a.file.name}.`)
+    void $.ui.scroll({ in: PANE, to: 'end' as never }).catch(() => undefined)
+  } catch (err) {
+    await setAttach($, (x) => ({ ...x, isSending: false, error: `Not sent: ${message(err)}` }))
   }
 }
 
@@ -632,7 +804,7 @@ async function copy($: EngineInterface, text: string, surface: RenderInput<'Pane
  * holds, and text. ⋯ opens its actions: Copy, Copy link, Reply with Claude. The pane's text can't be
  * selected, so Copy is the way to take it out.
  */
-function messageRow($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat, m: MessageItem, ref: string): RenderElement {
+function messageRow($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat, m: MessageItem, ref: string, canWrite: boolean): RenderElement {
   const ui = $.ui.resolve(e)
   const { Box, Button, Text } = ui
   const chat = o.chat.id
@@ -696,6 +868,36 @@ function messageRow($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat, m: 
         </Text>
       ) : null}
       {m.text ? <Text>{m.text}</Text> : null}
+      {m.reactions?.length ? (
+        <Box flexDirection="row" gap="xs" flexWrap="wrap">
+          {m.reactions.map((r, i) =>
+            // Pressing one sets it as the person's reaction, or takes theirs off; a custom emoji can't be set here.
+            canWrite && r.emoji !== '✦' && o.reacting !== m.id ? (
+              <Button
+                key={`reaction-${m.id}-${i}`}
+                label={`${r.emoji} ${r.count}`}
+                variant={r.mine ? 'primary' : 'secondary'}
+                onPress={() => reported($, react($, m.id, r.mine ? null : r.emoji))}
+              />
+            ) : (
+              <Text key={`reaction-${m.id}-${i}`} color={r.mine ? 'suggestion' : undefined} dimColor={!r.mine}>
+                {`${r.emoji} ${r.count}`}
+              </Text>
+            ),
+          )}
+        </Box>
+      ) : null}
+      {o.reactError?.id === m.id ? hint(ui, o.reactError.text, 'error') : null}
+      {isSelected && canWrite && !m.service ? (
+        <Box flexDirection="row" gap="xs" flexWrap="wrap" alignItems="center">
+          {REACTIONS.map((emoji, i) => (
+            <Button key={`react-${m.id}-${i}`} label={emoji} plain onPress={() => reported($, react($, m.id, emoji))} />
+          ))}
+          {m.reactions?.some((r) => r.mine) ? (
+            <Button key={`unreact-${m.id}`} label="Remove reaction" plain dimColor onPress={() => reported($, react($, m.id, null))} />
+          ) : null}
+        </Box>
+      ) : null}
       {isSelected ? (
         <Box flexDirection="row" gap="xs" flexWrap="wrap">
           {m.text ? <Button key={`copy-${m.id}`} label="Copy" variant="secondary" onPress={(press) => reported($, copy($, m.text!, press.surface, 'Text'))} /> : null}

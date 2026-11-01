@@ -43,6 +43,14 @@ export async function inDataDir(path: string, dataDir: string): Promise<boolean>
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
+/**
+ * A local file as mtcute's media inputs take it: `file:` and the path. mtcute reads any other string as a
+ * Telegram file id or URL, so a bare path fails ("Unsupported file ID version").
+ */
+export function localFile(path: string): `file:${string}` {
+  return `file:${path}`
+}
+
 // The text Claude just wrote is not echoed back: the id, time and chat say it went where it should.
 function sent(msg: Parameters<typeof sentMessage>[0]) {
   return { sent: true, message: sentMessage(msg) }
@@ -104,7 +112,8 @@ export const writeTools = [
       if (await inDataDir(a.path, ctx.config.dataDir)) throw new Error("Files in the plugin's data folder (the Telegram session) can't be sent.")
       const client = await ctx.tg.authorized()
       ctx.tg.checkSendRate()
-      const media = a.send_as === 'document' ? InputMedia.document(a.path) : a.send_as === 'photo' ? InputMedia.photo(a.path) : InputMedia.auto(a.path)
+      const file = localFile(a.path)
+      const media = a.send_as === 'document' ? InputMedia.document(file) : a.send_as === 'photo' ? InputMedia.photo(file) : InputMedia.auto(file)
       const msg = await client.sendMedia(parseChat(a.chat), media, {
         caption: a.caption ? parseText(a.caption, a.format) : undefined,
         replyTo: a.reply_to,

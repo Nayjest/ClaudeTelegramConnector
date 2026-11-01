@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- **New-message notes**: when someone writes to you or mentions you, a note shows in the window and the band shows the chat with **Open**. Settings → New messages: Mentions & personal (default), All, or Off. It uses the existing once-a-minute count, and Claude never sees the messages.
+- **Send a file** from the pane: 📎 beside the composer takes a file's path, shows its name and size, and sends it with an optional caption when you press Send file. Same rules as Claude's `send_file`, up to 50 MB.
+- **Reactions** in the pane: each message shows its reactions with counts, yours highlighted. Press one to react, or yours to take it off; ⋯ offers 👍 ❤️ 😂 😮 😢 🔥 👏. Same rules as Claude's `react`.
+- **Folders** in the Chats tab: your Telegram folders and the archive as filters, or a picker when there are many.
+- Fixed: Claude's `send_file` failed with "Unsupported file ID version" for every path; local files now upload.
+
 ## 0.5.0
 
 - **Send from the pane**: a composer in an open chat sends what you type, as you, with Reply from a message's ⋯. It's held to the same rules as Claude's sends: read-write access, allowed chats, the send limit, 4096 characters. **✨** suggests three replies in the chat's language and tone (Claude Haiku, from the last 15 messages, not added to the conversation); one you choose goes into the composer, and nothing is sent until you press Send.

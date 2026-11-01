@@ -75,9 +75,9 @@ describe('dashboard', () => {
     assert.equal(d.unread_chats, 3)
     assert.equal(d.unread_mentions, 2)
     assert.deepEqual(d.chats, [
-      { id: 10, title: 'Alice', username: 'alice', type: 'user', unread: 3, pinned: true, last: { text: 'see you at 5', when: '18:30' } },
-      { id: -100, title: 'Team', type: 'group', unread: 7, mentions: 2, last: { text: 'ping', when: 'Thu', from: 'Bob' } },
-      { id: 13, title: 'Later', type: 'user', unread: 0, marked: true, last: { text: 'Photo', when: '3 Sep', from: 'You' } },
+      { id: 10, title: 'Alice', username: 'alice', type: 'user', unread: 3, pinned: true, last: { text: 'see you at 5', when: '18:30', at: NOW.getTime() } },
+      { id: -100, title: 'Team', type: 'group', unread: 7, mentions: 2, last: { text: 'ping', when: 'Thu', from: 'Bob', at: new Date(2026, 9, 29, 9).getTime() } },
+      { id: 13, title: 'Later', type: 'user', unread: 0, marked: true, last: { text: 'Photo', when: '3 Sep', from: 'You', at: new Date(2026, 8, 3).getTime() } },
     ])
   })
 

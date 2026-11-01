@@ -13,7 +13,15 @@ const BAND = {
   props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const
 
-type Summary = { logged_in: boolean; account?: string; unread_messages?: number; unread_chats?: number; unread_mentions?: number }
+type Summary = {
+  logged_in: boolean
+  account?: string
+  unread_messages?: number
+  unread_chats?: number
+  unread_mentions?: number
+  checked_at?: string
+  chats?: Record<string, unknown>[]
+}
 
 const LOGGED_IN: Summary = { logged_in: true, account: '@tester', unread_messages: 12, unread_chats: 3 }
 
@@ -62,11 +70,16 @@ function session(on: On, answer: () => Summary = () => LOGGED_IN, store: Record<
     toasts.push(e.text)
     return { value: undefined } as never
   })
+  const notes: { text: string; title?: string }[] = []
+  on('ui.notify', (_, e) => {
+    notes.push({ text: e.text, title: e.title })
+    return { value: { isSent: false, reason: 'no-surface' } } as never
+  })
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
   })
-  return { paths, bodies, clock, lines, toasts, store, opened }
+  return { paths, bodies, clock, lines, toasts, store, opened, notes }
 }
 
 /** Starts the session, and lets the first look at the server run. */
@@ -136,8 +149,8 @@ test('logged out, the band offers Log in and no Catch up', async ($, on) => {
   await band.unmount()
 })
 
-test('Hide turns the line off, remembers it, and stops asking the server', async ($, on) => {
-  const { clock, paths, toasts, store } = session(on)
+test('Hide turns the line off, remembers it, and with the notes off too stops asking the server', async ($, on) => {
+  const { clock, paths, toasts, store } = session(on, undefined, { notify: 'off' })
   await start($, clock)
 
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
@@ -153,7 +166,7 @@ test('Hide turns the line off, remembers it, and stops asking the server', async
 })
 
 test('a line turned off in an earlier session stays off', async ($, on) => {
-  const { clock, paths } = session(on, undefined, { glance: 'off' })
+  const { clock, paths } = session(on, undefined, { glance: 'off', notify: 'off' })
   await start($, clock)
   await clock.advance(60_000)
 
@@ -161,6 +174,95 @@ test('a line turned off in an earlier session stays off', async ($, on) => {
   expect(await band.find({ type: 'Text', text: 'Telegram' })).toBeFalsy()
   await band.unmount()
   expect(paths).toEqual([])
+})
+
+// Counts a minute apart: the second has a message that arrived in between.
+const T0 = Date.parse('2026-11-01T10:00:00Z')
+function counts(...chats: Record<string, unknown>[][]) {
+  let n = 0
+  return () => {
+    const i = Math.min(n++, chats.length - 1)
+    return { ...LOGGED_IN, checked_at: new Date(T0 + i * 60_000).toISOString(), chats: chats[i] }
+  }
+}
+const at = (minutes: number) => T0 + minutes * 60_000
+const maria = (unread: number, sent: number, extra: Record<string, unknown> = {}) => ({
+  id: 101,
+  title: 'Maria Lopez',
+  type: 'user',
+  unread,
+  last: { text: 'Running late, start without me?', when: '10:00', at: sent },
+  ...extra,
+})
+const team = (mentions: number, sent: number) => ({ id: -102, title: 'Design Team', type: 'group', unread: 4, mentions, last: { from: 'Alex', text: 'can you review?', when: '10:00', at: sent } })
+
+test('a new message in a personal chat raises a toast, a native note naming only the chat, and a band row with Open', async ($, on) => {
+  const { clock, toasts, notes, opened, paths } = session(on, counts([maria(1, at(-5))], [maria(2, at(0.5))]))
+  await start($, clock)
+  expect(toasts).toEqual([])
+
+  await clock.advance(13_000)
+  expect(toasts).toEqual(['Telegram · Maria Lopez: Running late, start without me?'])
+  expect(notes).toEqual([{ text: 'New message in Maria Lopez', title: 'Telegram' }])
+
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect(await band.find({ type: 'Button', key: 'tg-news-open' })).toBeTruthy()
+  await band.press({ key: 'tg-news-open' })
+  expect(await band.find({ type: 'Button', key: 'tg-news-open' })).toBeFalsy()
+  await band.unmount()
+  expect(opened).toContain('telegram')
+  expect(paths).toContain('/history')
+})
+
+test('no note on the first count, for a message seen already, one sent by you, or with the notes off', async ($, on) => {
+  const seen = session(on, counts([maria(2, at(-5))], [maria(2, at(-5))], [maria(2, at(1.5), { last: { from: 'You', text: 'ok', when: '10:01', at: at(1.5) } })]))
+  await start($, seen.clock)
+  await seen.clock.advance(13_000)
+  await seen.clock.advance(60_000)
+  expect(seen.toasts).toEqual([])
+  expect(seen.notes).toEqual([])
+})
+
+test('with the notes off, a new message raises nothing', async ($, on) => {
+  const off = session(on, counts([maria(1, at(-5))], [maria(2, at(0.5))]), { notify: 'off' })
+  await start($, off.clock)
+  await off.clock.advance(13_000)
+  expect(off.toasts).toEqual([])
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect(await band.find({ type: 'Button', key: 'tg-news-open' })).toBeFalsy()
+  await band.unmount()
+})
+
+test('in groups only a new mention raises a note, unless All is chosen', async ($, on) => {
+  const quiet = session(on, counts([team(0, at(-5))], [team(0, at(0.5)), maria(0, at(-9))], [team(1, at(1.5))]))
+  await start($, quiet.clock)
+  await quiet.clock.advance(13_000)
+  expect(quiet.toasts).toEqual([])
+  await quiet.clock.advance(60_000)
+  expect(quiet.toasts).toEqual(['Telegram · Design Team · Alex: can you review?'])
+})
+
+test('All raises a note for any chat that is not muted, and the band row goes once the chat is read', async ($, on) => {
+  const all = session(on, counts([team(0, at(-5))], [team(0, at(0.5))], []), { notify: 'all' })
+  await start($, all.clock)
+  await all.clock.advance(13_000)
+  expect(all.toasts).toEqual(['Telegram · Design Team · Alex: can you review?'])
+  let band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect(await band.find({ type: 'Button', key: 'tg-news-open' })).toBeTruthy()
+  await band.unmount()
+
+  await all.clock.advance(60_000)
+  band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect(await band.find({ type: 'Button', key: 'tg-news-open' })).toBeFalsy()
+  await band.unmount()
+})
+
+test('with the band hidden, the notes still count each minute', async ($, on) => {
+  const { clock, paths } = session(on, undefined, { glance: 'off' })
+  await start($, clock)
+  const before = paths.length
+  await clock.advance(120_000)
+  expect(paths.length).toBeGreaterThan(before)
 })
 
 test('as the status line, the same words go there and the band stays empty', async ($, on) => {

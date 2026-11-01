@@ -12,6 +12,7 @@ import { isInputPeerUser } from '@mtcute/core/utils.js'
 import { z } from 'zod'
 
 import { decodeCursor, encodeCursor } from '../cursor.ts'
+import { foldersOf } from '../telegram/folders.ts'
 import { compact, formatDialog, formatMessages, formatUser, peerRef, truncate } from '../format.ts'
 import type { MessageOptions } from '../format.ts'
 import { viewImagesTool } from './images.ts'
@@ -72,9 +73,6 @@ async function sponsoredFor(client: TelegramClient, chat: Chat): Promise<Record<
 
 /** list_dialogs' cursor: the last chat's message date (s), message id and chat id, resolved again from the session's cache. */
 type DialogsCursor = [number, number, number]
-
-/** Folder list, reused for a minute: it changes rarely and list_folders is asked again within a task. */
-let foldersCache: { client: TelegramClient; at: number; value: Promise<tl.messages.RawDialogFilters> } | null = null
 
 export const readTools = [
   defineTool({
@@ -319,16 +317,10 @@ export const readTools = [
     annotations: READ,
     input: {},
     async run(ctx) {
-      const client = await ctx.tg.authorized()
-      if (foldersCache?.client !== client || Date.now() - foldersCache.at > 60_000) {
-        const value = client.getFolders()
-        foldersCache = { client, at: Date.now(), value }
-        value.catch(() => (foldersCache = null))
-      }
-      const { filters } = await foldersCache.value
+      // Reused for a minute (telegram/folders.ts): folders change rarely and are asked again within a task.
+      const filters = await foldersOf(await ctx.tg.authorized())
       return {
         folders: filters
-          .filter((f): f is tl.RawDialogFilter | tl.RawDialogFilterChatlist => f._ !== 'dialogFilterDefault')
           .map((f) => compact({ id: f.id, title: f.title.text, included_chats: f.includePeers.length || undefined, pinned_chats: f.pinnedPeers.length || undefined })),
       }
     },
