@@ -22,7 +22,7 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 - **Log in by QR code** in a pane, without typing a phone number. Claude never sees login details.
 - **Local and private.** One process on your computer talks only to Telegram. No server of its own, no telemetry. Settings live in a pane, not in Claude's hands.
 
-<img src="docs/screenshots/dashboard.png" alt="The dashboard's Overview: the account, counts of unread messages, chats and mentions, an Ask Claude group, and the unread chats with avatars and badges" width="400"> <img src="docs/screenshots/chat-view.png" alt="A group chat open in the pane: messages by day, Ask Claude buttons, and the composer replying to a message with ✨ and Send" width="400">
+Screenshots of each part are in [Dashboard](#dashboard-claude-code), [Settings](#settings) and [How it looks](#how-it-looks).
 
 ## What you can ask
 
@@ -71,11 +71,13 @@ Run `/telegram-dashboard`, or press **☰ Open** on the band above the prompt. A
 
 **Overview** shows your account and access level (with **Log out**, which asks once more, or **Log in**), unread messages, chats and mentions, and the first unread chats. Asking Claude sits apart under **Ask Claude**: **Catch up on all**, and **Ask about Telegram…**, which fills the prompt box. **All chats** and **Saved Messages** open in the pane.
 
-<img src="docs/screenshots/dashboard.png" alt="The dashboard's Overview in the Claude desktop app: the account with Log out, counts of unread messages, chats and mentions, an Ask Claude group with Catch up on all and Ask about Telegram, five unread chats with avatars, group and channel marks, last messages and unread badges, and links to All chats and Saved Messages" width="464">
+![The dashboard's Overview in the Claude desktop app: the account with Log out, counts of unread messages, chats and mentions, an Ask Claude group with Catch up on all and Ask about Telegram, five unread chats with avatars, group and channel marks, last messages and unread badges, and links to All chats and Saved Messages](docs/screenshots/dashboard.png)
 
 **Chats** lists all your chats (archive left out), filtered by **All**, **Unread**, **Personal**, **Groups** or **Channels**, with chat photos, a mark for groups, channels and bots, and muted chats greyed. The search field filters the list as you type; **Enter** searches Telegram for chats by name and for messages. **Ask Claude to search** hands the words to Claude instead.
 
-<img src="docs/screenshots/chats.png" alt="The Chats tab: a search field, the filters All, Unread, Personal, Groups and Channels, and nine chats with avatars, marks for groups, channels and bots, muted chats greyed, last messages and times" width="464"> <img src="docs/screenshots/search.png" alt="Search results for Valencia: two chats, one of them a public channel, and two messages with their chats and senders" width="464">
+![The Chats tab: a search field, the filters All, Unread, Personal, Groups and Channels, and nine chats with avatars, marks for groups, channels and bots, muted chats greyed, last messages and times](docs/screenshots/chats.png)
+
+![Search results for Valencia: two chats, one of them a public channel, and two messages with their chats and senders](docs/screenshots/search.png)
 
 Press a chat to read it in the pane: its recent messages by day, newest last, with photos, and **Load older**. Reading here costs no tokens: Claude doesn't see the pane, and nothing is marked as read. Under **Ask Claude**, **Catch up** (or **Summarise**) asks Claude about the chat, **Ask…** and **Draft reply** fill the prompt box, and **Mark read** marks it read.
 
@@ -86,9 +88,13 @@ Press a chat to read it in the pane: its recent messages by day, newest last, wi
 - **Suggested replies:** **✨** beside the composer asks a model for three short replies in the chat's language and tone, and shows them in a small dialog. **Use this** puts one into the composer to edit; nothing is sent until you press Send. The last 15 messages of the chat go to Anthropic's model (Claude Haiku) through Claude Code's own connection, as a conversation's do, but not into your conversation, and the model is told to treat them as data. Where no model can be reached, the request goes into the prompt box instead.
 - **Claude can open a chat for you:** ask "show me the design team chat in the Telegram pane", and Claude calls `open_in_telegram_pane`. The chat opens beside the conversation, and Claude reads only that it opened.
 
-<img src="docs/screenshots/profile.png" alt="A profile in the pane: Alex Rivera's initials avatar, @alexrivera, contact, last seen recently, bio, groups in common, Open chat, Copy @username, and Ask Claude buttons Ask about them and Draft a message" width="464"> <img src="docs/screenshots/chat-info.png" alt="A group's details in the pane: Design Team, 14 members, 3 online, its description, invite link with Copy, admins, your role and notifications, the pinned message, and Ask about this group" width="464">
+![A profile in the pane: Alex Rivera's initials avatar, @alexrivera, contact, last seen recently, bio, groups in common, Open chat, Copy @username, and Ask Claude buttons Ask about them and Draft a message](docs/screenshots/profile.png)
 
-<img src="docs/screenshots/chat-view.png" alt="A group chat open in the pane: Back, the chat's name with Info, the Ask Claude buttons Catch up, Ask, Draft reply and Mark read, Load older, messages from yesterday and today with senders, times, a file and your own replies, then the composer replying to Alex's message with a draft, ✨ and Send" width="464"> <img src="docs/screenshots/replies.png" alt="The Suggested replies dialog for Design Team: three short replies, each with Use this, then Try again and Cancel, and a note that the chat's last messages go to Anthropic's model and not into the conversation" width="464">
+![A group's details in the pane: Design Team, 14 members, 3 online, its description, invite link with Copy, admins, your role and notifications, the pinned message, and Ask about this group](docs/screenshots/chat-info.png)
+
+![A group chat open in the pane: Back, the chat's name with Info, the Ask Claude buttons Catch up, Ask, Draft reply and Mark read, Load older, messages from yesterday and today with senders, times, a file and your own replies, then the composer replying to Alex's message with a draft, ✨ and Send](docs/screenshots/chat-view.png)
+
+![The Suggested replies dialog for Design Team: three short replies, each with Use this, then Try again and Cancel, and a note that the chat's last messages go to Anthropic's model and not into the conversation](docs/screenshots/replies.png)
 
 Buttons name a chat or person to Claude by @username or id, never by its title, name or messages, which other people wrote. Only **Send**, **Mark read** and **Log out** change anything in Telegram, each when you press it. In the terminal, keys work too: `o`, `h` and `s` switch tabs, `1`–`9` open a chat, `b` goes back, `c`, `k` and `d` catch up, ask or draft, `a` catches up on all, `m` opens Saved Messages, `r` refreshes.
 
@@ -121,7 +127,7 @@ The Settings tab edits the settings above `use_test_servers`; the rest stay in t
 
 A setting that a `TG_*` environment variable sets is shown there but not offered, since the file's value would have no effect.
 
-<img src="docs/screenshots/settings-advanced.png" alt="The Settings tab's Advanced section: the built-in app in use, fields for api_id and api_hash, Save app id, Cancel and a link to my.telegram.org" width="464">
+![The Settings tab's Advanced section: the built-in app in use, fields for api_id and api_hash, Save app id, Cancel and a link to my.telegram.org](docs/screenshots/settings-advanced.png)
 
 Claude Code also asks for permission before tool calls, as your permission mode sets.
 
