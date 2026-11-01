@@ -15,6 +15,7 @@ import type { Dialog } from '@mtcute/core'
 
 import { parseChat } from '../tools/registry.ts'
 import type { ToolContext } from '../tools/registry.ts'
+import { chatBrowser } from './browse.ts'
 import { unreadSummary } from './summary.ts'
 
 /** One unread chat as the dashboard lists it. */
@@ -29,6 +30,11 @@ export interface ChatPreview {
   pinned?: true
   /** Marked unread by hand, with no unread messages. */
   marked?: true
+  muted?: true
+  /** A public chat that search found and the person hasn't joined. */
+  public?: true
+  /** The chat has a profile photo, which /picture fetches (browse.ts). */
+  photo?: true
   last?: {
     /** "You", or the sender's name in a group; absent in a private chat or a channel. */
     from?: string
@@ -92,7 +98,7 @@ export async function markChatRead(ctx: ToolContext, chat: unknown): Promise<{ m
   const client = await ctx.tg.authorized()
   await client.readHistory(parseChat(String(chat)), { clearMentions: true })
   // Reading the history leaves a chat marked unread by hand marked.
-  if (unreadSummary(ctx.tg).isMarkedUnread(chat)) {
+  if (unreadSummary(ctx.tg).isMarkedUnread(chat) || chatBrowser(ctx.tg).isMarkedUnread(chat)) {
     const peer = await client.resolvePeer(chat)
     await client.call({ _: 'messages.markDialogUnread', peer: { _: 'inputDialogPeer', peer }, unread: false })
   }

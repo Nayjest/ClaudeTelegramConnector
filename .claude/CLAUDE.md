@@ -45,6 +45,8 @@ claude plugin validate .
 - In auto mode, every `$.mcp.call` a mod makes is refused by the classifier, even with a `tool.check` allow (it does work in the CLI). Mod → server traffic goes over the pane channel: `src/auth/pane-channel.ts` and `hooks/server.ts`, keyed by `CLAUDE_CODE_HOST_SESSION_ID` (file `pane/<id>.json`) or by the server's pid in the terminal (`pane/pid-<pid>.json`).
 - `$.ui.log` lines get the plugin's full name as a prefix. To style a command's output, draw the `CommandOutput` render site. Desktop folds runs of tool calls into a `ToolGroup` and doesn't tell rows inside it to expand.
 - "/telegram-login isn't a command here" under a reply is Desktop's menu; the command still ran.
+- A pane redraw sends the whole tree; Desktop silently drops one that is too large (about 300 KB of base64 pictures did), keeps the old drawing and stops answering its presses. Keep pictures small (`src/telegram/shrink.ts`). A press redraws only once its handler ends, and `$.ui.scroll` may never settle there: don't await it.
+- A Button with `label` and children draws the label; an `Svg` with an empty `alt` is dropped; an `Input` without `submitLabel` has no submit button.
 - Logs: `%LOCALAPPDATA%\Claude\Logs\main.log`. It shows server connects and drops, not the server's stderr.
 
 **Mods (`hooks/`)**

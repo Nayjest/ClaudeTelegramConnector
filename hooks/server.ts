@@ -8,8 +8,8 @@
 // tool call. Where the host names the session (the desktop app), the file is
 // found by that id; elsewhere (the terminal) the server says where it is.
 //
-// Settings, the unread summary and the dashboard's Mark read go over the
-// channel only: the server has no MCP tool for them, so Claude can't change
+// Settings, the unread summary, the dashboard's chats, search, pictures and
+// Mark read go over the channel only: the server has no MCP tool for them, so Claude can't change
 // its own settings. The login
 // steps and logout fall back to the server's tools where the channel can't be
 // reached.
@@ -23,6 +23,11 @@ export const TOOL_PREFIX = 'mcp__plugin_unofficial-telegram-client_telegram__'
 
 /** What every surface says when the plugin's server can't be reached. */
 export const NOT_RUNNING = "The Telegram plugin server isn't running."
+
+/** How a prompt names a chat: its @username, or its id. Never its title, which someone else wrote. */
+export function chatRef(c: Pick<ChatPreview, 'id' | 'username'>): string {
+  return c.username && /^\w{4,32}$/.test(c.username) ? `@${c.username}` : `with id ${c.id}`
+}
 
 /** What a server call answered: the tool's result text. */
 export type Reply = { text: string; isError: boolean }
@@ -45,7 +50,12 @@ export async function askClaude($: EngineInterface, text: string): Promise<void>
   $.ui.toast('Asked Claude.')
 }
 
-type Path = 'login_pane' | 'logout' | 'settings' | 'dashboard' | 'mark_read'
+/** Runs a button's work, and says in a toast if it failed: a press has no other way to show an error. */
+export function reported($: EngineInterface, work: Promise<unknown>): void {
+  work.catch((err: unknown) => $.ui.toast(`Telegram: ${err instanceof Error ? err.message : String(err)}`))
+}
+
+type Path = 'login_pane' | 'logout' | 'settings' | 'dashboard' | 'mark_read' | 'chats' | 'history' | 'search' | 'picture'
 type Channel = { port: number; token: string }
 
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/

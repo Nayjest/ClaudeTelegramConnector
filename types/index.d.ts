@@ -1,5 +1,6 @@
 // State contract of the plugin's mod: the login pane (hooks/login-pane.tsx), the dashboard pane
-// (hooks/dashboard.tsx) with its Settings tab (hooks/settings-pane.tsx), and the status band (hooks/status.tsx).
+// (hooks/dashboard.tsx) with its Chats tab (hooks/chats-tab.tsx) and Settings tab (hooks/settings-pane.tsx), and the
+// status band (hooks/status.tsx).
 
 /** What the login pane shows: the plugin's login_pane tool result, plus whether a step is running. */
 export type LoginView = {
@@ -23,7 +24,70 @@ export type ChatPreview = {
   pinned?: true
   /** Marked unread by hand, with no unread messages. */
   marked?: true
+  muted?: true
+  /** A public chat that search found and the person hasn't joined. */
+  public?: true
+  /** The chat has a profile photo, which /picture fetches. */
+  photo?: true
   last?: { from?: string; text: string; when: string }
+}
+
+/** One message of an open chat, as the server's /history answers it (src/telegram/browse.ts). */
+export type MessageItem = {
+  id: number
+  from?: string
+  outgoing?: true
+  time: string
+  /** `Today`, `Yesterday`, `Mon 27 Oct`. */
+  day: string
+  text?: string
+  media?: string
+  service?: string
+  /** A photo /picture can fetch a small copy of. */
+  photo?: true
+}
+
+/** A chat as a header names it. */
+export type ChatHeader = Pick<ChatPreview, 'id' | 'title' | 'username' | 'type' | 'photo'>
+
+/** A message search found, with its chat. */
+export type FoundMessage = MessageItem & { chat: ChatHeader; when: string }
+
+export type ChatFilter = 'all' | 'unread' | 'personal' | 'groups' | 'channels'
+
+/** The Chats tab: the list with its filter, and the search field with its results. */
+export type ChatsView = {
+  filter: ChatFilter
+  items: ChatPreview[]
+  /** The cursor of the next page; absent at the end. */
+  next?: string
+  isLoading?: boolean
+  error?: string
+  /** What the search field holds; it filters the list as it is typed. */
+  query: string
+  /** What Enter in the search field found across Telegram. */
+  found?: { query: string; chats: ChatPreview[]; messages: FoundMessage[] }
+  isSearching?: boolean
+  searchError?: string
+  /** Bumped to clear the search field. */
+  field?: number
+}
+
+/** The chat open in the Chats tab, read in the pane and not by Claude. */
+export type OpenChat = {
+  chat: ChatHeader
+  messages: MessageItem[]
+  /** The id to load older messages before; absent at the chat's start. */
+  older?: number
+  isLoading?: boolean
+  error?: string
+  /** A message the search opened the chat at. */
+  focus?: number
+  /** Unread messages, as the list showed them; Mark read shows while there are any. */
+  unread?: number
+  isMarking?: boolean
+  /** Saved Messages, asked for as `me` until its id is known. */
+  isSaved?: true
 }
 
 /** The account, unread counts and unread chats, as the server's /dashboard answers them (src/telegram/summary.ts). */
@@ -88,8 +152,7 @@ export type SettingsPane = {
 
 /** The dashboard pane: which tab shows, the chat whose actions are open, and what is running. */
 export type DashboardPane = {
-  tab: 'overview' | 'settings'
-  selected?: number
+  tab: 'overview' | 'chats' | 'settings'
   /** The chat being marked as read. */
   marking?: number
   isRefreshing?: boolean
@@ -108,6 +171,10 @@ declare module 'claude-code' {
       settings: Shaped<SettingsPane | null>
       summary: Shaped<TelegramSummary | null>
       dashboard: Shaped<DashboardPane>
+      chats: Shaped<ChatsView>
+      chat: Shaped<OpenChat | null>
+      /** Bumped when a fetched picture arrives (hooks/pictures.ts keeps them), so the panes redraw. */
+      pictures: number
       glance: Glance
     }
   }

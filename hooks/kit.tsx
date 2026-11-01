@@ -109,15 +109,47 @@ export function badge(ui: Ui, surface: RenderSurface, text: string, tone: 'accen
   return <ui.Svg source={source} alt={text} width={width} height={20} />
 }
 
-/** A chat's round avatar with its initials, in its Telegram colour; nothing on the terminal. */
-export function avatar(ui: Ui, surface: RenderSurface, title: string, id: number, size = 32): RenderElement | null {
+// The marks Telegram draws on a channel, group or bot avatar, in a 10-unit box: a megaphone, two people, a robot.
+const KIND_MARK: Record<string, string> = {
+  channel: '<path d="M2 3.6h1.8L7.6 1.6v6.8L3.8 6.4H2z"/><path d="M3 6.4l.8 2.2h1.2l-.6-2.2z"/>',
+  group:
+    '<circle cx="3.6" cy="3.4" r="1.5"/><circle cx="6.8" cy="3.4" r="1.5"/><path d="M.8 8.4c0-1.8 1.3-2.9 2.8-2.9s2.8 1.1 2.8 2.9zM5.6 8.4c0-1.1-.3-2-.8-2.6.6-.2 1.2-.3 2-.3 1.5 0 2.4 1.1 2.4 2.9z"/>',
+  bot: '<rect x="1.6" y="3" width="6.8" height="5.2" rx="1.4"/><rect x="4.6" y="1" width=".8" height="2"/><circle cx="3.9" cy="5.6" r=".8" fill="#3390EC"/><circle cx="6.1" cy="5.6" r=".8" fill="#3390EC"/>',
+}
+
+/**
+ * A chat's round avatar: its photo where one was fetched, else its initials in its Telegram colour, with
+ * a small mark for a channel, group or bot. Nothing on the terminal, which draws no SVG.
+ */
+export function avatar(
+  ui: Ui,
+  surface: RenderSurface,
+  title: string,
+  id: number,
+  size = 32,
+  opts: { photo?: { mime: string; data: string }; kind?: string } = {},
+): RenderElement | null {
   if (surface === 'terminal' || !('Svg' in ui)) return null
   const fill = AVATAR[Math.abs(id) % AVATAR.length]
-  const source =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">` +
-    `<circle cx="16" cy="16" r="16" fill="${fill}"/>` +
-    `<text x="16" y="21" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">${xml(initials(title))}</text></svg>`
-  return <ui.Svg source={source} alt={initials(title)} width={size} height={size} />
+  const photo = opts.photo && /^image\/(jpeg|png|webp)$/.test(opts.photo.mime) && /^[A-Za-z0-9+/]+=*$/.test(opts.photo.data) ? opts.photo : undefined
+  const face = photo
+    ? `<clipPath id="c"><circle cx="16" cy="16" r="16"/></clipPath><image width="32" height="32" clip-path="url(#c)" preserveAspectRatio="xMidYMid slice" href="data:${photo.mime};base64,${photo.data}"/>`
+    : `<circle cx="16" cy="16" r="16" fill="${fill}"/>` +
+      `<text x="16" y="21" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">${xml(initials(title))}</text>`
+  const mark = opts.kind && KIND_MARK[opts.kind]
+  // The mark sits on a blue disc with a white ring, which reads on light and dark backgrounds alike.
+  const badgeMark = mark
+    ? `<circle cx="26" cy="26" r="6.2" fill="${BLUE}" stroke="#fff" stroke-width="1.4"/><g transform="translate(21.6 21.6) scale(.88)" fill="#fff">${mark}</g>`
+    : ''
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">${face}${badgeMark}</svg>`
+  const alt = opts.kind && opts.kind !== 'user' ? `${initials(title)}, ${opts.kind}` : initials(title)
+  return <ui.Svg source={source} alt={alt} width={size} height={size} />
+}
+
+/** A chat's kind and muted state as words, where no avatar carries them (the terminal): `channel · muted`. */
+export function kindWords(surface: RenderSurface, kind: string | undefined, muted: boolean | undefined): string {
+  const words = [surface === 'terminal' && kind && kind !== 'user' ? kind : '', muted ? 'muted' : ''].filter(Boolean)
+  return words.join(' · ')
 }
 
 /** Up to two initials, as Telegram's avatars show them. */
