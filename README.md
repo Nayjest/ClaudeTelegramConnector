@@ -8,6 +8,22 @@ It works in **Claude Code** (terminal, IDE extensions, desktop Code tab) and in 
 
 > Not the same as Anthropic's `telegram` channel plugin: that one connects a Telegram *bot* to a Claude Code session. This one logs in as *you*.
 
+## Features
+
+- **Ask Claude about your Telegram.** Tools cover reading, searching, sending, editing, forwarding, reactions, drafts, pins, folders, contacts and group management, each behind an access level you choose.
+- **Task skills.** `catch-up` summarises unread chats by importance, `find` searches across chats, and `draft-reply` writes a reply as a draft for you to send.
+- **A Telegram pane in Claude Code** (`/telegram-dashboard`):
+  - **Overview:** unread counts and one-press catch-up.
+  - **Chats:** browse, search and read chats beside the conversation, with chat photos. Reading there costs no tokens: Claude doesn't see the pane.
+  - **In a chat:** profiles, group info, copying, and sending messages yourself, with **✨** suggested replies to pick from.
+  - Claude can open a chat there for you.
+- **At a glance:** a band above the prompt shows unread messages and mentions, with **Catch up**.
+- **Chat cards:** Claude's Telegram calls appear in the conversation as readable message and chat cards, with photos, and outgoing messages are previewed before they're sent.
+- **Log in by QR code** in a pane, without typing a phone number. Claude never sees login details.
+- **Local and private.** One process on your computer talks only to Telegram. No server of its own, no telemetry. Settings live in a pane, not in Claude's hands.
+
+<img src="docs/screenshots/dashboard.png" alt="The dashboard's Overview: the account, counts of unread messages, chats and mentions, an Ask Claude group, and the unread chats with avatars and badges" width="400"> <img src="docs/screenshots/chat-view.png" alt="A group chat open in the pane: messages by day, Ask Claude buttons, and the composer replying to a message with ✨ and Send" width="400">
+
 ## What you can ask
 
 - "What did I miss in Telegram today? Summarise the unread chats."
@@ -103,7 +119,9 @@ Settings live in this file rather than in Claude's plugin settings dialog becaus
 
 The Settings tab edits the settings above `use_test_servers`; the rest stay in the file and need a new session. `api_id` and `api_hash` are set together in its **Advanced** section (**Use my own app**, or **Use the built-in app** to go back). They apply from the next session, and your login stays; if Telegram refuses the new app, log out and log in again. The api_hash is shown as you type it, then never again: the pane shows only its last 4 characters, and it never reaches Claude.
 
-<img src="docs/screenshots/settings-advanced.png" alt="The Settings tab's Advanced section: the built-in app in use, fields for api_id and api_hash, Save app id, Cancel and a link to my.telegram.org" width="464"> A setting that a `TG_*` environment variable sets is shown there but not offered, since the file's value would have no effect.
+A setting that a `TG_*` environment variable sets is shown there but not offered, since the file's value would have no effect.
+
+<img src="docs/screenshots/settings-advanced.png" alt="The Settings tab's Advanced section: the built-in app in use, fields for api_id and api_hash, Save app id, Cancel and a link to my.telegram.org" width="464">
 
 Claude Code also asks for permission before tool calls, as your permission mode sets.
 
