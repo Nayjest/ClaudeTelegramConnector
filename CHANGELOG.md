@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Errors that need Telegram Premium say so (for example a reaction in Saved Messages, where reactions are Premium tags).
 - QR login finishes as soon as the code is scanned, instead of when it expired up to 30 s later.
 - Logout works on Windows when another Claude app or window has the session file open: the file's contents, including the authorization key, are erased instead.
 - `get_history` with `max_id` returns the messages before that id; without a cursor it used to return nothing for older ids.

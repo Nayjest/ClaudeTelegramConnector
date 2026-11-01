@@ -237,6 +237,8 @@ export function explainError(e: unknown): string {
       return `This account is not allowed to write in that chat (${e.text}).`
     }
     if (e.text === 'MESSAGE_ID_INVALID') return 'No message with that id in this chat.'
+    // E.g. a reaction in Saved Messages, where reactions are tags.
+    if (e.text === 'PREMIUM_ACCOUNT_REQUIRED') return 'This needs Telegram Premium on this account (PREMIUM_ACCOUNT_REQUIRED). In Saved Messages, reactions are tags, a Premium feature.'
     if (e.text === 'MESSAGE_NOT_MODIFIED') return 'The message already has this content.'
     if (e.text === 'AUTH_KEY_UNREGISTERED' || e.text === 'SESSION_REVOKED') {
       return 'The Telegram session has ended (logged out from another device?). Call the `login` tool to log in again.'

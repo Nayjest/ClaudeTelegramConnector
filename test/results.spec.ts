@@ -174,6 +174,11 @@ describe('errors', () => {
     assert.match(msg, /Don't retry/)
     assert.match(explainError(tl.RpcError.fromTl({ _: 'rpc_error', errorCode: 420, errorMessage: 'SLOWMODE_WAIT_45' })), /slow mode.*45 s/)
   })
+
+  it('says when Telegram Premium is needed (a reaction in Saved Messages)', () => {
+    const msg = explainError(tl.RpcError.fromTl({ _: 'rpc_error', errorCode: 400, errorMessage: 'PREMIUM_ACCOUNT_REQUIRED' }))
+    assert.match(msg, /needs Telegram Premium/)
+  })
 })
 
 describe('the account (status, the pane)', () => {
