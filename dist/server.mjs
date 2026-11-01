@@ -111547,7 +111547,7 @@ var ChatBrowser = class {
   message(chat, m3, now) {
     const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
     const item = { id: m3.id, time: `${pad(m3.date.getHours())}:${pad(m3.date.getMinutes())}`, day: dayLabel(m3.date, now) };
-    if (m3.isOutgoing) {
+    if (m3.isOutgoing || m3.sender?.type === "user" && m3.sender.isSelf) {
       item.outgoing = true;
       item.from = "You";
     } else if (m3.sender && !(m3.chat.type === "chat" && m3.chat.chatType === "channel")) {

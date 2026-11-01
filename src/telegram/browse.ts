@@ -105,7 +105,8 @@ class ChatBrowser {
   message(chat: number, m: Message, now: Date): MessageItem {
     const pad = (n: number) => String(n).padStart(2, '0')
     const item: MessageItem = { id: m.id, time: `${pad(m.date.getHours())}:${pad(m.date.getMinutes())}`, day: dayLabel(m.date, now) }
-    if (m.isOutgoing) {
+    // Telegram marks notes in Saved Messages as incoming; their sender is the account itself.
+    if (m.isOutgoing || (m.sender?.type === 'user' && m.sender.isSelf)) {
       item.outgoing = true
       item.from = 'You'
     } else if (m.sender && !(m.chat.type === 'chat' && m.chat.chatType === 'channel')) {

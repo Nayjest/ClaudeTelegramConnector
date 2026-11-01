@@ -281,6 +281,10 @@ test('Ask Claude sits apart from navigation: Catch up on all submits, Ask fills,
   await pane.press({ key: 'saved' })
   expect(posts.filter((p) => p.path === '/history').map((p) => p.body)).toEqual([{ chat: 'me' }])
   expect(await pane.find({ type: 'Text', text: 'Saved Messages' })).toBeTruthy()
+  // Back from a chat opened outside the list loads the list.
+  await pane.press({ key: 'back' })
+  expect(posts.filter((p) => p.path === '/chats').map((p) => p.body)).toEqual([{ filter: 'all' }])
+  expect(await pane.find({ type: 'Button', key: 'open--1002' })).toBeTruthy()
   await pane.unmount()
 
   expect(prompts.submitted).toEqual(['Catch me up on my unread Telegram chats'])

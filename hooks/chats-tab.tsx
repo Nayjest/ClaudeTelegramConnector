@@ -77,6 +77,12 @@ export async function ensureChats($: EngineInterface): Promise<void> {
   if (c.items.length === 0 && !c.isLoading && !c.error) await loadChats($)
 }
 
+/** Leaves the open chat for the list, loading it when the chat was opened from elsewhere (Overview, Claude). */
+async function backToChats($: EngineInterface): Promise<void> {
+  await update($, open, () => null)
+  await ensureChats($)
+}
+
 /** Opens a chat in the Chats tab and loads its latest messages (or those up to `focus`). */
 export async function openChat($: EngineInterface, chat: ChatHeader, opts: { focus?: number; unread?: number; isSaved?: true } = {}): Promise<void> {
   await update($, view, (v): DashboardPane => ({ ...v, tab: 'chats' }))
@@ -335,7 +341,7 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
 
   const header = (
     <Box key="chat-head" flexDirection="row" gap={1} alignItems="center">
-      {iconButton(ui, e.surface, { key: 'back', glyph: '‹', word: 'Chats', hotkey: 'b', onPress: () => void update($, open, () => null) })}
+      {iconButton(ui, e.surface, { key: 'back', glyph: '‹', word: 'Chats', hotkey: 'b', onPress: () => reported($, backToChats($)) })}
       {avatar(ui, e.surface, c.title, c.id, 32, { photo: isSaved ? undefined : pictureOf(c.id), kind: c.type })}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text weight="semibold" wrap="truncate">
@@ -443,7 +449,8 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
         </Box>
       ) : null}
       <Box flexDirection="row" gap="xs" alignItems="center">
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
+        {/* No flexGrow: Desktop draws an Input at a fixed width, so a growing box only pushes Send away. */}
+        <Box flexShrink={1} minWidth={0}>
           {'Input' in ui ? (
             <ui.Input
               key={`compose-${o.composeField ?? 0}`}
