@@ -111778,6 +111778,30 @@ async function pictureOf(ctx, body) {
 }
 __name(pictureOf, "pictureOf");
 
+// src/telegram/compose.ts
+var MAX_TEXT = 4096;
+async function sendFromPane(ctx, body) {
+  if (!tierAllows(ctx.config.accessLevel, "read-write")) {
+    throw new Error("Sending needs the read-write or full access level (Settings → Access level).");
+  }
+  const chat = body.chat === "me" ? "me" : typeof body.chat === "number" && Number.isSafeInteger(body.chat) ? body.chat : null;
+  if (chat === null) throw new Error('chat must be a numeric chat id or "me".');
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  if (!text) throw new Error("Type a message first.");
+  if (text.length > MAX_TEXT) throw new Error(`A message holds at most ${MAX_TEXT} characters; this one has ${text.length}.`);
+  const replyTo = body.reply_to;
+  if (replyTo !== void 0 && (typeof replyTo !== "number" || !Number.isSafeInteger(replyTo) || replyTo < 1)) {
+    throw new Error("reply_to must be a message id.");
+  }
+  await checkAllowed(ctx, [String(chat)]);
+  const client = await ctx.tg.authorized();
+  ctx.tg.checkSendRate();
+  const msg = await client.sendText(chat, text, replyTo ? { replyTo } : {});
+  unreadSummary(ctx.tg).markStale();
+  return { sent: true, message: chatBrowser(ctx.tg).message(msg.chat.id, msg, /* @__PURE__ */ new Date()) };
+}
+__name(sendFromPane, "sendFromPane");
+
 // src/telegram/details.ts
 var KEEP_MS = 2 * 6e4;
 var ABOUT_LENGTH = 600;
@@ -112131,6 +112155,8 @@ async function paneRequest(ctx, path, body) {
     run = /* @__PURE__ */ __name(() => profileOf(ctx, body), "run");
   } else if (path === "/chat_info") {
     run = /* @__PURE__ */ __name(() => chatInfoOf(ctx, body), "run");
+  } else if (path === "/send") {
+    run = /* @__PURE__ */ __name(() => sendFromPane(ctx, body), "run");
   } else {
     return null;
   }

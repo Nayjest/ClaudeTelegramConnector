@@ -18,7 +18,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput, Register } from 'claude-code'
 
 import type { DashboardPane, TelegramSummary } from '../types'
-import { chatRow, chatsTab, chooseChats, ensureChats, openChatRef, openSaved, showChats } from './chats-tab'
+import { chatRow, chatsTab, chooseChats, ensureChats, openChatRef, openSaved, REPLIES_PANE, repliesPane, showChats } from './chats-tab'
 import { avatar, caption, hint, hotkey, iconButton, placeholder, segmented, stat } from './kit'
 import { logOut, openLogin } from './login-pane'
 import { wantPictures } from './pictures'
@@ -112,6 +112,9 @@ export const register: Register = (on) => {
     if (isPlaced) return { text: 'Settings are open in the Telegram pane.' }
     return { text: await settingsText($) }
   })
+
+  // The suggested replies dialog (hooks/chats-tab.tsx), opened by ✨ beside the composer.
+  on('ui.render', { component: 'Pane', requestId: REPLIES_PANE }, async ($, e) => repliesPane($, e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)

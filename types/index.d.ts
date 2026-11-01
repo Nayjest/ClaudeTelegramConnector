@@ -92,9 +92,19 @@ export type OpenChat = {
   isSaved?: true
   /** A chat Claude named (open_in_telegram_pane), asked for by this reference until its id is known. */
   ref?: string
-  /** The message whose actions (Copy, Copy link, Reply with Claude) are open. */
+  /** The message whose actions (Copy, Copy link, Reply, Reply with Claude) are open. */
   selected?: number
+  /** What the composer holds, the message it replies to, and how the last send went. */
+  draft?: string
+  replyTo?: { id: number; from?: string; text: string }
+  isSending?: boolean
+  sendError?: string
+  /** Bumped to draw the composer afresh: empty after a send, or holding a chosen suggestion. */
+  composeField?: number
 }
+
+/** The suggested replies dialog: three variants a model wrote from the chat's recent messages. */
+export type RepliesView = { chat: number; title: string; isLoading?: boolean; variants?: string[]; error?: string }
 
 /** A person's profile, as the server's /profile answers it (src/telegram/details.ts). */
 export type Profile = {
@@ -224,6 +234,7 @@ declare module 'claude-code' {
       chats: Shaped<ChatsView>
       chat: Shaped<OpenChat | null>
       details: Shaped<DetailsView | null>
+      replies: Shaped<RepliesView | null>
       /** Bumped when a fetched picture arrives (hooks/pictures.ts keeps them), so the panes redraw. */
       pictures: number
       glance: Glance

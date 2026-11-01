@@ -2,6 +2,7 @@
 
 ## 0.5.0
 
+- **Send from the pane**: a composer in an open chat sends what you type, as you, with Reply from a message's ⋯. It's held to the same rules as Claude's sends: read-write access, allowed chats, the send limit, 4096 characters. **✨** suggests three replies in the chat's language and tone (Claude Haiku, from the last 15 messages, not added to the conversation); one you choose goes into the composer, and nothing is sent until you press Send.
 - **Profiles** in the dashboard: press a sender's name in a chat to see their photo, @username, bio, phone (where shared), groups in common and last seen, with Open chat and Ask Claude.
 - **Group and channel info**: ⓘ in a chat shows its description, link, members and online, admins where visible, your role and mute state, and the pinned message.
 - **Copy** from the pane: ⋯ on a message offers Copy, Copy link and Reply with Claude, since the pane's text can't be selected.

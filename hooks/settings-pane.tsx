@@ -194,6 +194,12 @@ export async function accessGlance($: EngineInterface): Promise<string | null> {
   return v.access_level === 'read-only' ? level : `${level} · ${chats} · ${v.sends_per_minute}/min`
 }
 
+/** Whether the access level lets the person send from the pane; null before the settings load. */
+export async function canSend($: EngineInterface): Promise<boolean | null> {
+  const level = (await read($, pane))?.loaded?.values.access_level
+  return level === undefined ? null : level !== 'read-only'
+}
+
 /** Whether the Settings tab holds changes not saved yet. */
 export async function hasUnsavedSettings($: EngineInterface): Promise<boolean> {
   const p = await read($, pane)
