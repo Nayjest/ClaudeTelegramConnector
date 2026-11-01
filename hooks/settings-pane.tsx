@@ -367,8 +367,12 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
     hint(ui, `${GLANCE.find((g) => g.value === mode)?.detail ?? ''} Applies at once.`),
   )
 
-  // One way to save: the bar under the form, which shows what is pending.
-  const footer = canEdit ? (
+  // One way to save: the bar above the form, which shows what is pending. At the top, so it is in view
+  // in a pane shorter than the form (the desktop app scrolls panes only by their own scrollbar).
+  // Nothing pending and nothing to say: no bar, so no empty row above the form.
+  const footer = !canEdit ? (
+    hint(ui, 'Change these in the terminal or the desktop app.')
+  ) : !dirty && !p.error && !p.note ? null : (
     <Box key="save-bar" flexDirection="column" gap="xs">
       {dirty ? (
         <Box flexDirection="row" gap="xs" alignItems="center" flexWrap="wrap">
@@ -389,18 +393,16 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
       {p.error ? hint(ui, p.error, 'error') : null}
       {p.note && !dirty ? hint(ui, p.note, 'success') : null}
     </Box>
-  ) : (
-    hint(ui, 'Change these in the terminal or the desktop app.')
   )
 
   return (
     <Box flexDirection="column" gap="lg">
+      {footer}
       {level}
       {chats}
       {limitsSection}
       {folder}
       {glanceSection}
-      {footer}
       {hint(ui, `Saved in ${homePath(loaded.settings_file, home)}. Claude has no tool that changes them.`)}
     </Box>
   )

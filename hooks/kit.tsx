@@ -171,7 +171,8 @@ export function iconButton(
   return (
     <Button
       key={opts.key}
-      label={surface === 'terminal' ? opts.word : opts.glyph}
+      // A bare glyph says too little and a Button has no tooltip: the word goes with it.
+      label={surface === 'terminal' ? opts.word : `${opts.glyph} ${opts.word}`}
       plain
       dimColor
       hotkey={hotkey(surface, opts.hotkey)}

@@ -230,6 +230,6 @@ test('hotkeys are given on the terminal, where they are typed, and not on the de
   await terminal.unmount()
   const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   expect((await desktop.find({ type: 'Button', key: 'tg-catch-up' }))?.props.hotkey).toBe(undefined)
-  expect((await desktop.find({ type: 'Button', key: 'tg-open' }))?.props.label).toBe('☰')
+  expect((await desktop.find({ type: 'Button', key: 'tg-open' }))?.props.label).toBe('☰ Open')
   await desktop.unmount()
 })
