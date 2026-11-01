@@ -5,6 +5,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { messageLink } from './chats-tab'
+
 const PLUGIN = 'unofficial-telegram-client'
 
 const PANE = {
@@ -20,6 +22,7 @@ const VIEW = {
   access_levels: ['read-only', 'read-write', 'full'],
   limits: { sends_per_minute: { min: 1, max: 120, default: 20 }, max_text_length: { min: 100, max: 100000, default: 2000 } },
   overridden: {},
+  app: { custom: false } as { custom: boolean; api_id?: number; hash_end?: string; pending?: true },
 }
 
 const CHATS = [
@@ -36,7 +39,7 @@ const LIST = [
 const HISTORY = {
   chat: { id: 42, title: 'Alice Smith', username: 'alice', type: 'user', photo: true },
   messages: [
-    { id: 10, from: 'Alice Smith', time: '18:20', day: 'Yesterday', text: 'Are we still on?' },
+    { id: 10, from: 'Alice Smith', from_id: 42, time: '18:20', day: 'Yesterday', text: 'Are we still on?' },
     { id: 11, from: 'You', outgoing: true, time: '18:25', day: 'Today', text: 'Yes' },
     { id: 12, from: 'Alice Smith', time: '18:30', day: 'Today', media: 'Photo', photo: true, text: 'see you at 5' },
   ],
@@ -72,6 +75,7 @@ function session(
 ) {
   const posts: Post[] = []
   const opened: string[] = []
+  const titles: string[] = []
   const prompts: { submitted: string[]; filled: string[] } = { submitted: [], filled: [] }
   const store: Record<string, unknown> = {}
   mock.clock(on)
@@ -81,7 +85,10 @@ function session(
   const settings =
     opts.settings ??
     ((body) => {
-      if (body.set) view = { ...view, values: { ...view.values, ...(body.set as object) } }
+      const set = body.set as Record<string, unknown> | undefined
+      if (set && 'api_id' in set) {
+        view = { ...view, app: set.api_id === null ? { custom: false } : { custom: true, api_id: Number(set.api_id), hash_end: String(set.api_hash).slice(-4), pending: true } }
+      } else if (set) view = { ...view, values: { ...view.values, ...set } }
       return { isError: false, text: JSON.stringify(body.set ? { ...view, saved: true } : view) }
     })
   on('http.fetch', (_, e) => {
@@ -101,11 +108,15 @@ function session(
               : path === '/chats'
                 ? { isError: false, text: JSON.stringify({ chats: body.filter === 'channels' ? LIST.filter((c) => c.type === 'channel') : LIST, next_cursor: body.cursor ? undefined : 'page2' }) }
                 : path === '/history'
-                  ? { isError: false, text: JSON.stringify(body.chat === 'me' ? { chat: { id: 5, title: 'Test User', type: 'user' }, messages: [] } : body.chat === 42 ? HISTORY : { chat: { id: body.chat, title: 'A group', type: 'group' }, messages: [] }) }
+                  ? { isError: false, text: JSON.stringify(body.chat === 'me' ? { chat: { id: 5, title: 'Test User', type: 'user' }, messages: [] } : body.chat === 42 || body.chat === '@alice' ? HISTORY : { chat: { id: body.chat, title: 'A group', type: 'group' }, messages: [] }) }
                   : path === '/search'
                     ? { isError: false, text: JSON.stringify(FOUND) }
                     : path === '/picture'
                       ? { isError: false, text: JSON.stringify(PICTURE) }
+                      : path === '/profile'
+                        ? { isError: false, text: JSON.stringify({ id: body.user, name: 'Alice Smith', username: 'alice', bio: 'Designer', mutual: 2, seen: 'online' }) }
+                        : path === '/chat_info'
+                          ? { isError: false, text: JSON.stringify({ id: body.chat, title: 'News', type: 'channel', username: 'news', link: 'https://t.me/news', members: 1200, role: 'member', muted: true, pinned: { id: 3, text: 'Welcome' } }) }
                       : { isError: false, text: JSON.stringify({ stage: 'qr', qr: { svg: '<svg/>', rows: ['1'] } }) }
     return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify(reply) } } as never
   })
@@ -115,6 +126,7 @@ function session(
   })
   on('ui.open', (_, e) => {
     opened.push(e.id)
+    titles.push(String(e.title))
     return { value: { isPlaced: opts.isPlaced ?? true } } as never
   })
   on('ui.close', () => ({ value: undefined }) as never)
@@ -132,7 +144,7 @@ function session(
     prompts.filled.push(e.text)
     return { isFilled: true } as never
   })
-  return { posts, opened, prompts, store }
+  return { posts, opened, titles, prompts, store }
 }
 
 /** A command typed at the prompt, as `$.command.run` takes it. */
@@ -553,4 +565,119 @@ test('where no pane can be shown, /telegram-settings answers with the settings a
 
   expect(text).toContain('Access: Full.')
   expect(text).toContain('~/.unofficial-telegram-client/settings.json')
+})
+
+// Profiles, chat details, copying, Claude's way to open a chat, and the app id
+
+test("a sender's name opens their profile, with Open chat and what to ask Claude", async ($, on) => {
+  const { posts, prompts } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+
+  await pane.press({ key: 'open-42' })
+  await pane.press({ key: 'from-10' })
+  expect(posts.filter((p) => p.path === '/profile').map((p) => p.body)).toEqual([{ user: 42 }])
+  const shown = await texts(pane)
+  expect(shown).toContain('Designer')
+  expect(shown).toContain('2')
+  await pane.press({ key: 'profile-ask' })
+  await pane.press({ key: 'profile-draft' })
+  expect(prompts.filled).toEqual(['About the Telegram user @alice: ', 'Draft a Telegram message to @alice: '])
+
+  await pane.press({ key: 'details-back' })
+  expect(await pane.find({ type: 'Button', key: 'chat-catch-up' })).toBeTruthy()
+  await pane.unmount()
+})
+
+test("a channel's info shows its link, members, your mute state and the pinned message", async ($, on) => {
+  const { posts } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'tab-chats' })
+
+  await pane.press({ key: 'open--1002' })
+  await pane.press({ key: 'chat-info' })
+  expect(posts.filter((p) => p.path === '/chat_info').map((p) => p.body)).toEqual([{ chat: -1002 }])
+  const shown = await texts(pane)
+  expect(shown).toContain('Member · muted')
+  expect(shown).toContain('Welcome')
+  expect(await pane.find({ type: 'Link' })).toBeTruthy()
+  await pane.unmount()
+})
+
+test("a message's actions copy its text or link, and hand a reply to Claude without its text", async ($, on) => {
+  const { prompts } = session(on)
+  const copied: string[] = []
+  on('ui.copy', (_, e) => {
+    copied.push(e.text)
+    return { value: { isCopied: true } } as never
+  })
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+
+  await pane.press({ key: 'open-42' })
+  expect(await pane.find({ type: 'Button', key: 'copy-10' })).toBeFalsy()
+  await pane.press({ key: 'more-10' })
+  await pane.press({ key: 'copy-10' })
+  // A person's chat has no message links.
+  expect(await pane.find({ type: 'Button', key: 'copy-link-10' })).toBeFalsy()
+  await pane.press({ key: 'reply-10' })
+  await pane.unmount()
+
+  expect(copied).toEqual(['Are we still on?'])
+  expect(prompts.filled).toEqual(['Draft a reply to message 10 in the Telegram chat @alice: '])
+})
+
+test("Claude's open_in_telegram_pane opens the chat in the pane and reads one line, nothing of the chat", async ($, on) => {
+  const { posts, opened } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+
+  const res = await $.tool.call({ tool: 'mcp__plugin_unofficial-telegram-client_telegram__open_in_telegram_pane', tool_use_id: 't1', chat: '@alice' } as never)
+  expect((res as { result?: unknown }).result).toBe('Opened @alice in the Telegram pane.')
+  expect(opened.at(-1)).toBe('telegram')
+  expect(posts.filter((p) => p.path === '/history').map((p) => p.body)).toEqual([{ chat: '@alice' }])
+
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  expect(await pane.find({ type: 'Text', text: 'Are we still on?' })).toBeTruthy()
+  await pane.unmount()
+
+  const bad = await $.tool.call({ tool: 'mcp__plugin_unofficial-telegram-client_telegram__open_in_telegram_pane', tool_use_id: 't2', chat: 'drop table' } as never)
+  expect((bad as { deny?: string }).deny).toBeTruthy()
+})
+
+test('Advanced: your own app id is saved on its own, then shown by its last 4 characters only', async ($, on) => {
+  const { posts } = session(on)
+  await $.command.run(cmd('telegram-settings'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+
+  expect(await pane.find({ type: 'Text', text: 'The built-in app, shared by everyone who uses this plugin.' })).toBeTruthy()
+  await pane.press({ key: 'app-edit' })
+  await $.ui.input({ plugin: PLUGIN, key: 'api-id-1', text: '777', kind: 'change' })
+  await $.ui.input({ plugin: PLUGIN, key: 'api-hash-1', text: 'nope', kind: 'change' })
+  await pane.press({ key: 'app-save' })
+  expect(await pane.find({ type: 'Text', text: 'api_hash is the 32-character code shown at my.telegram.org.' })).toBeTruthy()
+
+  const hash = 'cd'.repeat(14) + 'beef'
+  await $.ui.input({ plugin: PLUGIN, key: 'api-hash-1', text: hash })
+  expect(settingsPosts(posts).at(-1)).toEqual({ set: { api_id: '777', api_hash: hash } })
+  expect(await pane.find({ type: 'Text', text: 'Your app 777 · api_hash ends …beef' })).toBeTruthy()
+  expect(await pane.find({ type: 'Input', key: 'api-hash-2' })).toBeFalsy()
+  expect(JSON.stringify(await texts(pane))).not.toContain(hash)
+
+  await pane.press({ key: 'app-reset' })
+  expect(settingsPosts(posts).at(-1)).toEqual({ set: { api_id: null, api_hash: null } })
+  await pane.unmount()
+})
+
+test('the pane is titled with a paper plane before Telegram', async ($, on) => {
+  const { titles } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+  expect(titles).toEqual(['✈ Telegram'])
+})
+
+test('a message link is the chat’s public one, or the private /c/ form, and none in a person’s chat', () => {
+  expect(messageLink({ id: -1002, username: 'news', type: 'channel' }, 7)).toBe('https://t.me/news/7')
+  expect(messageLink({ id: -1001234567890, type: 'group' }, 7)).toBe('https://t.me/c/1234567890/7')
+  expect(messageLink({ id: -55, type: 'group' }, 7)).toBe(undefined)
+  expect(messageLink({ id: 42, username: 'alice', type: 'user' }, 7)).toBe(undefined)
 })

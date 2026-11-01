@@ -183,12 +183,14 @@ describe('chats tab', () => {
     assert.equal(byId[4].service, 'User joined')
   })
 
-  it('opens Saved Messages as "me", and refuses anything but an id', async () => {
+  it('opens Saved Messages as "me", a chat Claude named by @username, and refuses anything else', async () => {
     const { ctx, calls } = fakeTelegram([], [])
     const page = await json(ctx, '/history', { chat: 'me' })
     assert.deepEqual(calls.resolve, ['me'])
     assert.equal(page.chat.id, 5)
-    assert.equal((await paneRequest(ctx, '/history', { chat: '@alice' }))?.isError, true)
+    await json(ctx, '/history', { chat: '@alice' })
+    assert.deepEqual(calls.resolve, ['me', 'alice'])
+    assert.equal((await paneRequest(ctx, '/history', { chat: { id: 1 } }))?.isError, true)
     assert.equal((await paneRequest(ctx, '/history', { chat: 1, before: -3 }))?.isError, true)
   })
 

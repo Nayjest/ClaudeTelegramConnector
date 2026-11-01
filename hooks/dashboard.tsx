@@ -18,7 +18,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput, Register } from 'claude-code'
 
 import type { DashboardPane, TelegramSummary } from '../types'
-import { chatRow, chatsTab, chooseChats, ensureChats, openSaved, showChats } from './chats-tab'
+import { chatRow, chatsTab, chooseChats, ensureChats, openChatRef, openSaved, showChats } from './chats-tab'
 import { avatar, caption, hint, hotkey, iconButton, placeholder, segmented, stat } from './kit'
 import { logOut, openLogin } from './login-pane'
 import { wantPictures } from './pictures'
@@ -26,7 +26,12 @@ import { askClaude, chatRef, glanceText, NOT_RUNNING, refreshSummary, reported }
 import { accessGlance, hasUnsavedSettings, loadSettings, settingsTab, settingsText } from './settings-pane'
 
 const PANE = 'telegram'
-const TITLE = 'Telegram'
+// A paper plane, as Telegram's apps are often marked, but no logo of theirs (DESIGN D1: the logo can't be used).
+const TITLE = '✈ Telegram'
+// A pattern rather than the name: the engine's generated types know only the tools connected when they were written.
+const OPEN_TOOL = /^mcp__plugin_unofficial-telegram-client_telegram__open_in_telegram_pane$/
+// What the model may name a chat by: the same forms as every tool's `chat`.
+const CHAT_REF = /^(me|-?\d{1,20}|@?\w{4,32}|(https?:\/\/)?(t|telegram)\.me\/\w{4,}\/?)$/
 
 export const CATCH_UP = 'Catch me up on my unread Telegram chats'
 
@@ -78,6 +83,22 @@ export async function start($: EngineInterface): Promise<void> {
 }
 
 export const register: Register = (on) => {
+
+  // Claude's open_in_telegram_pane: the pane opens on the chat, and the model reads one line. Nothing of
+  // the chat goes into the conversation. Where no surface draws the pane, the server answers instead.
+  on('tool.call', { tool: OPEN_TOOL }, async ($, e, next) => {
+    const args = e as unknown as { chat?: unknown; message_id?: unknown }
+    const chat = typeof args.chat === 'string' ? args.chat.trim() : ''
+    if (!CHAT_REF.test(chat)) return { deny: 'chat must be an @username, t.me link, numeric id or "me".' }
+    const isPlaced = await openDashboard($, 'chats')
+    if (!isPlaced) return next(e)
+    const focus = typeof args.message_id === 'number' && Number.isSafeInteger(args.message_id) ? args.message_id : undefined
+    // Waits for the chat, so the pane shows it by the time Claude reads the line; a failure shows there.
+    await openChatRef($, chat, focus).catch(() => undefined)
+    const text = `Opened ${chat === 'me' ? 'Saved Messages' : chat} in the Telegram pane.`
+    // An MCP tool's result is its text, or its content blocks: core checks the shape.
+    return { result: text as never }
+  }).catch(($, e, next) => (next.called ? undefined : next(e)))
 
   on('command.run', { command: 'telegram-dashboard' }, async ($) => {
     const isPlaced = await openDashboard($, 'overview')

@@ -59,7 +59,8 @@ describe('settings change', () => {
 
   it('refuses unknown keys, wrong values and numbers out of range, with a reason', () => {
     withData(undefined, () => {
-      assert.throws(() => checkSettingsChange({ api_hash: 'x' }), /api_hash can't be changed here/)
+      assert.throws(() => checkSettingsChange({ log_level: 3 }), /log_level can't be changed here/)
+      assert.throws(() => checkSettingsChange({ api_hash: 'ab'.repeat(16) }), /set by the TG_API_HASH environment variable/)
       assert.throws(() => checkSettingsChange({ access_level: 'admin' }), /access_level must be one of: read-only, read-write, full/)
       assert.throws(() => checkSettingsChange({ sends_per_minute: 500 }), /from 1 to 120/)
       assert.throws(() => checkSettingsChange({ sends_per_minute: '2.5' }), /whole number/)

@@ -9,9 +9,10 @@
 // startup). A saved file applies at once to the running server: the access
 // level (tools are added or removed, and the app told the list changed), the
 // allowed chats, the download folder, the send limit and the text length. The
-// app id, test servers and log level apply after a restart.
+// app id (api_id and api_hash, from the Advanced section), test servers and log
+// level apply after a restart. The api_hash is never sent back whole.
 
-import { ACCESS_LEVELS, checkSettingsChange, LIMITS, LIVE_FIELDS, overriddenSettings, saveSettings } from '../config.ts'
+import { ACCESS_LEVELS, appIdView, checkSettingsChange, LIMITS, LIVE_FIELDS, overriddenSettings, saveSettings } from '../config.ts'
 import type { Config } from '../config.ts'
 import { applyAccessLevel } from './registry.ts'
 import type { ToolContext } from './registry.ts'
@@ -32,6 +33,8 @@ export function settingsView(ctx: ToolContext) {
     limits: { sends_per_minute: LIMITS.sends_per_minute, max_text_length: LIMITS.max_text_length },
     /** Settings an environment variable sets, by the variable's name: the pane doesn't offer them. */
     overridden: overriddenSettings(),
+    /** Which Telegram app id: the built-in one or the person's own (its api_hash never whole). */
+    app: appIdView(c),
   }
 }
 

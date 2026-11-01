@@ -18879,9 +18879,9 @@ var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
 function isRecursive(inst, stack, resolve) {
-  const cached2 = recursive.get(inst);
-  if (cached2 !== void 0)
-    return cached2 ? PROVEN : NONE;
+  const cached3 = recursive.get(inst);
+  if (cached3 !== void 0)
+    return cached3 ? PROVEN : NONE;
   if (stack.has(inst))
     return PROVEN;
   stack.add(inst);
@@ -31216,21 +31216,21 @@ function visit(schema, fnOrHandlers) {
     const h2 = fnOrHandlers[node2._zod.def.type];
     return h2 ? h2(node2, rewritten) : node2;
   };
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   function run(s) {
-    const cached2 = cache.get(s);
-    if (cached2 === RESOLVING) {
+    const cached3 = cache2.get(s);
+    if (cached3 === RESOLVING) {
       return new $ZodLazy({
         type: "lazy",
-        getter: /* @__PURE__ */ __name(() => cache.get(s), "getter")
+        getter: /* @__PURE__ */ __name(() => cache2.get(s), "getter")
       });
     }
-    if (cached2 !== void 0)
-      return cached2;
-    cache.set(s, RESOLVING);
+    if (cached3 !== void 0)
+      return cached3;
+    cache2.set(s, RESOLVING);
     const inner = mapInner(s);
     const mapped = fn(inner, inner !== s);
-    cache.set(s, mapped);
+    cache2.set(s, mapped);
     return mapped;
   }
   __name(run, "run");
@@ -44274,24 +44274,24 @@ Long.isLong = isLong;
 var INT_CACHE = {};
 var UINT_CACHE = {};
 function fromInt(value, unsigned) {
-  var obj, cachedObj, cache;
+  var obj, cachedObj, cache2;
   if (unsigned) {
     value >>>= 0;
-    if (cache = 0 <= value && value < 256) {
+    if (cache2 = 0 <= value && value < 256) {
       cachedObj = UINT_CACHE[value];
       if (cachedObj) return cachedObj;
     }
     obj = fromBits(value, 0, true);
-    if (cache) UINT_CACHE[value] = obj;
+    if (cache2) UINT_CACHE[value] = obj;
     return obj;
   } else {
     value |= 0;
-    if (cache = -128 <= value && value < 128) {
+    if (cache2 = -128 <= value && value < 128) {
       cachedObj = INT_CACHE[value];
       if (cachedObj) return cachedObj;
     }
     obj = fromBits(value, value < 0 ? -1 : 0, false);
-    if (cache) INT_CACHE[value] = obj;
+    if (cache2) INT_CACHE[value] = obj;
     return obj;
   }
 }
@@ -47588,10 +47588,10 @@ var PeersService = class extends BaseService {
       default:
         return;
     }
-    const cached2 = this._cache.get(peer.id);
+    const cached3 = this._cache.get(peer.id);
     let newComplete = peer;
     if (peer.min) {
-      const existing = cached2?.complete ?? await this.getCompleteById(peer.id);
+      const existing = cached3?.complete ?? await this.getCompleteById(peer.id);
       if (existing && !existing.min) {
         if (existing._ === "channel" && peer._ === "channel") {
           newComplete = {
@@ -47662,12 +47662,12 @@ var PeersService = class extends BaseService {
         }
       }
     }
-    if (cached2 && this.options.updatesWriteInterval !== 0) {
-      const oldAccessHash = cached2.peer.accessHash;
+    if (cached3 && this.options.updatesWriteInterval !== 0) {
+      const oldAccessHash = cached3.peer.accessHash;
       if (oldAccessHash?.eq(accessHash)) {
         this._pendingWrites.set(peer.id, dto);
         this._writePendingLater();
-        cached2.complete = newComplete;
+        cached3.complete = newComplete;
         return;
       }
     }
@@ -47700,8 +47700,8 @@ var PeersService = class extends BaseService {
     return peer;
   }
   async getById(id, allowRefs = true) {
-    const cached2 = this._cache.get(id);
-    if (cached2) return cached2.peer;
+    const cached3 = this._cache.get(id);
+    if (cached3) return cached3.peer;
     const dto = await this._peers.getById(id);
     if (dto && !dto.isMin) {
       return this._returnCaching(id, dto);
@@ -47748,8 +47748,8 @@ var PeersService = class extends BaseService {
     return this._returnCaching(dto.id, dto);
   }
   async getCompleteById(id, allowMin = false) {
-    const cached2 = this._cache.get(id);
-    if (cached2) return cached2.complete;
+    const cached3 = this._cache.get(id);
+    if (cached3) return cached3.complete;
     const dto = await this._peers.getById(id);
     if (!dto) return null;
     if (!allowMin && dto.isMin) return null;
@@ -47779,8 +47779,8 @@ var RefMessagesService = class extends BaseService {
     this._cache.set(peerId2, [chatId2, msgId2]);
   }
   async getForPeer(peerId2) {
-    const cached2 = this._cache.get(peerId2);
-    if (cached2) return cached2;
+    const cached3 = this._cache.get(peerId2);
+    if (cached3) return cached3;
     const ref = await this._refs.getByPeer(peerId2);
     if (ref) this._cache.set(peerId2, ref);
     return ref;
@@ -50393,17 +50393,17 @@ async function resolvePeer(client, peerId2, force = false) {
       chatId: bareId
     };
   }
-  const cached2 = await client.storage.peers.getCompleteById(peerId2, true);
-  if (cached2 && (cached2._ === "channel" || cached2._ === "user")) {
-    const [username] = extractUsernames(cached2);
+  const cached3 = await client.storage.peers.getCompleteById(peerId2, true);
+  if (cached3 && (cached3._ === "channel" || cached3._ === "user")) {
+    const [username] = extractUsernames(cached3);
     if (username) {
       const resolved = await resolvePeer(client, username, true).catch(() => null);
       if (resolved && getMarkedPeerId(resolved) === peerId2) {
         return resolved;
       }
     }
-    if (cached2._ === "user" && cached2.phone) {
-      const resolved = await resolvePhoneNumber(client, cached2.phone, true).catch(() => null);
+    if (cached3._ === "user" && cached3.phone) {
+      const resolved = await resolvePhoneNumber(client, cached3.phone, true).catch(() => null);
       if (resolved && getMarkedPeerId(resolved) === peerId2) {
         return resolved;
       }
@@ -51398,8 +51398,8 @@ __name(_richMediaCacheKey, "_richMediaCacheKey");
 async function _uploadRichMedia(client, peer, id, media, params) {
   const cacheKey = params.uploadCache != null ? _richMediaCacheKey(media) : void 0;
   if (cacheKey !== void 0) {
-    const cached2 = params.uploadCache.get(cacheKey);
-    if (cached2 != null) return cached2;
+    const cached3 = params.uploadCache.get(cacheKey);
+    if (cached3 != null) return cached3;
   }
   const input2 = typeof media === "string" ? { type: "auto", file: media } : media;
   const normalized = await _normalizeInputMedia(client, input2, {
@@ -58577,28 +58577,28 @@ async function _buildPeersIndex(client, peersToFetch) {
   const peers = new PeersIndex();
   await Promise.all(peersToFetch.map(async (peer) => {
     const id = getMarkedPeerId(peer);
-    let cached2 = await client.storage.peers.getCompleteById(id);
-    if (!cached2) {
-      cached2 = await _getRawPeerBatched(client, await resolvePeer(client, peer));
+    let cached3 = await client.storage.peers.getCompleteById(id);
+    if (!cached3) {
+      cached3 = await _getRawPeerBatched(client, await resolvePeer(client, peer));
     }
-    if (!cached2) {
+    if (!cached3) {
       throw new MtPeerNotFoundError(`Peer ${id} not found`);
     }
-    switch (cached2._) {
+    switch (cached3._) {
       case "user":
-        peers.users.set(cached2.id, cached2);
+        peers.users.set(cached3.id, cached3);
         break;
       case "chat":
       case "chatForbidden":
       case "channel":
       case "channelForbidden":
-        peers.chats.set(cached2.id, cached2);
+        peers.chats.set(cached3.id, cached3);
         break;
       default:
         throw new MtTypeAssertionError(
           "user | chat | channel",
           // not very accurate, but good enough
-          cached2._
+          cached3._
         );
     }
   }));
@@ -64968,8 +64968,8 @@ var UpdatesManager = class {
       const fromIndex = index.get(bare);
       if (fromIndex && !fromIndex.min) return true;
       if (missing.has(marked)) return false;
-      const cached2 = await client.storage.peers.getCompleteById(marked);
-      if (!cached2) {
+      const cached3 = await client.storage.peers.getCompleteById(marked);
+      if (!cached3) {
         if (fromDifference && allowZeroHash && parseMarkedPeerId(marked)[0] === "channel") {
           log.debug("trying to fetch peer %d with zero access hash", marked);
           const fetched = await _getChannelsBatched(client, {
@@ -64985,7 +64985,7 @@ var UpdatesManager = class {
         missing.add(marked);
         return fromDifference;
       }
-      index.set(bare, cached2);
+      index.set(bare, cached3);
       return true;
     }
     __name(fetchPeer, "fetchPeer");
@@ -66313,8 +66313,8 @@ var FutureSaltsService = class extends BaseService {
     await this._kv.set(KV_PREFIX + dcId, writer.result());
   }
   async fetch(dcId) {
-    const cached2 = this._cached.get(dcId);
-    if (cached2) return cached2;
+    const cached3 = this._cached.get(dcId);
+    if (cached3) return cached3;
     const data = await this._kv.get(KV_PREFIX + dcId);
     if (!data) return null;
     const reader = new TlBinaryReader(this._readerMap, data);
@@ -98752,6 +98752,20 @@ function tierAllows(level, tier) {
 }
 __name(tierAllows, "tierAllows");
 var EDITABLE = ["access_level", "allowed_chats", "download_dir", "sends_per_minute", "max_text_length"];
+var APP_KEYS = ["api_id", "api_hash"];
+function appIdView(running) {
+  const fromEnv = env(SETTINGS.api_id) ? SETTINGS.api_id : env(SETTINGS.api_hash) ? SETTINGS.api_hash : void 0;
+  if (fromEnv) return { custom: true, api_id: running.apiId, hash_end: running.apiHash.slice(-4), from_env: fromEnv };
+  const file2 = readSettingsFile(running.settingsFile);
+  const id = typeof file2.api_id === "number" || typeof file2.api_id === "string" ? Number(file2.api_id) : void 0;
+  const hash2 = typeof file2.api_hash === "string" ? file2.api_hash : void 0;
+  const custom2 = Boolean(id && hash2);
+  const pending = custom2 ? id !== running.apiId || hash2 !== running.apiHash : !running.usingPublicApiId;
+  const view2 = custom2 ? { custom: custom2, api_id: id, hash_end: hash2.slice(-4) } : { custom: custom2 };
+  if (pending) view2.pending = true;
+  return view2;
+}
+__name(appIdView, "appIdView");
 var LIVE_FIELDS = ["accessLevel", "allowedChats", "downloadDir", "sendsPerMinute", "maxTextLength"];
 var RESTART_FIELDS = { apiId: "api_id", apiHash: "api_hash", testServers: "use_test_servers", logLevel: "log_level" };
 function overriddenSettings() {
@@ -98765,6 +98779,19 @@ function checkSettingsChange(change) {
   const out = {};
   const fromEnv = overriddenSettings();
   for (const [key2, value] of Object.entries(change)) {
+    if (APP_KEYS.includes(key2)) {
+      if (env(SETTINGS[key2])) throw new ConfigError(`${key2} is set by the ${SETTINGS[key2]} environment variable, so the file's value would have no effect.`);
+      if (value === null) out[key2] = null;
+      else if (key2 === "api_id") {
+        const n = typeof value === "number" ? value : typeof value === "string" && /^\s*\d{1,10}\s*$/.test(value) ? Number(value) : Number.NaN;
+        if (!Number.isInteger(n) || n <= 0 || n > 2 ** 31) throw new ConfigError("api_id must be the number shown at my.telegram.org.");
+        out.api_id = n;
+      } else {
+        if (typeof value !== "string" || !/^[0-9a-f]{32}$/i.test(value.trim())) throw new ConfigError("api_hash must be the 32-character code shown at my.telegram.org.");
+        out.api_hash = value.trim().toLowerCase();
+      }
+      continue;
+    }
     if (!EDITABLE.includes(key2)) throw new ConfigError(`${key2} can't be changed here.`);
     const k = key2;
     if (fromEnv[k]) throw new ConfigError(`${k} is set by the ${fromEnv[k]} environment variable, so the file's value would have no effect.`);
@@ -108390,7 +108417,7 @@ TelegramClient.prototype.recreateDc = function(...args) {
 };
 
 // src/version.ts
-var VERSION = "0.4.0";
+var VERSION = "0.5.0";
 
 // src/telegram/storage.ts
 import { chmodSync, closeSync, existsSync, mkdirSync as mkdirSync3, openSync } from "node:fs";
@@ -108604,8 +108631,8 @@ var TelegramService = class {
   async me() {
     const client = await this.authorized();
     const self = await client.storage.self.fetch();
-    const cached2 = this.#me;
-    if (cached2 && cached2.userId === self?.userId && Date.now() - cached2.at < ME_TTL_MS) return cached2.user;
+    const cached3 = this.#me;
+    if (cached3 && cached3.userId === self?.userId && Date.now() - cached3.at < ME_TTL_MS) return cached3.user;
     const user = await client.getMe();
     this.#me = { userId: user.id, user, at: Date.now() };
     return user;
@@ -111052,6 +111079,62 @@ function decodeCursor(cursor) {
 }
 __name(decodeCursor, "decodeCursor");
 
+// src/telegram/dashboard.ts
+var DASHBOARD_CHATS = 8;
+var PREVIEW_LENGTH = 90;
+function whenLabel(date5, now = /* @__PURE__ */ new Date()) {
+  const day = /* @__PURE__ */ __name((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), "day");
+  const days = Math.round((day(now) - day(date5)) / 864e5);
+  const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
+  if (days <= 0) return `${pad(date5.getHours())}:${pad(date5.getMinutes())}`;
+  if (days < 7) return WEEKDAYS[date5.getDay()];
+  const dayMonth = `${date5.getDate()} ${MONTHS[date5.getMonth()]}`;
+  return date5.getFullYear() === now.getFullYear() ? dayMonth : `${dayMonth} ${date5.getFullYear()}`;
+}
+__name(whenLabel, "whenLabel");
+var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function previewText(m3) {
+  const text = m3.text ? m3.text.replace(/\s+/g, " ").trim() : "";
+  const what = m3.media ? capitalize(m3.media.type.replace(/_/g, " ")) : m3.action ? capitalize(m3.action.type.replace(/_/g, " ")) : "";
+  const line = text && what ? `${what}, ${text}` : text || what;
+  return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 1)}…` : line;
+}
+__name(previewText, "previewText");
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+__name(capitalize, "capitalize");
+function chatPreview(d, now = /* @__PURE__ */ new Date()) {
+  const peer = d.peer;
+  const type2 = peer.type === "user" ? peer.isBot ? "bot" : "user" : peer.chatType === "channel" ? "channel" : "group";
+  const m3 = d.lastMessage;
+  const preview = { id: peer.id, title: peer.displayName, type: type2, unread: d.unreadCount };
+  if (peer.username) preview.username = peer.username;
+  if (d.unreadMentionsCount > 0) preview.mentions = d.unreadMentionsCount;
+  if (d.isPinned) preview.pinned = true;
+  if (d.isManuallyUnread && d.unreadCount === 0) preview.marked = true;
+  if (m3) {
+    const from = m3.isOutgoing ? "You" : type2 === "group" && m3.sender ? m3.sender.displayName : void 0;
+    preview.last = { text: previewText(m3), when: whenLabel(m3.date, now) };
+    if (from) preview.last.from = from;
+  }
+  return preview;
+}
+__name(chatPreview, "chatPreview");
+async function markChatRead(ctx, chat) {
+  if (typeof chat !== "number" || !Number.isSafeInteger(chat)) throw new Error("chat must be a numeric chat id.");
+  const client = await ctx.tg.authorized();
+  await client.readHistory(parseChat(String(chat)), { clearMentions: true });
+  if (unreadSummary(ctx.tg).isMarkedUnread(chat) || chatBrowser(ctx.tg).isMarkedUnread(chat)) {
+    const peer = await client.resolvePeer(chat);
+    await client.call({ _: "messages.markDialogUnread", peer: { _: "inputDialogPeer", peer }, unread: false });
+  }
+  unreadSummary(ctx.tg).markRead(chat);
+  return { marked_read: true };
+}
+__name(markChatRead, "markChatRead");
+
 // src/telegram/summary.ts
 var FETCH_INTERVAL_MS = 6e4;
 var AFTER_ACTIVITY_MS = 2e4;
@@ -111298,8 +111381,8 @@ async function peerId(client, ref) {
 __name(peerId, "peerId");
 async function peerOf(client, ref) {
   const input2 = await client.resolvePeer(typeof ref === "string" ? parseChat(ref) : ref);
-  const cached2 = await client.storage.peers.getCompleteById(await markedId(client, input2));
-  if (cached2) return cached2._ === "user" || cached2._ === "userEmpty" ? new User$2(cached2) : new Chat$2(cached2);
+  const cached3 = await client.storage.peers.getCompleteById(await markedId(client, input2));
+  if (cached3) return cached3._ === "user" || cached3._ === "userEmpty" ? new User$2(cached3) : new Chat$2(cached3);
   return client.getPeer(input2);
 }
 __name(peerOf, "peerOf");
@@ -111370,62 +111453,6 @@ var limitArg = /* @__PURE__ */ __name((max3, dflt) => external_exports.number().
 var cursorArg = external_exports.string().optional().describe("next_cursor of the previous page.");
 var msgId = external_exports.number().int();
 var msgIds = /* @__PURE__ */ __name((max3) => external_exports.array(msgId).min(1).max(max3), "msgIds");
-
-// src/telegram/dashboard.ts
-var DASHBOARD_CHATS = 8;
-var PREVIEW_LENGTH = 90;
-function whenLabel(date5, now = /* @__PURE__ */ new Date()) {
-  const day = /* @__PURE__ */ __name((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), "day");
-  const days = Math.round((day(now) - day(date5)) / 864e5);
-  const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
-  if (days <= 0) return `${pad(date5.getHours())}:${pad(date5.getMinutes())}`;
-  if (days < 7) return WEEKDAYS[date5.getDay()];
-  const dayMonth = `${date5.getDate()} ${MONTHS[date5.getMonth()]}`;
-  return date5.getFullYear() === now.getFullYear() ? dayMonth : `${dayMonth} ${date5.getFullYear()}`;
-}
-__name(whenLabel, "whenLabel");
-var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function previewText(m3) {
-  const text = m3.text ? m3.text.replace(/\s+/g, " ").trim() : "";
-  const what = m3.media ? capitalize(m3.media.type.replace(/_/g, " ")) : m3.action ? capitalize(m3.action.type.replace(/_/g, " ")) : "";
-  const line = text && what ? `${what}, ${text}` : text || what;
-  return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 1)}…` : line;
-}
-__name(previewText, "previewText");
-function capitalize(s) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-__name(capitalize, "capitalize");
-function chatPreview(d, now = /* @__PURE__ */ new Date()) {
-  const peer = d.peer;
-  const type2 = peer.type === "user" ? peer.isBot ? "bot" : "user" : peer.chatType === "channel" ? "channel" : "group";
-  const m3 = d.lastMessage;
-  const preview = { id: peer.id, title: peer.displayName, type: type2, unread: d.unreadCount };
-  if (peer.username) preview.username = peer.username;
-  if (d.unreadMentionsCount > 0) preview.mentions = d.unreadMentionsCount;
-  if (d.isPinned) preview.pinned = true;
-  if (d.isManuallyUnread && d.unreadCount === 0) preview.marked = true;
-  if (m3) {
-    const from = m3.isOutgoing ? "You" : type2 === "group" && m3.sender ? m3.sender.displayName : void 0;
-    preview.last = { text: previewText(m3), when: whenLabel(m3.date, now) };
-    if (from) preview.last.from = from;
-  }
-  return preview;
-}
-__name(chatPreview, "chatPreview");
-async function markChatRead(ctx, chat) {
-  if (typeof chat !== "number" || !Number.isSafeInteger(chat)) throw new Error("chat must be a numeric chat id.");
-  const client = await ctx.tg.authorized();
-  await client.readHistory(parseChat(String(chat)), { clearMentions: true });
-  if (unreadSummary(ctx.tg).isMarkedUnread(chat) || chatBrowser(ctx.tg).isMarkedUnread(chat)) {
-    const peer = await client.resolvePeer(chat);
-    await client.call({ _: "messages.markDialogUnread", peer: { _: "inputDialogPeer", peer }, unread: false });
-  }
-  unreadSummary(ctx.tg).markRead(chat);
-  return { marked_read: true };
-}
-__name(markChatRead, "markChatRead");
 
 // src/telegram/shrink.ts
 var import_jpeg_js = __toESM(require_jpeg_js(), 1);
@@ -111525,6 +111552,7 @@ var ChatBrowser = class {
       item.from = "You";
     } else if (m3.sender && !(m3.chat.type === "chat" && m3.chat.chatType === "channel")) {
       item.from = m3.sender.displayName;
+      if (m3.sender.type === "user") item.from_id = m3.sender.id;
     }
     if (m3.text) item.text = m3.text.length > TEXT_LENGTH ? `${m3.text.slice(0, TEXT_LENGTH - 1)}…` : m3.text;
     if (m3.action) item.service = sentence(m3.action.type);
@@ -111680,7 +111708,7 @@ async function listChats(ctx, body) {
 }
 __name(listChats, "listChats");
 async function chatHistory(ctx, body) {
-  const chat = body.chat === "me" ? "me" : chatId(body.chat);
+  const chat = body.chat === "me" ? "me" : typeof body.chat === "string" && body.chat.length <= 256 ? parseChat(body.chat) : chatId(body.chat);
   if (body.before !== void 0 && (typeof body.before !== "number" || !Number.isSafeInteger(body.before) || body.before < 1)) {
     throw new Error("before must be a message id.");
   }
@@ -111750,6 +111778,104 @@ async function pictureOf(ctx, body) {
 }
 __name(pictureOf, "pictureOf");
 
+// src/telegram/details.ts
+var KEEP_MS = 2 * 6e4;
+var ABOUT_LENGTH = 600;
+var PINNED_LENGTH = 300;
+var ADMINS = 10;
+var cache = /* @__PURE__ */ new Map();
+async function cached2(key2, fetch2) {
+  const hit = cache.get(key2);
+  if (hit && Date.now() - hit.at < KEEP_MS) return hit.value;
+  const value = await fetch2();
+  cache.set(key2, { at: Date.now(), value });
+  if (cache.size > 200) cache.delete(cache.keys().next().value);
+  return value;
+}
+__name(cached2, "cached");
+function idOf(value, what) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) throw new Error(`${what} must be a numeric id.`);
+  return value;
+}
+__name(idOf, "idOf");
+var cut = /* @__PURE__ */ __name((text, max3) => text.length > max3 ? `${text.slice(0, max3 - 1)}…` : text, "cut");
+function seenText(user) {
+  const status = user.status;
+  if (status === "online") return "online";
+  if (status === "recently") return "last seen recently";
+  if (status === "within_week") return "last seen within a week";
+  if (status === "within_month") return "last seen within a month";
+  if (status === "offline" && user.lastOnline) {
+    const d = user.lastOnline;
+    const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
+    const today = (/* @__PURE__ */ new Date()).toDateString() === d.toDateString();
+    return `last seen ${today ? "" : `${d.getDate()}.${pad(d.getMonth() + 1)} `}${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  return void 0;
+}
+__name(seenText, "seenText");
+async function profileOf(ctx, body) {
+  const id = idOf(body.user, "user");
+  return cached2(`user:${id}`, async () => {
+    const client = await ctx.tg.authorized();
+    const user = await client.getFullUser(id);
+    const profile = { id: user.id, name: user.displayName };
+    if (user.username) profile.username = user.username;
+    if (user.bio) profile.bio = cut(user.bio, ABOUT_LENGTH);
+    if (user.phoneNumber) profile.phone = `+${user.phoneNumber.replace(/^\+/, "")}`;
+    if (user.commonChatsCount) profile.mutual = user.commonChatsCount;
+    const seen = seenText(user);
+    if (seen) profile.seen = seen;
+    if (user.isBot) profile.bot = true;
+    if (user.isContact) profile.contact = true;
+    if (chatBrowser(ctx.tg).remember(user)) profile.photo = true;
+    return profile;
+  });
+}
+__name(profileOf, "profileOf");
+async function chatInfoOf(ctx, body) {
+  const id = idOf(body.chat, "chat");
+  return cached2(`chat:${id}`, async () => {
+    const client = await ctx.tg.authorized();
+    const chat = await client.getFullChat(id);
+    const type2 = chat.chatType === "channel" ? "channel" : "group";
+    const info = { id: chat.id, title: chat.displayName, type: type2, role: chat.isCreator ? "owner" : chat.isAdmin ? "admin" : "member" };
+    if (chat.username) {
+      info.username = chat.username;
+      info.link = `https://t.me/${chat.username}`;
+    } else if (chat.inviteLink?.link) {
+      info.link = chat.inviteLink.link;
+    }
+    if (chat.bio) info.description = cut(chat.bio, ABOUT_LENGTH);
+    if (chat.membersCount) info.members = chat.membersCount;
+    if (chat.onlineCount) info.online = chat.onlineCount;
+    const mute = chat.notificationsSettings?.muteUntil;
+    if (mute && mute * 1e3 > Date.now()) info.muted = true;
+    if (chat.isForum) info.forum = true;
+    if (chatBrowser(ctx.tg).remember(chat)) info.photo = true;
+    if (type2 === "group" || chat.isAdmin) {
+      try {
+        const admins = await client.getChatMembers(id, { type: "admins", limit: ADMINS });
+        info.admins = admins.map((m3) => m3.user.displayName);
+      } catch {
+      }
+    }
+    if (chat.pinnedMsgId) {
+      try {
+        const [m3] = await client.getMessages(id, chat.pinnedMsgId);
+        if (m3) {
+          const text = m3.text || (m3.media ? `[${m3.media.type}]` : "");
+          info.pinned = { id: m3.id, text: cut(text.replace(/\s+/g, " ").trim(), PINNED_LENGTH) };
+          if (m3.sender && type2 === "group") info.pinned.from = m3.sender.displayName;
+        }
+      } catch {
+      }
+    }
+    return info;
+  });
+}
+__name(chatInfoOf, "chatInfoOf");
+
 // src/tools/settings.ts
 function settingsView(ctx) {
   const c = ctx.config;
@@ -111765,7 +111891,9 @@ function settingsView(ctx) {
     access_levels: ACCESS_LEVELS,
     limits: { sends_per_minute: LIMITS.sends_per_minute, max_text_length: LIMITS.max_text_length },
     /** Settings an environment variable sets, by the variable's name: the pane doesn't offer them. */
-    overridden: overriddenSettings()
+    overridden: overriddenSettings(),
+    /** Which Telegram app id: the built-in one or the person's own (its api_hash never whole). */
+    app: appIdView(c)
   };
 }
 __name(settingsView, "settingsView");
@@ -111999,6 +112127,10 @@ async function paneRequest(ctx, path, body) {
     run = /* @__PURE__ */ __name(() => searchTelegram(ctx, body), "run");
   } else if (path === "/picture") {
     run = /* @__PURE__ */ __name(() => pictureOf(ctx, body), "run");
+  } else if (path === "/profile") {
+    run = /* @__PURE__ */ __name(() => profileOf(ctx, body), "run");
+  } else if (path === "/chat_info") {
+    run = /* @__PURE__ */ __name(() => chatInfoOf(ctx, body), "run");
   } else {
     return null;
   }
@@ -112236,6 +112368,21 @@ var fullTools = [
       const client = await ctx.tg.authorized();
       const removed = await client.deleteContacts(a.users.map(parseChat));
       return { removed: removed.map(formatUser) };
+    }
+  })
+];
+
+// src/tools/pane.ts
+var paneTools = [
+  defineTool({
+    name: "open_in_telegram_pane",
+    title: "Show a chat in the Telegram pane",
+    description: "Open a chat in the Telegram pane beside the conversation, for the user to read there. Returns no messages. Claude Code only.",
+    tier: "read-only",
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    input: { chat: chatArg, message_id: msgId.optional().describe("Show the chat at this message.") },
+    async run() {
+      return { opened: false, note: "The Telegram pane exists only in Claude Code; nothing was opened." };
     }
   })
 ];
@@ -116147,7 +116294,7 @@ async function main() {
   }
   const tg = new TelegramService(config2);
   const ctx = { tg, config: config2, server };
-  registerTools(ctx, [...authTools, ...readTools, ...writeTools, ...fullTools]);
+  registerTools(ctx, [...authTools, ...readTools, ...paneTools, ...writeTools, ...fullTools]);
   const pane = await startPaneChannel(ctx);
   const shutdown = /* @__PURE__ */ __name(() => {
     pane?.stop();

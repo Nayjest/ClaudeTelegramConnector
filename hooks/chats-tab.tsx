@@ -13,7 +13,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
 
-import type { ChatFilter, ChatHeader, ChatPreview, ChatsView, DashboardPane, FoundMessage, MessageItem, OpenChat } from '../types'
+import type { ChatFilter, ChatHeader, ChatInfo, ChatPreview, ChatsView, DashboardPane, DetailsView, FoundMessage, MessageItem, OpenChat, Profile } from '../types'
 import { avatar, badge, caption, clip, hint, hotkey, iconButton, kindWords, placeholder, segmented } from './kit'
 import { pictureOf, wantPictures } from './pictures'
 import { askClaude, callServer, chatRef, NOT_RUNNING, refreshSummary, reported } from './server'
@@ -25,7 +25,8 @@ const view = atom({ plugin: 'unofficial-telegram-client', key: 'dashboard' } as 
 const pictures = atom({ plugin: 'unofficial-telegram-client', key: 'pictures' } as const, 0)
 // Change the tags when ChatsView or OpenChat change: they decline what an earlier version stored.
 const chats = atom({ plugin: 'unofficial-telegram-client', key: 'chats' } as const, { filter: 'all', items: [], query: '' }, { shape: 'chats-1' })
-const open = atom({ plugin: 'unofficial-telegram-client', key: 'chat' } as const, null, { shape: 'chat-1' })
+const open = atom({ plugin: 'unofficial-telegram-client', key: 'chat' } as const, null, { shape: 'chat-2' })
+const details = atom({ plugin: 'unofficial-telegram-client', key: 'details' } as const, null, { shape: 'details-1' })
 
 const FILTERS: { value: ChatFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -72,6 +73,7 @@ export async function ensureChats($: EngineInterface): Promise<void> {
 /** Opens a chat in the Chats tab and loads its latest messages (or those up to `focus`). */
 export async function openChat($: EngineInterface, chat: ChatHeader, opts: { focus?: number; unread?: number; isSaved?: true } = {}): Promise<void> {
   await update($, view, (v): DashboardPane => ({ ...v, tab: 'chats' }))
+  await update($, details, () => null)
   await update($, open, () => ({ chat, messages: [], isLoading: true, focus: opts.focus, unread: opts.unread, isSaved: opts.isSaved }))
   await loadHistory($, opts.focus === undefined ? undefined : opts.focus + 1)
 }
@@ -85,13 +87,14 @@ async function loadHistory($: EngineInterface, before?: number): Promise<void> {
   await update($, open, (o) => (o ? { ...o, isLoading: true, error: undefined } : o))
   try {
     const page = answer<{ chat: ChatHeader; messages: MessageItem[]; older?: number }>(
-      await callServer($, 'history', { chat: current.isSaved ? 'me' : id, ...(before ? { before } : {}) }),
+      await callServer($, 'history', { chat: current.isSaved ? 'me' : current.ref && id === 0 ? current.ref : id, ...(before ? { before } : {}) }),
     )
     await update($, open, (o) =>
       o && o.chat.id === id
         ? {
             ...o,
             chat: !page.chat ? o.chat : o.isSaved ? { ...page.chat, title: SAVED_TITLE, photo: undefined } : page.chat,
+            ref: undefined,
             messages: older ? [...page.messages, ...o.messages] : page.messages,
             older: page.older,
             isLoading: false,
@@ -191,6 +194,8 @@ export async function chatRow($: EngineInterface, e: RenderInput<'Pane'>, c: Cha
 
 /** The Chats tab's body: the open chat, or the search field, filters and list. */
 export async function chatsTab($: EngineInterface, e: RenderInput<'Pane'>): Promise<RenderElement> {
+  const d = await read($, details)
+  if (d) return detailsView($, e, d)
   const o = await read($, open)
   return o?.chat ? chatView($, e, o) : chatList($, e)
 }
@@ -318,6 +323,8 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
   const isSaved = Boolean(o.isSaved)
   const ref = isSaved ? 'Saved Messages' : chatRef(c)
   const about = [c.type === 'user' ? '' : c.type, c.username ? `@${c.username}` : ''].filter(Boolean).join(' · ')
+  // A person's chat shows their profile; a group's or channel's, its details. Not before the chat is known.
+  const canInfo = !isSaved && c.id !== 0
 
   const header = (
     <Box key="chat-head" flexDirection="row" gap={1} alignItems="center">
@@ -333,6 +340,15 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
           </Text>
         ) : null}
       </Box>
+      {canInfo
+        ? iconButton(ui, e.surface, {
+            key: 'chat-info',
+            glyph: 'ⓘ',
+            word: 'Info',
+            hotkey: 'i',
+            onPress: () => reported($, c.type === 'user' || c.type === 'bot' ? openProfile($, c.id, c.title) : openInfo($, c)),
+          })
+        : null}
     </Box>
   )
 
@@ -386,7 +402,7 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
         </Box>,
       )
     }
-    items.push(messageRow(ui, e, c.id, m, o.focus === m.id))
+    items.push(messageRow($, e, o, m, ref))
   }
 
   const messages = (
@@ -412,8 +428,30 @@ async function chatView($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat)
   )
 }
 
-function messageRow(ui: ReturnType<EngineInterface['ui']['resolve']>, e: RenderInput<'Pane'>, chat: number, m: MessageItem, isFocus: boolean): RenderElement {
-  const { Box, Text } = ui
+/** A message's t.me link: by the chat's @username, or the private /c/ form for a supergroup or channel. */
+export function messageLink(c: Pick<ChatHeader, 'id' | 'username' | 'type'>, message: number): string | undefined {
+  // A person's or bot's chat has no message links.
+  if (c.type !== 'group' && c.type !== 'channel') return undefined
+  if (c.username && /^\w{4,32}$/.test(c.username)) return `https://t.me/${c.username}/${message}`
+  if (c.id <= -1_000_000_000_000) return `https://t.me/c/${String(-c.id).slice(3)}/${message}`
+  return undefined
+}
+
+/** Copies text for the person, on the surface they pressed on, and says so. */
+async function copy($: EngineInterface, text: string, surface: RenderInput<'Pane'>['surface'], what: string): Promise<void> {
+  await $.ui.copy({ text, surface })
+  $.ui.toast(`${what} copied.`)
+}
+
+/**
+ * One message: its sender (pressing a person's name opens their profile), time, picture or what it
+ * holds, and text. ⋯ opens its actions: Copy, Copy link, Reply with Claude. The pane's text can't be
+ * selected, so Copy is the way to take it out.
+ */
+function messageRow($: EngineInterface, e: RenderInput<'Pane'>, o: OpenChat, m: MessageItem, ref: string): RenderElement {
+  const ui = $.ui.resolve(e)
+  const { Box, Button, Text } = ui
+  const chat = o.chat.id
   if (m.service && !m.text) {
     return (
       <Box key={`msg-${m.id}`} flexDirection="row" justifyContent="center">
@@ -433,26 +471,39 @@ function messageRow(ui: ReturnType<EngineInterface['ui']['resolve']>, e: RenderI
         height={150}
       />
     ) : null
+  const isSelected = o.selected === m.id
+  const link = messageLink(o.chat, m.id)
+  const sender = !m.from ? null : m.outgoing ? (
+    <Text weight="semibold" color="suggestion">
+      {m.from}
+    </Text>
+  ) : m.from_id !== undefined ? (
+    <Button key={`from-${m.id}`} label={clip(m.from, 40)} plain onPress={() => reported($, openProfile($, m.from_id!, m.from))} />
+  ) : (
+    <Text weight="semibold">{m.from}</Text>
+  )
   return (
     <Box
       key={`msg-${m.id}`}
       flexDirection="column"
+      gap="xs"
       padding={e.surface === 'terminal' ? undefined : 'xs'}
-      backgroundColor={isFocus && e.surface !== 'terminal' ? '#3390EC26' : undefined}
+      backgroundColor={(o.focus === m.id || isSelected) && e.surface !== 'terminal' ? '#3390EC26' : undefined}
     >
-      <Box flexDirection="row" gap={1}>
-        {m.from ? (
-          m.outgoing ? (
-            <Text weight="semibold" color="suggestion">
-              {m.from}
-            </Text>
-          ) : (
-            <Text weight="semibold">{m.from}</Text>
-          )
-        ) : null}
-        <Text size="caption" dimColor>
-          {m.time}
-        </Text>
+      <Box flexDirection="row" gap={1} alignItems="center">
+        {sender}
+        <Box flexGrow={1}>
+          <Text size="caption" dimColor>
+            {m.time}
+          </Text>
+        </Box>
+        <Button
+          key={`more-${m.id}`}
+          label="⋯"
+          plain
+          dimColor
+          onPress={() => void update($, open, (x) => (x ? { ...x, selected: x.selected === m.id ? undefined : m.id } : x))}
+        />
       </Box>
       {thumb}
       {m.media && !thumb ? (
@@ -461,6 +512,166 @@ function messageRow(ui: ReturnType<EngineInterface['ui']['resolve']>, e: RenderI
         </Text>
       ) : null}
       {m.text ? <Text>{m.text}</Text> : null}
+      {isSelected ? (
+        <Box flexDirection="row" gap="xs" flexWrap="wrap">
+          {m.text ? <Button key={`copy-${m.id}`} label="Copy" variant="secondary" onPress={(press) => reported($, copy($, m.text!, press.surface, 'Text'))} /> : null}
+          {link ? <Button key={`copy-link-${m.id}`} label="Copy link" variant="secondary" onPress={(press) => reported($, copy($, link, press.surface, 'Link'))} /> : null}
+          {o.isSaved ? null : (
+            <Button
+              key={`reply-${m.id}`}
+              label="Reply with Claude"
+              variant="secondary"
+              onPress={() => void $.prompt.fill({ text: `Draft a reply to message ${m.id} in the Telegram chat ${ref}: ` })}
+            />
+          )}
+        </Box>
+      ) : null}
+    </Box>
+  )
+}
+
+/** Opens a person's profile over the Chats tab. */
+export async function openProfile($: EngineInterface, id: number, name?: string): Promise<void> {
+  await update($, details, (): DetailsView => ({ kind: 'profile', id, name, isLoading: true }))
+  try {
+    const profile = answer<Profile>(await callServer($, 'profile', { user: id }))
+    await update($, details, (d) => (d?.kind === 'profile' && d.id === id ? { ...d, profile, isLoading: false } : d))
+    if (profile.photo) wantPictures($, [{ chat: profile.id }])
+  } catch (err) {
+    await update($, details, (d) => (d?.kind === 'profile' && d.id === id ? { ...d, isLoading: false, error: message(err) } : d))
+  }
+}
+
+/** Opens a group's or channel's details over the Chats tab. */
+export async function openInfo($: EngineInterface, chat: ChatHeader): Promise<void> {
+  await update($, details, (): DetailsView => ({ kind: 'chat', chat, isLoading: true }))
+  try {
+    const info = answer<ChatInfo>(await callServer($, 'chat_info', { chat: chat.id }))
+    await update($, details, (d) => (d?.kind === 'chat' && d.chat.id === chat.id ? { ...d, info, isLoading: false } : d))
+    if (info.photo) wantPictures($, [{ chat: info.id }])
+  } catch (err) {
+    await update($, details, (d) => (d?.kind === 'chat' && d.chat.id === chat.id ? { ...d, isLoading: false, error: message(err) } : d))
+  }
+}
+
+/** One labelled fact of a profile or a chat's details: a caption over its value. */
+function fact(ui: ReturnType<EngineInterface['ui']['resolve']>, key: string, label: string, value: RenderElement | string): RenderElement {
+  const { Box, Text } = ui
+  return (
+    <Box key={key} flexDirection="column">
+      {caption(ui, label)}
+      {typeof value === 'string' ? <Text>{value}</Text> : value}
+    </Box>
+  )
+}
+
+/** A profile or a chat's details, over the chat or the list it was opened from. */
+async function detailsView($: EngineInterface, e: RenderInput<'Pane'>, d: DetailsView): Promise<RenderElement> {
+  const ui = $.ui.resolve(e)
+  const { Box, Button, Text } = ui
+  await read($, pictures)
+  const back = iconButton(ui, e.surface, { key: 'details-back', glyph: '‹', word: 'Back', hotkey: 'b', onPress: () => void update($, details, () => null) })
+
+  if (d.kind === 'profile') {
+    const p = d.profile
+    const name = p?.name ?? d.name ?? 'Profile'
+    const userRef = p?.username && /^\w{4,32}$/.test(p.username) ? `@${p.username}` : `with id ${d.id}`
+    const tags = [p?.bot ? 'bot' : '', p?.contact ? 'contact' : '', p?.seen ?? ''].filter(Boolean).join(' · ')
+    return (
+      <Box flexDirection="column" gap="lg">
+        <Box flexDirection="row" gap={1} alignItems="center">
+          {back}
+          {avatar(ui, e.surface, name, d.id, 56, { photo: pictureOf(d.id), kind: p?.bot ? 'bot' : 'user' })}
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+            <Text size="heading" weight="semibold" wrap="truncate">
+              {name}
+            </Text>
+            {p?.username ? <Text dimColor>@{p.username}</Text> : null}
+            {tags ? (
+              <Text size="footnote" dimColor>
+                {tags}
+              </Text>
+            ) : null}
+          </Box>
+        </Box>
+        {d.isLoading && !p ? <Text dimColor>Loading the profile…</Text> : null}
+        {d.error ? hint(ui, d.error, 'error') : null}
+        {p?.bio ? fact(ui, 'bio', 'Bio', p.bio) : null}
+        {p?.phone ? fact(ui, 'phone', 'Phone', p.phone) : null}
+        {p?.mutual ? fact(ui, 'mutual', 'Groups in common', String(p.mutual)) : null}
+        {p ? (
+          <Box flexDirection="row" gap={1} flexWrap="wrap">
+            <Button
+              key="profile-open-chat"
+              label="Open chat ›"
+              plain
+              hotkey={hotkey(e.surface, 'o')}
+              onPress={() => reported($, openChat($, { id: p.id, title: p.name, username: p.username, type: p.bot ? 'bot' : 'user', photo: p.photo }))}
+            />
+            {p.username ? <Button key="profile-copy" label="Copy @username" plain onPress={(press) => reported($, copy($, `@${p.username}`, press.surface, 'Username'))} /> : null}
+          </Box>
+        ) : null}
+        <Box flexDirection="column" gap="xs">
+          {caption(ui, 'Ask Claude')}
+          <Box flexDirection="row" gap="xs" flexWrap="wrap">
+            <Button key="profile-ask" label="Ask about them…" variant="secondary" onPress={() => void $.prompt.fill({ text: `About the Telegram user ${userRef}: ` })} />
+            {p?.bot ? null : (
+              <Button key="profile-draft" label="Draft a message" variant="secondary" onPress={() => void $.prompt.fill({ text: `Draft a Telegram message to ${userRef}: ` })} />
+            )}
+          </Box>
+        </Box>
+      </Box>
+    )
+  }
+
+  const c = d.chat
+  const info = d.info
+  const count = info ? [info.type, info.members ? `${info.members.toLocaleString('en-US')} ${info.type === 'channel' ? 'subscribers' : 'members'}` : '', info.online ? `${info.online} online` : ''].filter(Boolean).join(' · ') : c.type
+  const you = info ? [info.role === 'owner' ? 'Owner' : info.role === 'admin' ? 'Admin' : 'Member', info.muted ? 'muted' : 'notifications on'].join(' · ') : ''
+  const chatRefText = chatRef(c)
+  return (
+    <Box flexDirection="column" gap="lg">
+      <Box flexDirection="row" gap={1} alignItems="center">
+        {back}
+        {avatar(ui, e.surface, c.title, c.id, 56, { photo: pictureOf(c.id), kind: info?.type ?? c.type })}
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+          <Text size="heading" weight="semibold" wrap="truncate">
+            {info?.title ?? c.title}
+          </Text>
+          <Text size="footnote" dimColor>
+            {count}
+            {info?.forum ? ' · topics' : ''}
+          </Text>
+        </Box>
+      </Box>
+      {d.isLoading && !info ? <Text dimColor>Loading the details…</Text> : null}
+      {d.error ? hint(ui, d.error, 'error') : null}
+      {info?.description ? fact(ui, 'about', 'About', info.description) : null}
+      {info?.link
+        ? fact(
+            ui,
+            'link',
+            'Link',
+            <Box flexDirection="row" gap={1} alignItems="center" flexWrap="wrap">
+              {'Link' in ui ? <ui.Link href={info.link} label={info.link.replace(/^https:\/\//, '')} /> : <Text>{info.link}</Text>}
+              <Button key="info-copy-link" label="Copy" plain dimColor onPress={(press) => reported($, copy($, info.link!, press.surface, 'Link'))} />
+            </Box>,
+          )
+        : null}
+      {info?.admins?.length ? fact(ui, 'admins', 'Admins', info.admins.join(', ')) : null}
+      {info ? fact(ui, 'you', 'You', you) : null}
+      {info?.pinned ? fact(ui, 'pinned', 'Pinned', `${info.pinned.from ? `${info.pinned.from}: ` : ''}${info.pinned.text}`) : null}
+      <Box flexDirection="column" gap="xs">
+        {caption(ui, 'Ask Claude')}
+        <Box flexDirection="row" gap="xs" flexWrap="wrap">
+          <Button
+            key="info-ask"
+            label={`Ask about this ${info?.type ?? (c.type === 'channel' ? 'channel' : 'group')}…`}
+            variant="secondary"
+            onPress={() => void $.prompt.fill({ text: `About my Telegram ${c.type === 'channel' ? 'channel' : 'group'} ${chatRefText}: ` })}
+          />
+        </Box>
+      </Box>
     </Box>
   )
 }
@@ -470,14 +681,27 @@ export async function openSaved($: EngineInterface): Promise<void> {
   await openChat($, { id: 0, title: SAVED_TITLE, type: 'user' }, { isSaved: true })
 }
 
+/** Opens a chat Claude named (open_in_telegram_pane) by its reference, at a message if given. */
+export async function openChatRef($: EngineInterface, ref: string, focus?: number): Promise<void> {
+  if (ref === 'me') return openChat($, { id: 0, title: SAVED_TITLE, type: 'user' }, { isSaved: true, focus })
+  await update($, view, (v): DashboardPane => ({ ...v, tab: 'chats' }))
+  await update($, details, () => null)
+  await update($, open, (): OpenChat => ({ chat: { id: 0, title: ref, type: 'user' }, messages: [], isLoading: true, focus, ref }))
+  await loadHistory($, focus === undefined ? undefined : focus + 1)
+}
+
 /** The tab was chosen: shows the list (closing an open chat when chosen again) and loads it. */
 export async function chooseChats($: EngineInterface, wasOn: boolean): Promise<void> {
-  if (wasOn) await update($, open, () => null)
+  if (wasOn) {
+    await update($, details, () => null)
+    await update($, open, () => null)
+  }
   await ensureChats($)
 }
 
 /** The overview's All chats: the Chats tab's list. */
 export async function showChats($: EngineInterface): Promise<void> {
+  await update($, details, () => null)
   await update($, open, () => null)
   await update($, view, (v): DashboardPane => ({ ...v, tab: 'chats' }))
   await ensureChats($)

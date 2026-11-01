@@ -36,6 +36,8 @@ export type ChatPreview = {
 export type MessageItem = {
   id: number
   from?: string
+  /** The sender, whose profile the pane can show. */
+  from_id?: number
   outgoing?: true
   time: string
   /** `Today`, `Yesterday`, `Mon 27 Oct`. */
@@ -88,7 +90,48 @@ export type OpenChat = {
   isMarking?: boolean
   /** Saved Messages, asked for as `me` until its id is known. */
   isSaved?: true
+  /** A chat Claude named (open_in_telegram_pane), asked for by this reference until its id is known. */
+  ref?: string
+  /** The message whose actions (Copy, Copy link, Reply with Claude) are open. */
+  selected?: number
 }
+
+/** A person's profile, as the server's /profile answers it (src/telegram/details.ts). */
+export type Profile = {
+  id: number
+  name: string
+  username?: string
+  bio?: string
+  phone?: string
+  mutual?: number
+  seen?: string
+  bot?: true
+  contact?: true
+  photo?: true
+}
+
+/** A group's or channel's details, as the server's /chat_info answers them (src/telegram/details.ts). */
+export type ChatInfo = {
+  id: number
+  title: string
+  type: 'group' | 'channel'
+  username?: string
+  link?: string
+  description?: string
+  members?: number
+  online?: number
+  admins?: string[]
+  role: 'owner' | 'admin' | 'member'
+  muted?: true
+  forum?: true
+  pinned?: { id: number; from?: string; text: string }
+  photo?: true
+}
+
+/** A profile or a chat's details shown over the Chats tab, while it loads and once it has. */
+export type DetailsView =
+  | { kind: 'profile'; id: number; name?: string; profile?: Profile; isLoading?: boolean; error?: string }
+  | { kind: 'chat'; chat: ChatHeader; info?: ChatInfo; isLoading?: boolean; error?: string }
 
 /** The account, unread counts and unread chats, as the server's /dashboard answers them (src/telegram/summary.ts). */
 export type TelegramSummary = {
@@ -121,6 +164,8 @@ export type SettingsView = {
   values: SettingsValues
   access_levels: string[]
   limits: Record<'sends_per_minute' | 'max_text_length', { min: number; max: number; default: number }>
+  /** Which Telegram app id the plugin uses; the api_hash is never sent whole. */
+  app?: { custom: boolean; api_id?: number; hash_end?: string; from_env?: string; pending?: true }
   /** Settings an environment variable sets, by the variable's name. */
   overridden: Partial<Record<keyof SettingsValues, string>>
 }
@@ -148,6 +193,11 @@ export type SettingsPane = {
   chatField?: number
   /** The download folder is being changed. */
   isEditingFolder?: boolean
+  /**
+   * The Advanced section's own small form for the person's Telegram app id. What is typed stays in this
+   * session's state until saved, and is cleared then; the server never sends an api_hash back.
+   */
+  app?: { isEditing?: boolean; id?: string; hash?: string; field?: number; isBusy?: boolean; error?: string; note?: string }
 }
 
 /** The dashboard pane: which tab shows, the chat whose actions are open, and what is running. */
@@ -173,6 +223,7 @@ declare module 'claude-code' {
       dashboard: Shaped<DashboardPane>
       chats: Shaped<ChatsView>
       chat: Shaped<OpenChat | null>
+      details: Shaped<DetailsView | null>
       /** Bumped when a fetched picture arrives (hooks/pictures.ts keeps them), so the panes redraw. */
       pictures: number
       glance: Glance
