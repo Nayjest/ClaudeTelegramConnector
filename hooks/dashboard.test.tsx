@@ -39,8 +39,8 @@ const LIST = [
 const HISTORY = {
   chat: { id: 42, title: 'Alice Smith', username: 'alice', type: 'user', photo: true },
   messages: [
-    { id: 10, from: 'Alice Smith', from_id: 42, time: '18:20', day: 'Yesterday', text: 'Are we still on?' },
-    { id: 11, from: 'You', outgoing: true, time: '18:25', day: 'Today', text: 'Yes' },
+    { id: 10, from: 'Alice Smith', from_id: 42, time: '18:20', day: 'Yesterday', text: 'Are we still on?', reactions: [{ emoji: '👍', count: 2 }] },
+    { id: 11, from: 'You', outgoing: true, time: '18:25', day: 'Today', text: 'Yes', reactions: [{ emoji: '❤️', count: 1, mine: true }] },
     { id: 12, from: 'Alice Smith', time: '18:30', day: 'Today', media: 'Photo', photo: true, text: 'see you at 5' },
   ],
   older: 10,
@@ -71,6 +71,8 @@ function session(
     dashboard?: Record<string, unknown> | null
     isPlaced?: boolean
     view?: typeof VIEW
+    react?: (body: Record<string, unknown>) => Answer
+    folders?: { id: number; title: string; emoji?: string }[]
   } = {},
 ) {
   const posts: Post[] = []
@@ -96,7 +98,18 @@ function session(
     const body = JSON.parse(e.init?.body ?? '{}') as Record<string, unknown>
     posts.push({ path, body })
     if (path === '/dashboard' && opts.dashboard === null) throw new Error('down')
-    const reply: Answer =
+    const ok = (value: unknown): Answer => ({ isError: false, text: JSON.stringify(value) })
+    // The pane's own writes and the folders (src/telegram/compose.ts, folders.ts).
+    const writes: Record<string, () => Answer> = {
+      '/folders': () => ok({ folders: opts.folders ?? [{ id: 2, title: 'Work', emoji: '💼' }] }),
+      '/react': () => opts.react?.(body) ?? ok({ reactions: body.emoji ? [{ emoji: body.emoji, count: 3, mine: true }] : [{ emoji: '👍', count: 2 }] }),
+      '/file': () =>
+        String(body.path).includes('missing')
+          ? { isError: true, text: `No file at ${String(body.path)}.` }
+          : ok({ path: '/Users/me/Downloads/report.pdf', name: 'report.pdf', size: 1_258_291, kind: 'file' }),
+      '/send_file': () => ok({ sent: true, message: { id: 100, from: 'You', outgoing: true, time: '18:41', day: 'Today', media: 'File: report.pdf', text: body.caption } }),
+    }
+    const reply: Answer = writes[path] ? writes[path]() :
       path === '/settings'
         ? settings(body)
         : path === '/dashboard'
@@ -716,6 +729,120 @@ test('below read-write the composer gives way to a hint, and nothing can be sent
   expect(await pane.find({ type: 'Input', key: 'compose-0' })).toBeFalsy()
   expect(await pane.find({ type: 'Text', text: /set the access level to Read & write or Full/ })).toBeTruthy()
   expect(posts.filter((p) => p.path === '/send')).toEqual([])
+  await pane.unmount()
+})
+
+test("the person's folders and the archive follow the filters, and list their chats", async ($, on) => {
+  const { posts } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'tab-chats' })
+
+  expect(await pane.find({ type: 'Button', key: 'folders-folder:2' })).toBeTruthy()
+  expect((await pane.find({ type: 'Button', key: 'folders-folder:2' }))?.props.label).toBe('💼 Work')
+  await pane.press({ key: 'folders-folder:2' })
+  expect(posts.filter((p) => p.path === '/chats').map((p) => p.body).at(-1)).toEqual({ filter: 'folder:2' })
+  expect((await pane.find({ type: 'Button', key: 'folders-folder:2' }))?.props.variant).toBe('primary')
+  await pane.press({ key: 'folders-archive' })
+  expect(posts.filter((p) => p.path === '/chats').map((p) => p.body).at(-1)).toEqual({ filter: 'archive' })
+  expect(posts.filter((p) => p.path === '/folders')).toHaveLength(1)
+  await pane.unmount()
+})
+
+test('many folders are a picker instead of chips', async ($, on) => {
+  const { posts } = session(on, { folders: Array.from({ length: 9 }, (_, i) => ({ id: i + 2, title: `F${i}` })) })
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'tab-chats' })
+  expect(await pane.find({ type: 'Button', key: 'folders-folder:2' })).toBeFalsy()
+  expect(await pane.find({ type: 'Select', key: 'folder-pick' })).toBeTruthy()
+  await $.ui.select({ plugin: PLUGIN, key: 'folder-pick', value: 'folder:5' } as never)
+  expect(posts.filter((p) => p.path === '/chats').map((p) => p.body).at(-1)).toEqual({ filter: 'folder:5' })
+  await pane.unmount()
+})
+
+test("reactions show under messages, the person's own marked; ⋯ sets one and pressing your own takes it off", async ($, on) => {
+  const { posts } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'open-42' })
+
+  expect((await pane.find({ type: 'Button', key: 'reaction-10-0' }))?.props.label).toBe('👍 2')
+  expect((await pane.find({ type: 'Button', key: 'reaction-11-0' }))?.props.variant).toBe('primary')
+  await pane.press({ key: 'more-10' })
+  await pane.press({ key: 'react-10-5' })
+  expect((await pane.find({ type: 'Button', key: 'reaction-10-0' }))?.props.label).toBe('🔥 3')
+  await pane.press({ key: 'reaction-11-0' })
+  const reacts = posts.filter((p) => p.path === '/react').map((p) => p.body)
+  expect(reacts).toEqual([
+    { chat: 42, message: 10, emoji: '🔥' },
+    { chat: 42, message: 11, emoji: null },
+  ])
+  await pane.unmount()
+})
+
+test("a refused reaction says why under its message, Saved Messages' Premium tags included", async ($, on) => {
+  session(on, {
+    react: () => ({ isError: true, text: 'This needs Telegram Premium on this account (PREMIUM_ACCOUNT_REQUIRED). In Saved Messages, reactions are tags, a Premium feature.' }),
+  })
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'open-42' })
+  await pane.press({ key: 'more-12' })
+  await pane.press({ key: 'react-12-0' })
+  expect(await pane.find({ type: 'Text', text: /No reaction: This needs Telegram Premium/ })).toBeTruthy()
+  await pane.unmount()
+})
+
+test('below read-write the reactions are only shown, and ⋯ offers none', async ($, on) => {
+  const { posts } = session(on, { view: { ...VIEW, values: { ...VIEW.values, access_level: 'read-only' } } })
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'open-42' })
+  expect(await pane.find({ type: 'Button', key: 'reaction-10-0' })).toBeFalsy()
+  expect(await pane.find({ type: 'Text', text: '👍 2' })).toBeTruthy()
+  await pane.press({ key: 'more-10' })
+  expect(await pane.find({ type: 'Button', key: 'react-10-0' })).toBeFalsy()
+  expect(posts.filter((p) => p.path === '/react')).toEqual([])
+  await pane.unmount()
+})
+
+test('📎 checks the typed path, shows the file by name and size, and sends only on Send file', async ($, on) => {
+  const { posts } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'open-42' })
+  await pane.press({ key: 'attach' })
+
+  await $.ui.input({ plugin: PLUGIN, key: 'attach-path-0', text: '~/Downloads/missing.pdf' })
+  expect(await pane.find({ type: 'Text', text: 'No file at ~/Downloads/missing.pdf.' })).toBeTruthy()
+
+  await $.ui.input({ plugin: PLUGIN, key: 'attach-path-0', text: '~/Downloads/report.pdf' })
+  expect(posts.filter((p) => p.path === '/file').map((p) => p.body).at(-1)).toEqual({ path: '~/Downloads/report.pdf' })
+  expect(await pane.find({ type: 'Text', text: /Send report\.pdf \(1\.2 MB\) to Alice Smith\?/ })).toBeTruthy()
+  expect(posts.filter((p) => p.path === '/send_file')).toEqual([])
+
+  await $.ui.input({ plugin: PLUGIN, key: 'attach-caption-0', text: 'Minutes', kind: 'change' })
+  expect(posts.filter((p) => p.path === '/send_file')).toEqual([])
+  await pane.press({ key: 'attach-send' })
+  expect(posts.filter((p) => p.path === '/send_file').map((p) => p.body)).toEqual([{ chat: 42, path: '/Users/me/Downloads/report.pdf', size: 1_258_291, caption: 'Minutes' }])
+  expect(await pane.find({ type: 'Text', text: 'File: report.pdf' })).toBeTruthy()
+  expect(await pane.find({ type: 'Button', key: 'attach-send' })).toBeFalsy()
+  await pane.unmount()
+})
+
+test('📎 Cancel and Other file send nothing', async ($, on) => {
+  const { posts } = session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  await pane.press({ key: 'open-42' })
+  await pane.press({ key: 'attach' })
+  await $.ui.input({ plugin: PLUGIN, key: 'attach-path-0', text: '/tmp/report.pdf' })
+  await pane.press({ key: 'attach-change' })
+  expect(await pane.find({ type: 'Input', key: 'attach-path-1' })).toBeTruthy()
+  await pane.press({ key: 'attach-cancel' })
+  expect(await pane.find({ type: 'Input', key: 'attach-path-1' })).toBeFalsy()
+  expect(posts.filter((p) => p.path === '/send_file')).toEqual([])
   await pane.unmount()
 })
 

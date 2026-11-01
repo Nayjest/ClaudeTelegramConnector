@@ -7,7 +7,10 @@
 //
 // Telegram requests, kept few:
 // - /chats: one messages.getDialogs per page (chats are filtered here, so a
-//   rare filter may scan up to 300 dialogs, three requests).
+//   rare filter may scan up to 300 dialogs, three requests). A folder is
+//   filtered the same way, from its definition (folders.ts); the archive is
+//   Telegram's own list.
+// - /folders: the person's folders, one request a minute at most (folders.ts).
 // - /history: one messages.getHistory per page of 30.
 // - /search: one contacts.search for chats by name, one
 //   messages.searchGlobal for messages, only when the person asks (Enter).
@@ -24,6 +27,8 @@ import { decodeCursor, encodeCursor } from '../cursor.ts'
 import { parseChat } from '../tools/registry.ts'
 import type { ToolContext } from '../tools/registry.ts'
 import { chatPreview, whenLabel } from './dashboard.ts'
+import { foldersOf } from './folders.ts'
+import type { Folder } from './folders.ts'
 import { shrinkJpeg } from './shrink.ts'
 import type { ChatPreview } from './dashboard.ts'
 
@@ -49,10 +54,18 @@ export interface MessageItem {
   service?: string
   /** A photo /picture can fetch a small copy of. */
   photo?: true
+  /** Reactions with their counts, the person's own marked; a custom emoji shows as ✦. */
+  reactions?: ReactionItem[]
 }
+
+export type ReactionItem = { emoji: string; count: number; mine?: true }
 
 export type ChatFilter = 'all' | 'unread' | 'personal' | 'groups' | 'channels'
 export const CHAT_FILTERS: readonly ChatFilter[] = ['all', 'unread', 'personal', 'groups', 'channels']
+/** Besides the filters: `archive`, or one of the person's folders as `folder:<id>`. */
+const FOLDER = /^folder:(\d{1,9})$/
+/** How a custom emoji reaction (an id, not a character) is drawn. */
+const CUSTOM_EMOJI = '✦'
 
 const PAGE = 20
 const SCAN = 300
@@ -115,6 +128,8 @@ class ChatBrowser {
     }
     if (m.text) item.text = m.text.length > TEXT_LENGTH ? `${m.text.slice(0, TEXT_LENGTH - 1)}…` : m.text
     if (m.action) item.service = sentence(m.action.type)
+    const reactions = reactionsOf(m)
+    if (reactions.length) item.reactions = reactions
     const media = m.media
     if (media) {
       item.media = mediaLabel(media)
@@ -190,6 +205,13 @@ function sentence(s: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** A message's reactions, most first, the person's own marked. */
+export function reactionsOf(m: Pick<Message, 'reactions'>): ReactionItem[] {
+  return (m.reactions?.reactions ?? [])
+    .filter((r) => r.count > 0)
+    .map((r) => ({ emoji: typeof r.emoji === 'string' ? r.emoji : CUSTOM_EMOJI, count: r.count, ...(r.order !== null ? { mine: true as const } : {}) }))
+}
+
 /** What a message holds, in a few words. */
 export function mediaLabel(media: NonNullable<Message['media']>): string {
   const m = media as unknown as { type: string; fileName?: string | null; isRound?: boolean; isAnimation?: boolean; emoji?: string; question?: string; title?: string }
@@ -245,11 +267,21 @@ function chatId(value: unknown): number {
   return value
 }
 
-/** A page of chats from the main list (archive left out), in its order, with one filter. */
+/**
+ * A page of chats in the list's order: the main list (archive left out) with one filter, the archive, or
+ * one of the person's folders.
+ */
 export async function listChats(ctx: ToolContext, body: Record<string, unknown>): Promise<{ chats: ChatItem[]; next_cursor?: string }> {
+  const folderId = typeof body.filter === 'string' ? FOLDER.exec(body.filter)?.[1] : undefined
+  const isArchive = body.filter === 'archive'
   const filter = CHAT_FILTERS.includes(body.filter as ChatFilter) ? (body.filter as ChatFilter) : 'all'
   if (body.cursor !== undefined && typeof body.cursor !== 'string') throw new Error('cursor must be a string.')
   const client = await ctx.tg.authorized()
+  let folder: Folder | undefined
+  if (folderId !== undefined) {
+    folder = (await foldersOf(client)).find((f) => f.id === Number(folderId))
+    if (!folder) throw new Error('That folder is gone; it may have been deleted in Telegram.')
+  }
   const browser = chatBrowser(ctx.tg)
   const offset = decodeCursor<{ date: number; id: number; peer: tl.TypeInputPeer }>(body.cursor as string | undefined)
   const now = new Date()
@@ -257,13 +289,16 @@ export async function listChats(ctx: ToolContext, body: Record<string, unknown>)
   let last: typeof offset
   let scanned = 0
   let exhausted = true
+  // A folder is filtered from all dialogs (mtcute reads its definition), so it scans like a rare filter.
   for await (const d of client.iterDialogs({
-    archived: 'exclude',
+    archived: isArchive ? 'only' : 'exclude',
+    // mtcute reads a shared folder (a chat list) too, though its type names the plain folder only.
+    ...(folder ? { folder: folder as tl.RawDialogFilter } : {}),
     offsetDate: offset?.date,
     offsetId: offset?.id,
     offsetPeer: offset?.peer,
     pinned: offset ? 'exclude' : 'include',
-    chunkSize: filter === 'all' ? PAGE : 100,
+    chunkSize: filter === 'all' && !folder ? PAGE : 100,
   })) {
     scanned++
     if (d.lastMessage) last = { date: d.lastMessage.date.getTime(), id: d.lastMessage.id, peer: d.peer.inputPeer }

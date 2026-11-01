@@ -43,7 +43,11 @@ function dialog(p: ReturnType<typeof peer>, unread = 0, opts: { muted?: boolean 
 }
 
 /** A message as getHistory yields it, as far as the pane reads it. */
-function message(id: number, chat: ReturnType<typeof peer>, opts: { text?: string; from?: string; outgoing?: boolean; date?: Date; media?: unknown; action?: string } = {}) {
+function message(
+  id: number,
+  chat: ReturnType<typeof peer>,
+  opts: { text?: string; from?: string; outgoing?: boolean; date?: Date; media?: unknown; action?: string; reactions?: { emoji: unknown; count: number; order: number | null }[] } = {},
+) {
   return {
     id,
     chat,
@@ -53,6 +57,7 @@ function message(id: number, chat: ReturnType<typeof peer>, opts: { text?: strin
     text: opts.text ?? '',
     media: opts.media ?? null,
     action: opts.action ? { type: opts.action } : null,
+    reactions: opts.reactions ? { reactions: opts.reactions } : null,
   }
 }
 
@@ -70,11 +75,11 @@ function photo(): Photo {
 }
 
 function fakeTelegram(dialogs: ReturnType<typeof dialog>[], history: ReturnType<typeof message>[] = []) {
-  const calls = { iterDialogs: [] as unknown[], getHistory: [] as unknown[], resolve: [] as unknown[], downloads: 0, search: [] as unknown[] }
+  const calls = { iterDialogs: [] as Record<string, any>[], getHistory: [] as unknown[], resolve: [] as unknown[], downloads: 0, search: [] as unknown[], folders: 0 }
   let failDownload: Error | null = null
   let downloadGate: Promise<void> = Promise.resolve()
   const client = {
-    iterDialogs: async function* (params: unknown) {
+    iterDialogs: async function* (params: Record<string, any>) {
       calls.iterDialogs.push(params)
       yield* dialogs
     },
@@ -97,6 +102,16 @@ function fakeTelegram(dialogs: ReturnType<typeof dialog>[], history: ReturnType<
       }
     },
     searchGlobal: async () => [message(9, peer(-1002, 'News', 'channel', { username: 'news' }), { text: 'the invoice is attached' })],
+    getFolders: async () => {
+      calls.folders++
+      return {
+        filters: [
+          { _: 'dialogFilterDefault' },
+          { _: 'dialogFilter', id: 2, title: { text: 'Work' }, emoticon: '💼', includePeers: [], pinnedPeers: [], excludePeers: [] },
+          { _: 'dialogFilterChatlist', id: 3, title: { text: 'Friends' }, includePeers: [], pinnedPeers: [] },
+        ],
+      }
+    },
     downloadAsIterable: async function* () {
       await downloadGate
       calls.downloads++
@@ -145,6 +160,40 @@ describe('chats tab', () => {
     assert.deepEqual(await pick('groups'), [-10])
     assert.deepEqual(await pick('channels'), [-20])
     assert.deepEqual(await pick('unread'), [1])
+  })
+
+  it("lists the person's folders, a folder's chats and the archive, and says when a folder is gone", async () => {
+    const { ctx, calls } = fakeTelegram([dialog(peer(1, 'Alice', 'user'))])
+    assert.deepEqual((await json(ctx, '/folders', {})).folders, [
+      { id: 2, title: 'Work', emoji: '💼' },
+      { id: 3, title: 'Friends' },
+    ])
+    await json(ctx, '/chats', { filter: 'folder:2' })
+    assert.equal(calls.iterDialogs.at(-1)!.folder.id, 2, 'the folder object itself: no second folder request')
+    await json(ctx, '/chats', { filter: 'archive' })
+    assert.equal(calls.iterDialogs.at(-1)!.archived, 'only')
+    assert.equal(calls.iterDialogs.at(-1)!.folder, undefined)
+    assert.equal(calls.folders, 1, 'folders are kept a minute')
+    const gone = await paneRequest(ctx, '/chats', { filter: 'folder:9' })
+    assert.match(gone!.text, /That folder is gone/)
+    assert.equal((await json(ctx, '/chats', { filter: 'folder:x' })).chats.length, 1, 'anything else is All')
+    assert.equal(calls.iterDialogs.at(-1)!.archived, 'exclude')
+  })
+
+  it("shows a message's reactions with counts, the person's own marked, a custom emoji as ✦", async () => {
+    const chat = peer(-10, 'Team', 'group')
+    const reactions = [
+      { emoji: '👍', count: 2, order: 1 },
+      { emoji: Long.fromNumber(5), count: 1, order: null },
+      { emoji: '🔥', count: 0, order: null },
+    ]
+    const { ctx } = fakeTelegram([], [message(1, chat, { text: 'ship it', reactions }), message(2, chat, { text: 'no reactions' })])
+    const page = await json(ctx, '/history', { chat: -10 })
+    assert.deepEqual(page.messages[0].reactions, [
+      { emoji: '👍', count: 2, mine: true },
+      { emoji: '✦', count: 1 },
+    ])
+    assert.equal(page.messages[1].reactions, undefined)
   })
 
   it('gives a cursor when a page is full, and scans at most 300 chats for a rare filter', async () => {

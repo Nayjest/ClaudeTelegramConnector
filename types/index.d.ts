@@ -29,8 +29,15 @@ export type ChatPreview = {
   public?: true
   /** The chat has a profile photo, which /picture fetches. */
   photo?: true
-  last?: { from?: string; text: string; when: string }
+  /** `at`: when it was sent, in ms (absent from a server before 0.6.0). */
+  last?: { from?: string; text: string; when: string; at?: number }
 }
+
+/** A reaction under a message: its emoji (✦ for a custom one), how many chose it, and whether the person did. */
+export type ReactionItem = { emoji: string; count: number; mine?: true }
+
+/** One of the person's Telegram folders, as the server's /folders answers it. */
+export type FolderItem = { id: number; title: string; emoji?: string }
 
 /** One message of an open chat, as the server's /history answers it (src/telegram/browse.ts). */
 export type MessageItem = {
@@ -47,6 +54,7 @@ export type MessageItem = {
   service?: string
   /** A photo /picture can fetch a small copy of. */
   photo?: true
+  reactions?: ReactionItem[]
 }
 
 /** A chat as a header names it. */
@@ -55,12 +63,15 @@ export type ChatHeader = Pick<ChatPreview, 'id' | 'title' | 'username' | 'type' 
 /** A message search found, with its chat. */
 export type FoundMessage = MessageItem & { chat: ChatHeader; when: string }
 
-export type ChatFilter = 'all' | 'unread' | 'personal' | 'groups' | 'channels'
+/** A kind of chat, the archive, or one of the person's folders by id. */
+export type ChatFilter = 'all' | 'unread' | 'personal' | 'groups' | 'channels' | 'archive' | `folder:${number}`
 
 /** The Chats tab: the list with its filter, and the search field with its results. */
 export type ChatsView = {
   filter: ChatFilter
   items: ChatPreview[]
+  /** The person's folders, once asked for; empty with none. */
+  folders?: FolderItem[]
   /** The cursor of the next page; absent at the end. */
   next?: string
   isLoading?: boolean
@@ -101,6 +112,23 @@ export type OpenChat = {
   sendError?: string
   /** Bumped to draw the composer afresh: empty after a send, or holding a chosen suggestion. */
   composeField?: number
+  /** A reaction being set; its failure, shown under the message. */
+  reacting?: number
+  reactError?: { id: number; text: string }
+  /** 📎: the path being typed, then the file the server checked, waiting for the person to confirm it. */
+  attach?: AttachView
+}
+
+/** A file to send from the pane: typed, checked by the server (/file), confirmed, sent. */
+export type AttachView = {
+  path: string
+  file?: { path: string; name: string; size: number; kind: 'photo' | 'video' | 'file' }
+  caption?: string
+  isChecking?: boolean
+  isSending?: boolean
+  error?: string
+  /** Bumped to draw the path field afresh. */
+  field?: number
 }
 
 /** The suggested replies dialog: three variants a model wrote from the chat's recent messages. */
@@ -224,6 +252,12 @@ export type DashboardPane = {
 /** Where the at-a-glance line shows: the band above the prompt, the status line, or nowhere. */
 export type Glance = 'band' | 'line' | 'off'
 
+/** Which new messages raise a note: none, mentions and personal chats, or any chat that isn't muted. */
+export type NotifyMode = 'off' | 'mentions' | 'all'
+
+/** The newest message a note was raised for; the band shows it with Open until it is read or dismissed. */
+export type NewsItem = { chat: ChatHeader; from?: string; text: string; unread: number; more: number }
+
 declare module 'claude-code' {
   interface PluginState {
     'unofficial-telegram-client': {
@@ -238,6 +272,8 @@ declare module 'claude-code' {
       /** Bumped when a fetched picture arrives (hooks/pictures.ts keeps them), so the panes redraw. */
       pictures: number
       glance: Glance
+      notify: NotifyMode
+      news: Shaped<NewsItem | null>
     }
   }
 }

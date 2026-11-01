@@ -11,20 +11,22 @@
 // The mod never writes the file itself. Settings an environment variable sets
 // are shown, not offered.
 //
-// The tab also switches the at-a-glance line (hooks/status.tsx), which is the
-// mod's own setting and applies at once.
+// The tab also switches the at-a-glance line (hooks/status.tsx) and the notes
+// for new messages (hooks/server.ts), which are the mod's own settings and
+// apply at once.
 
 import { atom, read, update } from 'claude-code'
 import type { ElementConstructor, EngineInterface, InputProps, RenderElement, RenderInput } from 'claude-code'
 
-import type { Glance, SettingsDraft, SettingsPane, SettingsValues, SettingsView } from '../types'
+import type { Glance, NotifyMode, SettingsDraft, SettingsPane, SettingsValues, SettingsView } from '../types'
 import { caption, clip, hint, homePath, placeholder, segmented } from './kit'
-import { callServer, NOT_RUNNING, setGlance } from './server'
+import { callServer, NOT_RUNNING, setGlance, setNotify } from './server'
 
 export const UNREACHABLE = `${NOT_RUNNING} Restart the session, or edit settings.json by hand.`
 
-// The same value hooks/server.ts declares (an atom is read in the file that declares it).
+// The same values hooks/server.ts declares (an atom is read in the file that declares it).
 const glance = atom({ plugin: 'unofficial-telegram-client', key: 'glance' } as const, 'band')
+const notify = atom({ plugin: 'unofficial-telegram-client', key: 'notify' } as const, 'mentions')
 // Change the tag when SettingsPane changes: it declines what an earlier version stored.
 const pane = atom({ plugin: 'unofficial-telegram-client', key: 'settings' } as const, null, { shape: 'settings-2' })
 
@@ -37,7 +39,13 @@ export const LEVELS: Record<string, { label: string; detail: string }> = {
 const GLANCE: { value: Glance; label: string; detail: string }[] = [
   { value: 'band', label: 'Band', detail: 'The unread count above the prompt, with Catch up.' },
   { value: 'line', label: 'Status line', detail: 'The unread count in the status line under the prompt.' },
-  { value: 'off', label: 'Off', detail: 'Nothing shows, and Telegram is not asked.' },
+  { value: 'off', label: 'Off', detail: 'Nothing shows above or under the prompt.' },
+]
+
+const NOTIFY: { value: NotifyMode; label: string; detail: string }[] = [
+  { value: 'mentions', label: 'Mentions & personal', detail: 'A note when someone writes to you, or mentions you in a group.' },
+  { value: 'all', label: 'All', detail: 'A note for a new message in any chat that isn’t muted.' },
+  { value: 'off', label: 'Off', detail: 'No notes. With At a glance off too, Telegram isn’t asked.' },
 ]
 
 const CHAT_REF = [/^@?[A-Za-z][A-Za-z0-9_]{3,31}$/, /^(?:https?:\/\/)?(?:t|telegram)\.me\/[A-Za-z0-9_]{4,}\/?$/, /^-?\d{1,20}$/, /^me$/]
@@ -395,6 +403,24 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
     hint(ui, `${GLANCE.find((g) => g.value === mode)?.detail ?? ''} Applies at once.`),
   )
 
+  // Notes for new messages: the mod's own setting, applied at once.
+  const notifyMode = await read($, notify)
+  const notifySection = section(
+    'notify',
+    'New messages',
+    segmented(ui, e.surface, {
+      key: 'notify',
+      value: notifyMode,
+      options: NOTIFY,
+      onSelect: (value) => void setNotify($, value as NotifyMode),
+      isDisabled: !canEdit,
+    }),
+    hint(
+      ui,
+      `${NOTIFY.find((n) => n.value === notifyMode)?.detail ?? ''}${notifyMode === 'off' ? '' : ' Checked each minute; a toast here and the chat on the band, with Open. Muted chats never.'}`,
+    ),
+  )
+
   // One way to save: the bar above the form, which shows what is pending. At the top, so it is in view
   // in a pane shorter than the form (the desktop app scrolls panes only by their own scrollbar).
   // Nothing pending and nothing to say: no bar, so no empty row above the form.
@@ -491,6 +517,7 @@ export async function settingsTab($: EngineInterface, e: RenderInput<'Pane'>): P
       {limitsSection}
       {folder}
       {glanceSection}
+      {notifySection}
       {advanced}
       {hint(ui, `Saved in ${homePath(loaded.settings_file, home)}. Claude has no tool that changes them.`)}
     </Box>

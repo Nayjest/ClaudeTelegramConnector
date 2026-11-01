@@ -41,6 +41,8 @@ export interface ChatPreview {
     text: string
     /** When it was sent, as the chat list shows it: `14:05`, `Mon` or `3 Oct`. */
     when: string
+    /** When it was sent, in ms: the mod's notifications tell a new message from one it has seen. */
+    at: number
   }
 }
 
@@ -86,7 +88,7 @@ export function chatPreview(d: Dialog, now: Date = new Date()): ChatPreview {
   if (d.isManuallyUnread && d.unreadCount === 0) preview.marked = true
   if (m) {
     const from = m.isOutgoing ? 'You' : type === 'group' && m.sender ? m.sender.displayName : undefined
-    preview.last = { text: previewText(m), when: whenLabel(m.date, now) }
+    preview.last = { text: previewText(m), when: whenLabel(m.date, now), at: m.date.getTime() }
     if (from) preview.last.from = from
   }
   return preview
