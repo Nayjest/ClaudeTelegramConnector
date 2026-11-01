@@ -6,6 +6,7 @@
 - **Send a file** from the pane: 📎 beside the composer takes a file's path, shows its name and size, and sends it with an optional caption when you press Send file. Same rules as Claude's `send_file`, up to 50 MB.
 - **Reactions** in the pane: each message shows its reactions with counts, yours highlighted. Press one to react, or yours to take it off; ⋯ offers 👍 ❤️ 😂 😮 😢 🔥 👏. Same rules as Claude's `react`.
 - **Folders** in the Chats tab: your Telegram folders and the archive as filters, or a picker when there are many.
+- Fixed: Claude's `send_file` failed with "Unsupported file ID version" for every path; local files now upload.
 
 ## 0.5.0
 

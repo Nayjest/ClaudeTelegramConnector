@@ -114991,6 +114991,10 @@ async function inDataDir(path, dataDir) {
   return rel === "" || !rel.startsWith("..") && !isAbsolute(rel);
 }
 __name(inDataDir, "inDataDir");
+function localFile(path) {
+  return `file:${path}`;
+}
+__name(localFile, "localFile");
 function sent(msg) {
   return { sent: true, message: sentMessage(msg) };
 }
@@ -115050,7 +115054,8 @@ var writeTools = [
       if (await inDataDir(a.path, ctx.config.dataDir)) throw new Error("Files in the plugin's data folder (the Telegram session) can't be sent.");
       const client = await ctx.tg.authorized();
       ctx.tg.checkSendRate();
-      const media = a.send_as === "document" ? factories_exports.document(a.path) : a.send_as === "photo" ? factories_exports.photo(a.path) : factories_exports.auto(a.path);
+      const file2 = localFile(a.path);
+      const media = a.send_as === "document" ? factories_exports.document(file2) : a.send_as === "photo" ? factories_exports.photo(file2) : factories_exports.auto(file2);
       const msg = await client.sendMedia(parseChat(a.chat), media, {
         caption: a.caption ? parseText(a.caption, a.format) : void 0,
         replyTo: a.reply_to,
@@ -115298,7 +115303,7 @@ async function sendFileFromPane(ctx, body) {
   await checkAllowed(ctx, [String(chat)]);
   const client = await ctx.tg.authorized();
   ctx.tg.checkSendRate();
-  const msg = await client.sendMedia(chat, factories_exports.auto(file2.path), { ...caption ? { caption } : {}, ...replyTo ? { replyTo } : {} });
+  const msg = await client.sendMedia(chat, factories_exports.auto(localFile(file2.path)), { ...caption ? { caption } : {}, ...replyTo ? { replyTo } : {} });
   unreadSummary(ctx.tg).markStale();
   return { sent: true, message: chatBrowser(ctx.tg).message(msg.chat.id, msg, /* @__PURE__ */ new Date()) };
 }

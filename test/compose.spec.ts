@@ -9,6 +9,7 @@ import { after, describe, it } from 'node:test'
 
 import { MAX_FILE_BYTES, typedPath } from '../src/telegram/compose.ts'
 import { paneRequest } from '../src/tools/auth.ts'
+import { writeTools } from '../src/tools/write.ts'
 import type { ToolContext } from '../src/tools/registry.ts'
 
 function fake(opts: { level?: string; allowed?: string[]; limit?: number; dataDir?: string; reactionAnswer?: 'message' | 'none' } = {}) {
@@ -152,9 +153,19 @@ describe('files from the pane', () => {
     assert.equal(res?.isError, false, res?.text)
     assert.equal(files.length, 1)
     assert.equal(files[0]!.chat, -10)
-    assert.equal(files[0]!.media.file, notes)
+    assert.equal(files[0]!.media.file, `file:${notes}`, 'mtcute reads a bare string as a file id')
     assert.deepEqual(files[0]!.params, { caption: 'minutes', replyTo: 3 })
     assert.equal(JSON.parse(res!.text).message.media, 'File: notes.txt')
+  })
+
+  it("hands mtcute a local file as file:<path>, for Claude's send_file too", async () => {
+    const { ctx, files } = fake()
+    const sendFile = writeTools.find((t) => t.name === 'send_file')!
+    for (const send_as of ['auto', 'document', 'photo'] as const) await sendFile.run(ctx, { chat: '-10', path: notes, send_as } as never)
+    assert.deepEqual(
+      files.map((f) => f.media.file),
+      [`file:${notes}`, `file:${notes}`, `file:${notes}`],
+    )
   })
 
   it('refuses a file that changed, is missing, a folder, too big, in the data folder, or outside the rules', async () => {

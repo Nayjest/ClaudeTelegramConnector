@@ -17,7 +17,7 @@ import { InputMedia } from '@mtcute/core'
 import { tierAllows } from '../config.ts'
 import { checkAllowed } from '../tools/registry.ts'
 import type { ToolContext } from '../tools/registry.ts'
-import { inDataDir } from '../tools/write.ts'
+import { inDataDir, localFile } from '../tools/write.ts'
 import { chatBrowser, reactionsOf } from './browse.ts'
 import { unreadSummary } from './summary.ts'
 
@@ -121,7 +121,7 @@ export async function sendFileFromPane(ctx: ToolContext, body: Record<string, un
   await checkAllowed(ctx, [String(chat)])
   const client = await ctx.tg.authorized()
   ctx.tg.checkSendRate()
-  const msg = await client.sendMedia(chat, InputMedia.auto(file.path), { ...(caption ? { caption } : {}), ...(replyTo ? { replyTo } : {}) })
+  const msg = await client.sendMedia(chat, InputMedia.auto(localFile(file.path)), { ...(caption ? { caption } : {}), ...(replyTo ? { replyTo } : {}) })
   unreadSummary(ctx.tg).markStale()
   return { sent: true, message: chatBrowser(ctx.tg).message(msg.chat.id, msg, new Date()) }
 }
