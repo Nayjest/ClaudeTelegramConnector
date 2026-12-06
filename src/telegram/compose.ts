@@ -63,7 +63,7 @@ export async function sendFromPane(ctx: ToolContext, body: Record<string, unknow
   ctx.tg.checkSendRate()
   const msg = await client.sendText(chat, text, replyTo ? { replyTo } : {})
   unreadSummary(ctx.tg).markStale()
-  return { sent: true, message: chatBrowser(ctx.tg).message(msg.chat.id, msg, new Date()) }
+  return { sent: true, message: chatBrowser(ctx.tg).use(client).message(msg.chat.id, msg, new Date()) }
 }
 
 /** Sets the person's reaction on a message, or removes it (`emoji: null`); answers the message's reactions. */
@@ -123,7 +123,7 @@ export async function sendFileFromPane(ctx: ToolContext, body: Record<string, un
   ctx.tg.checkSendRate()
   const msg = await client.sendMedia(chat, InputMedia.auto(localFile(file.path)), { ...(caption ? { caption } : {}), ...(replyTo ? { replyTo } : {}) })
   unreadSummary(ctx.tg).markStale()
-  return { sent: true, message: chatBrowser(ctx.tg).message(msg.chat.id, msg, new Date()) }
+  return { sent: true, message: chatBrowser(ctx.tg).use(client).message(msg.chat.id, msg, new Date()) }
 }
 
 function megabytes(bytes: number): string {

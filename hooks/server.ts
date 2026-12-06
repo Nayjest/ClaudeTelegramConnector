@@ -169,6 +169,15 @@ const glance = atom({ plugin: 'unofficial-telegram-client', key: 'glance' } as c
 const notify = atom({ plugin: 'unofficial-telegram-client', key: 'notify' } as const, 'mentions')
 const news = atom({ plugin: 'unofficial-telegram-client', key: 'news' } as const, null, { shape: 'news-1' })
 
+// Caches of one account's things (hooks/pictures.ts), dropped when the account changes. Plain functions
+// with no $, registered once when their module loads (pictures.ts imports this file, not the reverse).
+const accountForgetters = new Set<() => void>()
+
+/** Runs `forget` whenever the count shows another account than the last one, or none. */
+export function onAccountChange(forget: () => void): void {
+  accountForgetters.add(forget)
+}
+
 /** "12 unread in 3 chats", or null before the first count. */
 export function unreadText(s: TelegramSummary): string | null {
   if (!s.isLoggedIn || s.unreadMessages === undefined) return null
@@ -233,6 +242,8 @@ export async function refreshSummary($: EngineInterface, refresh = false): Promi
     next = null
   }
   await update($, summary, () => next)
+  // A logout, or a login to another account: what was fetched for the last one is dropped.
+  if (prev && next && prev.account !== next.account) for (const forget of accountForgetters) forget()
   if ((await read($, glance)) === 'line') $.ui.status(next ? `Telegram · ${glanceText(next)}` : undefined)
   // A note is a courtesy: it never fails a count (callers may not wait for this one).
   await noticeNews($, prev, next).catch(() => undefined)

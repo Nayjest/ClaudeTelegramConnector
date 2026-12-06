@@ -73,9 +73,12 @@ function session(
     view?: typeof VIEW
     react?: (body: Record<string, unknown>) => Answer
     folders?: { id: number; title: string; emoji?: string }[]
+    /** Answers /send instead of the default, and may hold the answer back. */
+    send?: (body: Record<string, unknown>) => Answer | Promise<Answer>
   } = {},
 ) {
   const posts: Post[] = []
+  const toasts: string[] = []
   const opened: string[] = []
   const titles: string[] = []
   const prompts: { submitted: string[]; filled: string[] } = { submitted: [], filled: [] }
@@ -93,12 +96,16 @@ function session(
       } else if (set) view = { ...view, values: { ...view.values, ...set } }
       return { isError: false, text: JSON.stringify(body.set ? { ...view, saved: true } : view) }
     })
-  on('http.fetch', (_, e) => {
+  on('http.fetch', async (_, e) => {
     const path = new URL(e.url).pathname
     const body = JSON.parse(e.init?.body ?? '{}') as Record<string, unknown>
     posts.push({ path, body })
     if (path === '/dashboard' && opts.dashboard === null) throw new Error('down')
     const ok = (value: unknown): Answer => ({ isError: false, text: JSON.stringify(value) })
+    if (path === '/send' && opts.send) return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify(await opts.send(body)) } } as never
+    if (path === '/history' && body.chat === '@nobody_here') {
+      return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ isError: true, text: 'No chat @nobody_here.' }) } } as never
+    }
     // The pane's own writes and the folders (src/telegram/compose.ts, folders.ts).
     const writes: Record<string, () => Answer> = {
       '/folders': () => ok({ folders: opts.folders ?? [{ id: 2, title: 'Work', emoji: '💼' }] }),
@@ -146,7 +153,10 @@ function session(
   })
   on('ui.close', () => ({ value: undefined }) as never)
   on('ui.status', () => ({ value: undefined }) as never)
-  on('ui.toast', () => ({ value: undefined }) as never)
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined } as never
+  })
   on('store.set', (_, e) => {
     store[e.key] = e.value
     return { value: undefined } as never
@@ -159,7 +169,7 @@ function session(
     prompts.filled.push(e.text)
     return { isFilled: true } as never
   })
-  return { posts, opened, titles, prompts, store }
+  return { posts, opened, titles, prompts, store, toasts }
 }
 
 /** A command typed at the prompt, as `$.command.run` takes it. */
@@ -664,6 +674,14 @@ test("Claude's open_in_telegram_pane opens the chat in the pane and reads one li
   expect((bad as { deny?: string }).deny).toBeTruthy()
 })
 
+test("open_in_telegram_pane tells Claude when the chat couldn't be opened, so it doesn't say it is open", async ($, on) => {
+  session(on)
+  await $.command.run(cmd('telegram-dashboard'))
+
+  const res = await $.tool.call({ tool: 'mcp__plugin_unofficial-telegram-client_telegram__open_in_telegram_pane', tool_use_id: 't1', chat: '@nobody_here' } as never)
+  expect((res as { result?: unknown }).result).toBe("Couldn't open @nobody_here in the Telegram pane: No chat @nobody_here.")
+})
+
 test('Advanced: your own app id is saved on its own, then shown by its last 4 characters only', async ($, on) => {
   const { posts } = session(on)
   await $.command.run(cmd('telegram-settings'))
@@ -717,6 +735,27 @@ test('the composer sends what the person typed, as a reply where chosen, and sho
   expect(posts.filter((p) => p.path === '/send').map((p) => p.body)).toEqual([{ chat: 42, text: 'On my way', reply_to: 10 }])
   expect(await pane.find({ type: 'Text', text: 'On my way' })).toBeTruthy()
   expect((await pane.find({ type: 'Input', key: 'compose-1' }))?.props.value).toBe('')
+  await pane.unmount()
+})
+
+test('a send that fails after the person opened another chat says so in a toast, not in that chat', async ($, on) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const refusal = 'Send limit reached (20 a minute, sends_per_minute). Try again in 12 s.'
+  const { toasts } = session(on, { send: async () => (await held, { isError: true, text: refusal }) })
+  await $.command.run(cmd('telegram-dashboard'))
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+
+  await pane.press({ key: 'open-42' })
+  // Enter starts the send without waiting for it; the person moves on to another chat meanwhile.
+  await $.ui.input({ plugin: PLUGIN, key: 'compose-0', text: 'On my way' })
+  await pane.press({ key: 'back' })
+  await pane.press({ key: 'open--1002' })
+  release()
+  for (let i = 0; i < 1000 && toasts.length === 0; i++) await Promise.resolve()
+
+  expect(toasts).toContain(`Telegram: not sent to Alice Smith: ${refusal}`)
+  expect(await pane.find({ type: 'Text', text: /Not sent/ })).toBeFalsy()
   await pane.unmount()
 })
 

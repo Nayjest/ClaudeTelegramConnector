@@ -211,7 +211,7 @@ export function checkSettingsChange(change: unknown): SettingsChange {
       if (value === null) out[key as AppKey] = null
       else if (key === 'api_id') {
         const n = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d{1,10}\s*$/.test(value) ? Number(value) : Number.NaN
-        if (!Number.isInteger(n) || n <= 0 || n > 2 ** 31) throw new ConfigError('api_id must be the number shown at my.telegram.org.')
+        if (!Number.isInteger(n) || n <= 0 || n >= 2 ** 31) throw new ConfigError('api_id must be the number shown at my.telegram.org.')
         out.api_id = n
       } else {
         if (typeof value !== 'string' || !/^[0-9a-f]{32}$/i.test(value.trim())) throw new ConfigError('api_hash must be the 32-character code shown at my.telegram.org.')

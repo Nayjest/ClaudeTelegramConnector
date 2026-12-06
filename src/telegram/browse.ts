@@ -93,6 +93,24 @@ class ChatBrowser {
   #active = 0
   readonly #waiting: (() => void)[] = []
   #floodUntil = 0
+  #client: object | null = null
+
+  /**
+   * Starts over what belongs to one account (message photos, chats marked unread) when the client
+   * changes, as a login opens a new one: message ids are per account, so another account's message 5 in
+   * the same chat must not show this one's photo. Chat photos stay, keyed by the photo's own id.
+   */
+  use(client: object): this {
+    if (this.#client !== client) {
+      if (this.#client) {
+        this.#thumbs.clear()
+        this.#marked.clear()
+        for (const key of [...this.#pictures.keys()]) if (key.startsWith('msg:')) this.#pictures.delete(key)
+      }
+      this.#client = client
+    }
+    return this
+  }
 
   /** Remembers where a listed chat's photo is, and returns whether it has one. */
   remember(peer: Peer): boolean {
@@ -282,7 +300,7 @@ export async function listChats(ctx: ToolContext, body: Record<string, unknown>)
     folder = (await foldersOf(client)).find((f) => f.id === Number(folderId))
     if (!folder) throw new Error('That folder is gone; it may have been deleted in Telegram.')
   }
-  const browser = chatBrowser(ctx.tg)
+  const browser = chatBrowser(ctx.tg).use(client)
   const offset = decodeCursor<{ date: number; id: number; peer: tl.TypeInputPeer }>(body.cursor as string | undefined)
   const now = new Date()
   const chats: ChatItem[] = []
@@ -321,7 +339,7 @@ export async function chatHistory(ctx: ToolContext, body: Record<string, unknown
     throw new Error('before must be a message id.')
   }
   const client = await ctx.tg.authorized()
-  const browser = chatBrowser(ctx.tg)
+  const browser = chatBrowser(ctx.tg).use(client)
   const input = await client.resolvePeer(chat)
   const before = body.before as number | undefined
   const page = await client.getHistory(input, { limit: HISTORY, offset: before ? { id: before, date: 0 } : undefined })
@@ -342,7 +360,7 @@ export async function searchTelegram(ctx: ToolContext, body: Record<string, unkn
   const query = typeof body.query === 'string' ? body.query.trim() : ''
   if (!query || query.length > 128) throw new Error('query must be 1 to 128 characters.')
   const client = await ctx.tg.authorized()
-  const browser = chatBrowser(ctx.tg)
+  const browser = chatBrowser(ctx.tg).use(client)
   const now = new Date()
   const found = await client.call({ _: 'contacts.search', q: query, limit: 10 })
   const index = PeersIndex.from(found)
@@ -384,6 +402,6 @@ export async function searchTelegram(ctx: ToolContext, body: Record<string, unkn
 export async function pictureOf(ctx: ToolContext, body: Record<string, unknown>) {
   const chat = chatId(body.chat)
   const message = body.message === undefined ? undefined : chatId(body.message)
-  const picture = await chatBrowser(ctx.tg).picture(ctx, chat, message)
+  const picture = await chatBrowser(ctx.tg).use(await ctx.tg.authorized()).picture(ctx, chat, message)
   return picture ?? { none: true }
 }

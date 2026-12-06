@@ -125,6 +125,17 @@ describe('profile and chat details', () => {
     await json(ctx, '/chat_info', { chat: -1002 })
     assert.deepEqual(calls, { fullUser: 0, fullChat: 1, admins: 1, messages: 1 })
   })
+
+  it("asks again after a new login: one account's view of a person isn't shown to the next", async () => {
+    const before = fakeTelegram()
+    await json(before.ctx, '/profile', { user: 202 })
+    // A login opens a new client, as one to another account does.
+    const later = fakeTelegram()
+    await json(later.ctx, '/profile', { user: 202 })
+    await json(later.ctx, '/chat_info', { chat: -2002 })
+    assert.equal(later.calls.fullUser, 1)
+    assert.equal(later.calls.fullChat, 1)
+  })
 })
 
 describe('custom app id', () => {
@@ -138,6 +149,9 @@ describe('custom app id', () => {
         (e: Error) => /api_hash must be the 32-character code/.test(e.message) && !e.message.includes(secret),
       )
       assert.throws(() => checkSettingsChange({ api_id: -5 }), /api_id must be the number/)
+      // A 32-bit signed number, as Telegram keeps it.
+      assert.deepEqual(checkSettingsChange({ api_id: 2 ** 31 - 1, api_hash: OWN_HASH }), { api_id: 2 ** 31 - 1, api_hash: OWN_HASH })
+      assert.throws(() => checkSettingsChange({ api_id: 2 ** 31 }), /api_id must be the number/)
     }, {})
   })
 
