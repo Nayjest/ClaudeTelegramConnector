@@ -6,6 +6,7 @@
 // Each answer is kept two minutes, so opening the same profile again asks nothing.
 
 import type { Chat, User } from '@mtcute/core'
+import type { TelegramClient } from '@mtcute/core/client.js'
 
 import type { ToolContext } from '../tools/registry.ts'
 import { chatBrowser } from './browse.ts'
@@ -50,9 +51,13 @@ export interface ChatInfo {
   photo?: true
 }
 
-const cache = new Map<string, { at: number; value: unknown }>()
+// Kept per client: a login (to this or another account) opens a new one, so one account's view of a
+// person (their phone, the groups in common) is never shown to the next.
+const caches = new WeakMap<TelegramClient, Map<string, { at: number; value: unknown }>>()
 
-async function cached<T>(key: string, fetch: () => Promise<T>): Promise<T> {
+async function cached<T>(client: TelegramClient, key: string, fetch: () => Promise<T>): Promise<T> {
+  let cache = caches.get(client)
+  if (!cache) caches.set(client, (cache = new Map()))
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.value as T
   const value = await fetch()
@@ -87,8 +92,8 @@ function seenText(user: User): string | undefined {
 /** A person's profile, by the id a chat or message gave. */
 export async function profileOf(ctx: ToolContext, body: Record<string, unknown>): Promise<Profile> {
   const id = idOf(body.user, 'user')
-  return cached(`user:${id}`, async () => {
-    const client = await ctx.tg.authorized()
+  const client = await ctx.tg.authorized()
+  return cached(client, `user:${id}`, async () => {
     const user = await client.getFullUser(id)
     const profile: Profile = { id: user.id, name: user.displayName }
     if (user.username) profile.username = user.username
@@ -107,8 +112,8 @@ export async function profileOf(ctx: ToolContext, body: Record<string, unknown>)
 /** A group's or channel's details: what it is, who runs it, your place in it, and its pinned message. */
 export async function chatInfoOf(ctx: ToolContext, body: Record<string, unknown>): Promise<ChatInfo> {
   const id = idOf(body.chat, 'chat')
-  return cached(`chat:${id}`, async () => {
-    const client = await ctx.tg.authorized()
+  const client = await ctx.tg.authorized()
+  return cached(client, `chat:${id}`, async () => {
     const chat = await client.getFullChat(id)
     const type = chat.chatType === 'channel' ? 'channel' : 'group'
     const info: ChatInfo = { id: chat.id, title: chat.displayName, type, role: chat.isCreator ? 'owner' : chat.isAdmin ? 'admin' : 'member' }

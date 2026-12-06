@@ -2,6 +2,9 @@
 
 ## 0.6.0
 
+- Fixed: a send, file or reaction that failed after you opened another chat showed its error in that chat; a failed send now says so in a toast naming the chat it was for.
+- Fixed: `open_in_telegram_pane` told Claude the chat was open when it couldn't be opened; Claude now reads why.
+- Fixed: after logging in to another account, the pane could show the last account's profiles (for up to two minutes) and message photos.
 - **New-message notes**: when someone writes to you or mentions you, a note shows in the window and the band shows the chat with **Open**. Settings → New messages: Mentions & personal (default), All, or Off. It uses the existing once-a-minute count, and Claude never sees the messages.
 - **Send a file** from the pane: 📎 beside the composer takes a file's path, shows its name and size, and sends it with an optional caption when you press Send file. Same rules as Claude's `send_file`, up to 50 MB.
 - **Reactions** in the pane: each message shows its reactions with counts, yours highlighted. Press one to react, or yours to take it off; ⋯ offers 👍 ❤️ 😂 😮 😢 🔥 👏. Same rules as Claude's `react`.

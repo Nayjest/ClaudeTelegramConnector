@@ -607,8 +607,15 @@ async function sendDraft($: EngineInterface, text?: string): Promise<void> {
     )
     void $.ui.scroll({ in: PANE, to: 'end' as never }).catch(() => undefined)
   } catch (err) {
-    await update($, open, (x) => (x ? { ...x, isSending: false, sendError: `Not sent: ${message(err)}` } : x))
+    // The person may have opened another chat meanwhile: the error belongs to the chat they wrote in.
+    if (await isStillOpen($, o)) await update($, open, (x) => (x && x.chat.id === o.chat.id ? { ...x, isSending: false, sendError: `Not sent: ${message(err)}` } : x))
+    else $.ui.toast(`Telegram: not sent to ${o.chat.title}: ${message(err)}`)
   }
+}
+
+/** Whether the chat a press started in is still the open one. */
+async function isStillOpen($: EngineInterface, o: OpenChat): Promise<boolean> {
+  return (await read($, open))?.chat.id === o.chat.id
 }
 
 /** Sets the person's reaction on a message (null takes it off), and shows the message's reactions as Telegram has them. */
@@ -624,7 +631,7 @@ async function react($: EngineInterface, id: number, emoji: string | null): Prom
         : x,
     )
   } catch (err) {
-    await update($, open, (x) => (x ? { ...x, reacting: undefined, reactError: { id, text: `No reaction: ${message(err)}` } } : x))
+    await update($, open, (x) => (x && x.chat.id === o.chat.id ? { ...x, reacting: undefined, reactError: { id, text: `No reaction: ${message(err)}` } } : x))
   }
 }
 
@@ -634,22 +641,24 @@ export function fileSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`
 }
 
-async function setAttach($: EngineInterface, change: (a: AttachView) => AttachView | undefined): Promise<void> {
-  await update($, open, (x) => (x ? { ...x, attach: x.attach ? change(x.attach) : undefined } : x))
+/** Changes the open chat's 📎 form; with `chat`, only while that chat is the open one. */
+async function setAttach($: EngineInterface, change: (a: AttachView) => AttachView | undefined, chat?: number): Promise<void> {
+  await update($, open, (x) => (x && (chat === undefined || x.chat.id === chat) ? { ...x, attach: x.attach ? change(x.attach) : undefined } : x))
 }
 
 /** 📎: asks the server about the typed path, for the person to confirm the file by its name and size. Sends nothing. */
 async function checkAttach($: EngineInterface, typed?: string): Promise<void> {
-  const a = (await read($, open))?.attach
-  if (!a || a.isChecking) return
+  const o = await read($, open)
+  const a = o?.attach
+  if (!o || !a || a.isChecking) return
   const path = (typed ?? a.path).trim()
   if (!path) return
   await setAttach($, (x) => ({ ...x, path, isChecking: true, error: undefined }))
   try {
     const file = answer<NonNullable<AttachView['file']>>(await callServer($, 'file', { path }))
-    await setAttach($, (x) => ({ ...x, file, isChecking: false }))
+    await setAttach($, (x) => ({ ...x, file, isChecking: false }), o.chat.id)
   } catch (err) {
-    await setAttach($, (x) => ({ ...x, isChecking: false, error: message(err) }))
+    await setAttach($, (x) => ({ ...x, isChecking: false, error: message(err) }), o.chat.id)
   }
 }
 
@@ -673,7 +682,8 @@ async function sendAttach($: EngineInterface): Promise<void> {
     $.ui.toast(`Sent ${a.file.name}.`)
     void $.ui.scroll({ in: PANE, to: 'end' as never }).catch(() => undefined)
   } catch (err) {
-    await setAttach($, (x) => ({ ...x, isSending: false, error: `Not sent: ${message(err)}` }))
+    if (await isStillOpen($, o)) await setAttach($, (x) => ({ ...x, isSending: false, error: `Not sent: ${message(err)}` }), o.chat.id)
+    else $.ui.toast(`Telegram: ${a.file.name} not sent to ${o.chat.title}: ${message(err)}`)
   }
 }
 
@@ -1077,13 +1087,20 @@ export async function openSaved($: EngineInterface): Promise<void> {
   await openChat($, { id: 0, title: SAVED_TITLE, type: 'user' }, { isSaved: true })
 }
 
-/** Opens a chat Claude named (open_in_telegram_pane) by its reference, at a message if given. */
-export async function openChatRef($: EngineInterface, ref: string, focus?: number): Promise<void> {
-  if (ref === 'me') return openChat($, { id: 0, title: SAVED_TITLE, type: 'user' }, { isSaved: true, focus })
-  await update($, view, (v): DashboardPane => ({ ...v, tab: 'chats' }))
-  await update($, details, () => null)
-  await update($, open, (): OpenChat => ({ chat: { id: 0, title: ref, type: 'user' }, messages: [], isLoading: true, focus, ref }))
-  await loadHistory($, focus === undefined ? undefined : focus + 1)
+/**
+ * Opens a chat Claude named (open_in_telegram_pane) by its reference, at a message if given. Answers why
+ * it couldn't be read (the pane shows it too), or undefined once it shows.
+ */
+export async function openChatRef($: EngineInterface, ref: string, focus?: number): Promise<string | undefined> {
+  if (ref === 'me') {
+    await openChat($, { id: 0, title: SAVED_TITLE, type: 'user' }, { isSaved: true, focus })
+  } else {
+    await update($, view, (v): DashboardPane => ({ ...v, tab: 'chats' }))
+    await update($, details, () => null)
+    await update($, open, (): OpenChat => ({ chat: { id: 0, title: ref, type: 'user' }, messages: [], isLoading: true, focus, ref }))
+    await loadHistory($, focus === undefined ? undefined : focus + 1)
+  }
+  return (await read($, open))?.error
 }
 
 /** The tab was chosen: shows the list (closing an open chat when chosen again) and loads it. */

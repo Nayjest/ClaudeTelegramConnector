@@ -278,6 +278,21 @@ describe('chats tab', () => {
     assert.deepEqual(await json(ctx, '/picture', { chat: 99 }), { none: true })
   })
 
+  it("forgets one account's message photos after a new login, whose message ids are its own", async () => {
+    const chat = peer(-10, 'Team', 'group')
+    const { ctx, calls } = fakeTelegram([], [message(3, chat, { media: photo(), text: 'look' })])
+    await json(ctx, '/history', { chat: -10 })
+    assert.ok((await json(ctx, '/picture', { chat: -10, message: 3 })).data)
+    assert.equal(calls.downloads, 1)
+
+    // A login opens a new client: message 3 there is another message, not listed yet.
+    const tg = ctx.tg as unknown as { authorized: () => Promise<object> }
+    const client = await tg.authorized()
+    tg.authorized = async () => ({ ...client })
+    assert.deepEqual(await json(ctx, '/picture', { chat: -10, message: 3 }), { none: true })
+    assert.equal(calls.downloads, 1)
+  })
+
   it('stops fetching pictures while Telegram asks to wait', async () => {
     const { ctx, calls, failWith } = fakeTelegram([dialog(peer(1, 'Alice', 'user', { photo: true })), dialog(peer(2, 'Bob', 'user', { photo: true }))])
     await json(ctx, '/chats', {})

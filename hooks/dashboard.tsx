@@ -93,9 +93,11 @@ export const register: Register = (on) => {
     const isPlaced = await openDashboard($, 'chats')
     if (!isPlaced) return next(e)
     const focus = typeof args.message_id === 'number' && Number.isSafeInteger(args.message_id) ? args.message_id : undefined
-    // Waits for the chat, so the pane shows it by the time Claude reads the line; a failure shows there.
-    await openChatRef($, chat, focus).catch(() => undefined)
-    const text = `Opened ${chat === 'me' ? 'Saved Messages' : chat} in the Telegram pane.`
+    // Waits for the chat, so the pane shows it by the time Claude reads the line. A failure shows there
+    // too, and Claude reads it, so it doesn't tell the person the chat is open.
+    const error = await openChatRef($, chat, focus).catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
+    const name = chat === 'me' ? 'Saved Messages' : chat
+    const text = error ? `Couldn't open ${name} in the Telegram pane: ${error}` : `Opened ${name} in the Telegram pane.`
     // An MCP tool's result is its text, or its content blocks: core checks the shape.
     return { result: text as never }
   }).catch(($, e, next) => (next.called ? undefined : next(e)))

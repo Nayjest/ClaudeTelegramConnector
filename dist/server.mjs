@@ -31216,21 +31216,21 @@ function visit(schema, fnOrHandlers) {
     const h2 = fnOrHandlers[node2._zod.def.type];
     return h2 ? h2(node2, rewritten) : node2;
   };
-  const cache3 = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   function run(s) {
-    const cached3 = cache3.get(s);
+    const cached3 = cache2.get(s);
     if (cached3 === RESOLVING) {
       return new $ZodLazy({
         type: "lazy",
-        getter: /* @__PURE__ */ __name(() => cache3.get(s), "getter")
+        getter: /* @__PURE__ */ __name(() => cache2.get(s), "getter")
       });
     }
     if (cached3 !== void 0)
       return cached3;
-    cache3.set(s, RESOLVING);
+    cache2.set(s, RESOLVING);
     const inner = mapInner(s);
     const mapped = fn(inner, inner !== s);
-    cache3.set(s, mapped);
+    cache2.set(s, mapped);
     return mapped;
   }
   __name(run, "run");
@@ -44274,24 +44274,24 @@ Long.isLong = isLong;
 var INT_CACHE = {};
 var UINT_CACHE = {};
 function fromInt(value, unsigned) {
-  var obj, cachedObj, cache3;
+  var obj, cachedObj, cache2;
   if (unsigned) {
     value >>>= 0;
-    if (cache3 = 0 <= value && value < 256) {
+    if (cache2 = 0 <= value && value < 256) {
       cachedObj = UINT_CACHE[value];
       if (cachedObj) return cachedObj;
     }
     obj = fromBits(value, 0, true);
-    if (cache3) UINT_CACHE[value] = obj;
+    if (cache2) UINT_CACHE[value] = obj;
     return obj;
   } else {
     value |= 0;
-    if (cache3 = -128 <= value && value < 128) {
+    if (cache2 = -128 <= value && value < 128) {
       cachedObj = INT_CACHE[value];
       if (cachedObj) return cachedObj;
     }
     obj = fromBits(value, value < 0 ? -1 : 0, false);
-    if (cache3) INT_CACHE[value] = obj;
+    if (cache2) INT_CACHE[value] = obj;
     return obj;
   }
 }
@@ -98784,7 +98784,7 @@ function checkSettingsChange(change) {
       if (value === null) out[key2] = null;
       else if (key2 === "api_id") {
         const n = typeof value === "number" ? value : typeof value === "string" && /^\s*\d{1,10}\s*$/.test(value) ? Number(value) : Number.NaN;
-        if (!Number.isInteger(n) || n <= 0 || n > 2 ** 31) throw new ConfigError("api_id must be the number shown at my.telegram.org.");
+        if (!Number.isInteger(n) || n <= 0 || n >= 2 ** 31) throw new ConfigError("api_id must be the number shown at my.telegram.org.");
         out.api_id = n;
       } else {
         if (typeof value !== "string" || !/^[0-9a-f]{32}$/i.test(value.trim())) throw new ConfigError("api_hash must be the 32-character code shown at my.telegram.org.");
@@ -111547,6 +111547,23 @@ var ChatBrowser = class {
   #active = 0;
   #waiting = [];
   #floodUntil = 0;
+  #client = null;
+  /**
+   * Starts over what belongs to one account (message photos, chats marked unread) when the client
+   * changes, as a login opens a new one: message ids are per account, so another account's message 5 in
+   * the same chat must not show this one's photo. Chat photos stay, keyed by the photo's own id.
+   */
+  use(client) {
+    if (this.#client !== client) {
+      if (this.#client) {
+        this.#thumbs.clear();
+        this.#marked.clear();
+        for (const key2 of [...this.#pictures.keys()]) if (key2.startsWith("msg:")) this.#pictures.delete(key2);
+      }
+      this.#client = client;
+    }
+    return this;
+  }
   /** Remembers where a listed chat's photo is, and returns whether it has one. */
   remember(peer) {
     const photo2 = peer.photo;
@@ -111715,7 +111732,7 @@ async function listChats(ctx, body) {
     folder = (await foldersOf(client)).find((f) => f.id === Number(folderId));
     if (!folder) throw new Error("That folder is gone; it may have been deleted in Telegram.");
   }
-  const browser = chatBrowser(ctx.tg);
+  const browser = chatBrowser(ctx.tg).use(client);
   const offset = decodeCursor(body.cursor);
   const now = /* @__PURE__ */ new Date();
   const chats = [];
@@ -111749,7 +111766,7 @@ async function chatHistory(ctx, body) {
     throw new Error("before must be a message id.");
   }
   const client = await ctx.tg.authorized();
-  const browser = chatBrowser(ctx.tg);
+  const browser = chatBrowser(ctx.tg).use(client);
   const input2 = await client.resolvePeer(chat);
   const before = body.before;
   const page = await client.getHistory(input2, { limit: HISTORY, offset: before ? { id: before, date: 0 } : void 0 });
@@ -111769,7 +111786,7 @@ async function searchTelegram(ctx, body) {
   const query = typeof body.query === "string" ? body.query.trim() : "";
   if (!query || query.length > 128) throw new Error("query must be 1 to 128 characters.");
   const client = await ctx.tg.authorized();
-  const browser = chatBrowser(ctx.tg);
+  const browser = chatBrowser(ctx.tg).use(client);
   const now = /* @__PURE__ */ new Date();
   const found = await client.call({ _: "contacts.search", q: query, limit: 10 });
   const index = PeersIndex.from(found);
@@ -111809,7 +111826,7 @@ __name(searchTelegram, "searchTelegram");
 async function pictureOf(ctx, body) {
   const chat = chatId(body.chat);
   const message2 = body.message === void 0 ? void 0 : chatId(body.message);
-  const picture = await chatBrowser(ctx.tg).picture(ctx, chat, message2);
+  const picture = await chatBrowser(ctx.tg).use(await ctx.tg.authorized()).picture(ctx, chat, message2);
   return picture ?? { none: true };
 }
 __name(pictureOf, "pictureOf");
@@ -115251,7 +115268,7 @@ async function sendFromPane(ctx, body) {
   ctx.tg.checkSendRate();
   const msg = await client.sendText(chat, text, replyTo ? { replyTo } : {});
   unreadSummary(ctx.tg).markStale();
-  return { sent: true, message: chatBrowser(ctx.tg).message(msg.chat.id, msg, /* @__PURE__ */ new Date()) };
+  return { sent: true, message: chatBrowser(ctx.tg).use(client).message(msg.chat.id, msg, /* @__PURE__ */ new Date()) };
 }
 __name(sendFromPane, "sendFromPane");
 async function reactFromPane(ctx, body) {
@@ -115305,7 +115322,7 @@ async function sendFileFromPane(ctx, body) {
   ctx.tg.checkSendRate();
   const msg = await client.sendMedia(chat, factories_exports.auto(localFile(file2.path)), { ...caption ? { caption } : {}, ...replyTo ? { replyTo } : {} });
   unreadSummary(ctx.tg).markStale();
-  return { sent: true, message: chatBrowser(ctx.tg).message(msg.chat.id, msg, /* @__PURE__ */ new Date()) };
+  return { sent: true, message: chatBrowser(ctx.tg).use(client).message(msg.chat.id, msg, /* @__PURE__ */ new Date()) };
 }
 __name(sendFileFromPane, "sendFileFromPane");
 function megabytes(bytes2) {
@@ -115318,8 +115335,10 @@ var KEEP_MS = 2 * 6e4;
 var ABOUT_LENGTH = 600;
 var PINNED_LENGTH = 300;
 var ADMINS = 10;
-var cache2 = /* @__PURE__ */ new Map();
-async function cached2(key2, fetch2) {
+var caches = /* @__PURE__ */ new WeakMap();
+async function cached2(client, key2, fetch2) {
+  let cache2 = caches.get(client);
+  if (!cache2) caches.set(client, cache2 = /* @__PURE__ */ new Map());
   const hit = cache2.get(key2);
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.value;
   const value = await fetch2();
@@ -115351,8 +115370,8 @@ function seenText(user) {
 __name(seenText, "seenText");
 async function profileOf(ctx, body) {
   const id = idOf(body.user, "user");
-  return cached2(`user:${id}`, async () => {
-    const client = await ctx.tg.authorized();
+  const client = await ctx.tg.authorized();
+  return cached2(client, `user:${id}`, async () => {
     const user = await client.getFullUser(id);
     const profile = { id: user.id, name: user.displayName };
     if (user.username) profile.username = user.username;
@@ -115370,8 +115389,8 @@ async function profileOf(ctx, body) {
 __name(profileOf, "profileOf");
 async function chatInfoOf(ctx, body) {
   const id = idOf(body.chat, "chat");
-  return cached2(`chat:${id}`, async () => {
-    const client = await ctx.tg.authorized();
+  const client = await ctx.tg.authorized();
+  return cached2(client, `chat:${id}`, async () => {
     const chat = await client.getFullChat(id);
     const type2 = chat.chatType === "channel" ? "channel" : "group";
     const info = { id: chat.id, title: chat.displayName, type: type2, role: chat.isCreator ? "owner" : chat.isAdmin ? "admin" : "member" };
