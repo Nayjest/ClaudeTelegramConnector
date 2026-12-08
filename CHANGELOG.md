@@ -2,6 +2,7 @@
 
 ## 0.6.0
 
+- README rewritten: shorter, with install steps that work before the directory listing (the old `/plugin install … --marketplace` form doesn't exist).
 - Fixed: a send, file or reaction that failed after you opened another chat showed its error in that chat; a failed send now says so in a toast naming the chat it was for.
 - Fixed: `open_in_telegram_pane` told Claude the chat was open when it couldn't be opened; Claude now reads why.
 - Fixed: after logging in to another account, the pane could show the last account's profiles (for up to two minutes) and message photos.
